@@ -119,6 +119,7 @@ void turbine_step(Engine*e,const OrificeCfg*o,Vol*va,Vol*vb){
     double tau=dmax(0,f*s->rt*s->etaT*0.5*(2*C0/U_C0-q->w*s->rt/(U_C0*U_C0)));   /* efficiency is a parabola over blade speed / jet speed */
     q->tauT+=tau;Tt=Ta-tau*q->w/(f*cp);}
   double m=f+g,h=f*cp*(f>0?Tt:Tb)+g*cp*(g>0?Ta:Tb),y=m*(m>0?va->Y/va->m:vb->Y/vb->m);
+  double z=m*(m>0?va->X/va->m:vb->X/vb->m);va->dX-=z;vb->dX+=z;
   va->dm-=m;va->dE-=f*cp*(f>0?Ta:Tb)+g*cp*(g>0?Ta:Tb);va->dY-=y;vb->dm+=m;vb->dE+=h;vb->dY+=y;}
 
 /* after the exhaust side is known: rotor speeds and charge volumes */

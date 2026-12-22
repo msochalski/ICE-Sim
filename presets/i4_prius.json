@@ -154,14 +154,14 @@
  "fuel": {
   "type": "petrol",
   "lhv": 42900000,
-  "stoichAFR": 14.6,
+  "octane": 95, "stoichAFR": 14.6,
   "lambdaFull": 1,
   "injection": "port"
  },
  "combustion": {
   "burnBase": 42,
   "burnPerKrpm": 5,
-  "variation": 1,
+  "holdOut": 2.56, "later": [[1500,3],[1670,2],[1830,1],[2000,0]], "variation": 1,
   "ca50": 11
  },
  "limits": {

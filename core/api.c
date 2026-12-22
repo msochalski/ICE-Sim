@@ -4,6 +4,9 @@
 #define EXPORT(n) __attribute__((export_name(#n))) n
 #define MAXBLOCK 512
 #define FADE_S   0.02          /* s  fade on every start, stop and preset change */
+#define T_START  480.0        /* K  exhaust metal of a warm engine that was switched off a few minutes ago */
+#define FLAME_T  850.0        /* K  unburned fuel that leaves the tailpipe hotter than this catches fire in the fresh air outside. One hot pulse also lights the fuel of the pulses next to it */
+#define FLAME_X  0.25         /* -  fuel in that gas, as a share of what its mass of air could burn, for a full flame */
 #define HB       31           /* half-band filter: 4*8-1 taps */
 static Engine E;static Sound S;static Cfg C;
 static double cfgBuf[1024];static float lay[NLAY][MAXBLOCK];
@@ -13,7 +16,8 @@ static int over=1,ready,still;static double fade,fadeTo,outFs=48000;
 enum{SN_RPM,SN_CYCRPM,SN_TORQUE,SN_POWER,SN_IMEP,SN_PMEP,SN_FMEP,SN_BMEP,SN_VE,SN_PMAX,SN_TEXH,SN_BSFC,SN_BTE,SN_MAP,SN_FUEL,SN_RESID,SN_LAMBDA,
   SN_ANGLE,SN_STATE,SN_LOAD,SN_CA50,SN_BOOST,SN_TIME,SN_CUT,
   SN_DEG,SN_HEAT,SN_SPARK,SN_BURN,SN_CAM,SN_PLATE,
-  SN_TARGET,SN_GATE,SN_SHAFT,SN_SHAFT2,SN_CEFF,SN_CFLOW,SN_PRATIO,SN_RELIEF,SN_DRIVE,SN_BYPASS,SN_ON2,SN_CYLP,SN_COUNT=SN_CYLP+MAXCYL};
+  SN_TARGET,SN_GATE,SN_SHAFT,SN_SHAFT2,SN_CEFF,SN_CFLOW,SN_PRATIO,SN_RELIEF,SN_DRIVE,SN_BYPASS,SN_ON2,
+  SN_KNOCK,SN_NKNOCK,SN_KRET,SN_KSEV,SN_COOL,SN_OIL,SN_METAL,SN_COLD,SN_TRIM,SN_CLOSED,SN_AFTER,SN_UNBURNT,SN_FLAME,SN_FLAME2,SN_MISS,SN_STUNT,SN_CYLP,SN_COUNT=SN_CYLP+MAXCYL};
 static double snap[SN_COUNT];
 /* The last full cycle by crank angle, for slow motion and graphs. The current instant would not match a slowed-down crank (spec 8.2). */
 #define TAB_DEG   720          /* rows for the cylinders, 1 degree each */
@@ -26,7 +30,7 @@ static void record(void){
   int back=E.dth<0,n=back?1:row-tabRow;if(n<0)n+=TAB_DEG;if(n>90)n=1;
   for(;n>0;n--){int r=row-n+1;if(r<0)r+=TAB_DEG;
     for(int i=0;i<E.nc;i++){const Cyl*y=&E.cy[i];float*f=cycTab[r][i];
-      f[TF_P]=(float)y->p;f[TF_T]=(float)y->T;f[TF_BURN]=(float)(y->mf>0&&y->burn?y->xb:0);f[TF_Y]=(float)(y->Y/y->m);f[TF_IN]=(float)y->flowI;f[TF_EX]=(float)y->flowE;}}
+      f[TF_P]=(float)(y->p+y->ring);f[TF_T]=(float)y->T;f[TF_BURN]=(float)(y->mf>0&&y->burn?y->xb:0);f[TF_Y]=(float)(y->Y/y->m);f[TF_IN]=(float)y->flowI;f[TF_EX]=(float)y->flowE;}}
   if(row/8!=tabRow/8){float*q=pipeTab[row/8];const PipeNet*N=&E.N;
     for(int i=0;i<N->nc;i++){real u=N->m[i]/N->r[i];q[i]=(float)((N->g[i]-1)*(N->E[i]-(real)0.5*N->m[i]*u));}
     for(int i=0;i<=C.nvol;i++)volTab[row/8][i]=(float)vol_p(&E.v[i]);}
@@ -62,8 +66,9 @@ void EXPORT(fill_plenum)(void){double p=PATM*(1+(E.k.fixedBoost||C.nstage?cfg_bo
 int EXPORT(load)(int n,double sampleRate,int quality,int keep){
   int err=cfg_parse(&C,cfgBuf,n);if(err)return err;
   Controls k=E.k;Ecu u=E.u;double w=E.w;int had=ready;over=quality>0?2:1;outFs=sampleRate;
-  engine_init(&E,&C,sampleRate*over,quality>0?0.025:(quality<0?0.085:0.05)*48000/sampleRate);
-  if(had&&keep){E.w=w;E.u=u;}if(had)E.k=k;else E.k=(Controls){.managed=1,.variation=1,.mode=MODE_FREE,.target=3000};
+  Heat h=E.h;engine_init(&E,&C,sampleRate*over,quality>0?0.025:(quality<0?0.085:0.05)*48000/sampleRate);
+  if(had&&keep){E.w=w;E.u=u;E.h=h;E.h.Q0=E.h.W0=E.h.t=E.h.burning=0;}if(had)E.k=k;else E.k=(Controls){.managed=1,.variation=1,.mode=MODE_FREE,.target=3000,.knock=KNOCK_GUARD,.warmRate=1};
+  if(!keep)heat_set(&E,T_WARM,T_START);heat_walls(&E);
   /* A real engine has stood still for a while. Here cylinders, volumes and pipes start at different temperatures and need about a second
    * to even out, which sets off a faint ripple. Start the pipe gas at wall temperature and stay silent until the crank first moves. */
   if(!keep){for(int i=0;i<=E.N.nc;i++){E.N.r[i]=(real)(PATM/RG)/E.N.Tw[i];E.N.Y[i]=E.N.Y[i]>0?E.N.r[i]:0;}
@@ -76,10 +81,15 @@ int EXPORT(load)(int n,double sampleRate,int quality,int keep){
   ready=1;return 0;}
 /* spin the engine to a speed at once, for tests and for joining a dyno run */
 void EXPORT(set_speed)(double rpm){E.w=rpm*PI/30;}
-/* id: 0 ignition, 1 starter, 2 mode, 3 variation, 4 pedal, 5 target rpm, 6 managed, 7 relief valve type, 8 fixed boost, 9 light rotors */
+/* id: 0 ignition, 1 starter, 2 mode, 3 variation, 4 pedal, 5 target rpm, 6 managed, 7 relief valve type, 8 fixed boost, 9 light rotors,
+ * 10 knock (0 none, 1 without protection, 2 with knock control), 11 limiter, 12 pops 0..2, 13 anti-lag, 14 extra ignition advance deg, 15 launch rpm, 16 warm-up speed,
+ * 17 temperature of the whole engine K, 18 to 21 fuel: octane, J/kg, air to fuel ratio, evaporation heat J/kg, 22 exhaust metal K */
 void EXPORT(control)(int id,double x){switch(id){
   case 0:E.k.ignition=x!=0;break;case 1:if(x!=0)E.u.autoStart=1;else E.u.autoStart=0;break;
-  case 2:if(E.k.mode!=(int)x)E.dynoI=0;E.k.mode=(int)x;break;case 3:E.k.variation=x!=0;break;case 4:E.k.pedal=x;break;case 5:E.k.target=x;break;case 6:E.k.managed=x!=0;break;case 7:E.c.relief=C.relief=(int)x;break;case 8:E.k.fixedBoost=x!=0;break;case 9:E.k.quick=x!=0;break;}}
+  case 2:if(E.k.mode!=(int)x)E.dynoI=0;E.k.mode=(int)x;break;case 3:E.k.variation=x!=0;break;case 4:E.k.pedal=x;break;case 5:E.k.target=x;break;case 6:E.k.managed=x!=0;break;case 7:E.c.relief=C.relief=(int)x;break;case 8:E.k.fixedBoost=x!=0;break;case 9:E.k.quick=x!=0;break;
+  case 10:E.k.knock=(int)x;break;case 11:E.k.limiter=(int)x;break;case 12:E.k.pops=(int)x;break;case 13:E.k.antilag=x!=0;break;case 14:E.k.advance=x;break;case 15:E.k.launch=x;break;case 16:E.k.warmRate=x;break;
+  case 17:heat_set(&E,x,x>340?dmax(E.h.Tm,T_START):x);heat_walls(&E);break;case 18:E.c.octane=C.octane=x;engine_fuel(&E);break;case 19:E.c.LHV=C.LHV=x;break;
+  case 20:{double l=C.AFR/C.AFRstoich;E.c.AFRstoich=C.AFRstoich=x;E.c.AFR=C.AFR=l*x;}break;case 21:E.c.latent=C.latent=x;break;case 22:heat_set(&E,E.h.Tc,x);heat_walls(&E);break;}}
 void EXPORT(tune)(int i,double v){sound_tune(i,v);}
 double EXPORT(tuned)(int i){return sound_tuned(i);}
 void EXPORT(set_fade)(double to,int now){fadeTo=to;if(now)fade=to;}
@@ -99,12 +109,20 @@ void EXPORT(render)(int n){
   snap[SN_FMEP]=s->fmep;snap[SN_BMEP]=s->bmep;snap[SN_VE]=s->ve;snap[SN_PMAX]=s->pmax;snap[SN_TEXH]=s->texh;snap[SN_BSFC]=s->bsfc;snap[SN_BTE]=s->bte;
   snap[SN_MAP]=vol_p(&E.v[0]);snap[SN_FUEL]=E.u.fuel?s->fuelRate:0;snap[SN_RESID]=s->resid;snap[SN_LAMBDA]=s->afr/C.AFRstoich;snap[SN_ANGLE]=E.th;
   snap[SN_STATE]=!E.k.ignition?(moving?1:0):E.u.autoStart?2:(moving?3:4);   /* 0 off, 1 running down, 2 cranking, 3 running, 4 stalled */
-  snap[SN_LOAD]=E.u.load;snap[SN_CA50]=C.ca50+E.u.dca50;snap[SN_BOOST]=C.nstage&&!E.k.fixedBoost?E.a.pf:E.boost;snap[SN_TIME]=E.tot.t;snap[SN_CUT]=E.u.cut?1:E.u.dfco?2:0;
+  snap[SN_LOAD]=E.u.load;snap[SN_CA50]=C.ca50+E.u.dca50-E.k.advance;snap[SN_BOOST]=C.nstage&&!E.k.fixedBoost?E.a.pf:E.boost;snap[SN_TIME]=E.tot.t;snap[SN_CUT]=E.u.cut?1:E.u.dfco?2:0;
   snap[SN_DEG]=turned;snap[SN_HEAT]=s->heat;snap[SN_SPARK]=-E.cy[0].th0;snap[SN_BURN]=E.cy[0].dur;snap[SN_CAM]=E.cy[0].cam;snap[SN_PLATE]=E.u.plate;
   {const Air*a=&E.a;int nt=C.nstage;snap[SN_TARGET]=a->target>9?0:a->target;snap[SN_GATE]=a->gate;snap[SN_SHAFT]=nt?a->st[0].w*30/PI:0;snap[SN_SHAFT2]=nt>1?a->st[1].w*30/PI:0;
     /* the page shows calm numbers: flow and efficiency are averaged over about 60 ms, a surging compressor still shows */
     static double ce,cf;double k=dmin(1,n/(0.06*outFs)),ef=0;if(nt)ef=a->st[0].eta;ce+=k*(ef-ce);cf+=k*((nt?a->st[0].m:0)-cf);
     snap[SN_CEFF]=ce;snap[SN_CFLOW]=cf;snap[SN_PRATIO]=nt?a->st[0].pr:1;snap[SN_RELIEF]=a->relief;snap[SN_DRIVE]=s->drive;snap[SN_BYPASS]=nt?a->st[0].bypass:0;snap[SN_ON2]=nt>1?a->st[1].on:0;}
+  {const Heat*h=&E.h;double r=0;for(int i=0;i<E.nc;i++)if(E.k.knock==KNOCK_GUARD)r+=E.cy[i].ret/E.nc;
+    snap[SN_KNOCK]=s->knock;snap[SN_NKNOCK]=(double)E.tot.nknock;snap[SN_KRET]=r;snap[SN_KSEV]=E.sev;snap[SN_COOL]=h->Tc;snap[SN_OIL]=h->To;snap[SN_METAL]=h->Tm;snap[SN_COLD]=h->cold;
+    snap[SN_TRIM]=E.u.trim;snap[SN_CLOSED]=E.u.closed;snap[SN_AFTER]=h->power;snap[SN_MISS]=(double)E.tot.nmiss;snap[SN_STUNT]=E.u.alag?2:E.u.late?1:0;
+    static double ft[2],fx[2],fl[2],un,m0,f0;double k=1-dmin(1,n/(0.05*outFs));for(int o=0;o<2;o++){double T=0,X=0;
+      for(int i=0;i<C.npipe;i++)if(C.pipe[i].to==END_OUTLET&&C.pipe[i].toIx==o){double w[4];int j=end_cell(&E.N.p[2*E.nc+i],1);pipe_prim(&E.N,j,w);T=w[2]/w[0]/RG;X=E.N.X[j]/w[0]*C.AFRstoich;}
+      ft[o]=T>ft[o]?T:T+(ft[o]-T)*k;fx[o]=dmax(X,fx[o]*k);fl[o]=clampd((ft[o]-FLAME_T)/100,0,1)*clampd(fx[o]/FLAME_X,0,1);}
+    double dm=h->mOut-m0,df=E.tot.fuel-f0;m0=h->mOut;f0=E.tot.fuel;if(dm<0||df<0)dm=df=0;static double am,af;double q=dmin(1,n/(0.5*outFs));am+=q*(dm-am);af+=q*(df-af);un=af>1e-12?am/af:0;
+    snap[SN_UNBURNT]=clampd(un,0,1);snap[SN_FLAME]=fl[0];snap[SN_FLAME2]=fl[1];}
   for(int i=0;i<MAXCYL;i++)snap[SN_CYLP+i]=i<E.nc?E.cy[i].p:0;}
 
 /* freestanding build: the compiler may still ask for these */

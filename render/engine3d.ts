@@ -8,7 +8,7 @@ import { TAB, type CycleTable } from "../sim/core.ts";
 import type { EnginePreset } from "../presets/schema.ts";
 const RAD = Math.PI / 180, RED = 0xb8231a, wrap = (a: number, m: number) => ((a % m) + m) % m;
 export type Housing = "cut" | "glass" | "none";
-export interface Pose { deg: number /* crank angle, grows without limit */; table: CycleTable | null; running: boolean /* combustion is alive */; cam: number; plate: number; spark: number /* deg before top dead centre */; cranking: boolean; rpm: number; /** angle of every turbo shaft in degrees */ shafts: number[]; /** wastegate, 0 shut to 1 open */ gate: number; /** bar above the pressure outside, in the charge pipes */ boost: number }
+export interface Pose { deg: number /* crank angle, grows without limit */; table: CycleTable | null; running: boolean /* combustion is alive */; cam: number; plate: number; spark: number /* deg before top dead centre */; cranking: boolean; rpm: number; /** angle of every turbo shaft in degrees */ shafts: number[]; /** wastegate, 0 shut to 1 open */ gate: number; /** bar above the pressure outside, in the charge pipes */ boost: number; /** exhaust metal, K */ metal: number; /** at the tailpipes, 0..1 */ flames: number[]; /** 0..1 */ vapour: number; /** s, for things that move by themselves */ time: number }
 
 /** Many equal parts in one draw call. */
 class Copies {
@@ -51,8 +51,13 @@ export class Engine3D {
       g.add(nozzle); }
     this.buildTrain(); this.pinion = this.buildEnds();
     this.pipes = new Pipes(k, b => this.side(b), b => this.cutSide[k.cyl.findIndex(c => c.bank === b)]); this.shaken.add(this.pipes.group);
-    this.pose({ deg: 0, table: null, running: false, cam: 0, plate: 0, spark: 10, cranking: false, rpm: 0, shafts: [0, 0, 0], gate: 0, boost: 0 });
+    this.pose({ deg: 0, table: null, running: false, cam: 0, plate: 0, spark: 10, cranking: false, rpm: 0, shafts: [0, 0, 0], gate: 0, boost: 0, metal: 300, flames: [0, 0], vapour: 0, time: 0 });
     const far = this.pipes.far; this.pipes.group.remove(far); this.root.updateMatrixWorld(true); const near = new T.Box3().setFromObject(this.crank); for (const i of [0, 1]) { const top = D.deck + 1.6 * B; for (const c of k.cyl) near.expandByPoint(this.v.set(c.u[0] * top, c.u[1] * top, c.z)); void i; } near.union(new T.Box3().setFromObject(this.pipes.intake)); near.expandByPoint(this.v.set(0, this.pipes.throttle.position.y + 0.02, 0)); near.expandByPoint(this.v.set(0, -D.webR - 0.3 * B, 0)); this.pipes.group.add(far); this.bounds = { near, far: new T.Box3().setFromObject(this.pipes.group).union(near) };
+  }
+  /** The end of the exhaust with room for a flame behind it, seen from behind and the side. */
+  tailBox(): { box: T.Box3; dir: T.Vector3; points: T.Vector3[] } | null {
+    const t = this.pipes.tails; if (!t.length) return null; const box = new T.Box3(); for (const q of t) { const c = q.group.position; box.expandByPoint(new T.Vector3(c.x - 0.1, c.y - 0.09, c.z - 0.5)); box.expandByPoint(new T.Vector3(c.x + 0.1, c.y + 0.09, c.z + 0.25)); }
+    const { min: a, max: b } = box; return { box, dir: new T.Vector3(1, 0.4, -0.55), points: Array.from({ length: 8 }, (_, i) => new T.Vector3(i & 1 ? a.x : b.x, i & 2 ? a.y : b.y, i & 4 ? a.z : b.z)) };
   }
   /** Points on the surface of the engine, for framing the picture. far = with the whole exhaust, otherwise up to the headers. */
   outline(far: boolean): T.Vector3[] {
@@ -171,6 +176,7 @@ export class Engine3D {
     this.belts.forEach((g, i) => { g.rotation.z = -wrap(th * this.beltR[i], 360) * RAD; }); this.pinion.rotation.z = wrap(th * k.p.starter.ringGearTeeth / 10, 360) * RAD; this.pinion.visible = true; this.pinion.position.z = crankEnds(k).rear - 0.15 * B + (o.cranking ? 0 : 0.026);
     for (const c of [this.rods, ...this.pistons, this.valvesIn, this.valvesEx, this.springs, this.caps, this.rockers, this.pushrods, this.lifters]) c?.done();
     this.pipes.plateDisc.rotation.x = -(6 + 82 * o.plate) * RAD; for (const t of this.pipes.turning) { const a = t.ratio ? wrap(th * t.ratio, 720) * RAD * t.dir : o.shafts[t.stage] * RAD; if (t.axis === "x") t.group.rotation.x = a; else t.group.rotation.z = a; } for (const f of this.pipes.flaps) f.group.rotation.x = 1.1 * o.gate; 
+    this.pipes.heat(o.metal, o.flames, o.vapour, o.time);
     if (o.table) this.pipes.update(o.table, deg, o.boost); else this.pipes.neutral();
     this.shakeTo(o, deg);
   }

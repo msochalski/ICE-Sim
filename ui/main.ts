@@ -8,6 +8,7 @@ import { Stage } from "./stage.ts";
 import { Measure } from "./measure.ts";
 import { DynoPanel } from "./dyno.ts";
 import { BoostPanel } from "./boost.ts";
+import { ControlPanel } from "./control.ts";
 
 const $ = <T extends Element = HTMLInputElement>(id: string) => document.getElementById(id) as unknown as T;
 let preset = PRESETS[0]; const sim = new SimClient(preset);
@@ -17,12 +18,14 @@ const start = $<HTMLButtonElement>("start"), stop = $<HTMLButtonElement>("stop")
 const v = sim.get.bind(sim);
 
 for (const g of GROUPS) { const o = document.createElement("optgroup"); o.label = g.name; o.append(...g.presets.map(p => new Option(p.name, p.id))); $("engine").append(o); }
-const stage = new Stage(sim), measure = new Measure(sim), dyno = new DynoPanel(sim), boost = new BoostPanel(sim, {
-  ignite: () => { if (sim.state !== "Running") ignition(true); }, pedal: x => { latch.checked = true; setPedal(x); },
-  dyno: rpm => { document.querySelector<HTMLInputElement>("input[name=mode][value='1']")!.checked = true; setMode(); target.value = String(rpm); setTarget(); } });
+const drive = {
+  ignite: () => { if (sim.state !== "Running") ignition(true); }, pedal: (x: number) => { latch.checked = true; setPedal(x); },
+  dyno: (rpm: number) => { setLoad("1"); target.value = String(rpm); setTarget(); }, free: () => { setLoad("0"); latch.checked = false; } };
+const setLoad = (m: string) => { document.querySelector<HTMLInputElement>(`input[name=mode][value='${m}']`)!.checked = true; setMode(); };
+const stage = new Stage(sim), measure = new Measure(sim), control = new ControlPanel(sim, drive), dyno = new DynoPanel(sim, () => control.sweep()), boost = new BoostPanel(sim, drive);
 const tuning = new TuningPanel(f => sim.tune(f));
 function show() {
-  stage.engine(preset); measure.engine(preset); dyno.engine(preset); boost.engine(preset);
+  stage.engine(preset); measure.engine(preset); dyno.engine(preset); boost.engine(preset); control.engine(preset);
   tuning.engine(preset.id, preset.fuel.injection === "direct", !!preset.induction.stages?.length);
   $<HTMLElement>("about").textContent = `${preset.description}.`; dial.scale(preset.limits.redline, preset.limits.limiterRpm);
   target.min = String(Math.ceil((preset.limits.idle + 100) / 50) * 50); target.max = String(preset.limits.redline); if (+target.value > preset.limits.redline) target.value = String(preset.limits.redline); setTarget();
@@ -35,7 +38,7 @@ let wanted = false, starting = false;
 async function ignition(go: boolean) {
   if (go) {
     if (starting) return; starting = true; start.disabled = true;
-    try { await sim.start(); sim.control("variation", +$("variation").checked); sim.control("mode", +mode()); setPedal(+pedal.value); setTarget(); boost.sendRelief(); if (+quality.value) sim.quality(+quality.value); sim.control("ignition", 1); sim.control("starter", 1); wanted = true; }
+    try { await sim.start(); sim.control("variation", +$("variation").checked); sim.control("mode", +mode()); setPedal(+pedal.value); setTarget(); boost.sendRelief(); control.send(); if (+quality.value) sim.quality(+quality.value); sim.control("ignition", 1); sim.control("starter", 1); wanted = true; }
     catch (e) { message(`The sound could not start: ${(e as Error).message}`); start.disabled = false; }
     starting = false;
   } else { sim.control("starter", 0); sim.control("ignition", 0); wanted = false; }
@@ -69,7 +72,7 @@ $("variation").onchange = () => sim.control("variation", +$("variation").checked
 
 show(); sendMix(); let tick = 0;
 function frame(now = performance.now()) {
-  sim.update(); stage.frame(now); measure.frame(now, stage.table, stage.shownAngle); boost.frame(now); const state = sim.state;
+  sim.update(); stage.frame(now); measure.frame(now, stage.table, stage.shownAngle); boost.frame(now); control.frame(now); const state = sim.state;
   dial.set(v("rpm"), Math.max(0, Math.round((v("state") === 3 ? v("cycleRpm") : v("rpm")) / 10) * 10), v("cut") === 1 && state === "Running" ? "Rev limiter" : state);
   spec.draw(sim.analyser, v("rpm"), preset.cylinders.length);
   if (tick++ % 8 === 0) {
@@ -80,4 +83,4 @@ function frame(now = performance.now()) {
   requestAnimationFrame(frame);
 }
 frame();
-Object.assign(globalThis, { sim, stage, measure, dyno, boost }); // for automated browser tests
+Object.assign(globalThis, { sim, stage, measure, dyno, boost, control }); // for automated browser tests

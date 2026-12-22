@@ -22,12 +22,18 @@ int cfg_parse(Cfg*c,const double*x,int n){
   for(int i=0;i<c->nstage;i++){StageCfg*s=&c->st[i];s->kind=NI;s->from=NI;s->to=NI;s->J=NX;s->etaC=NX;s->rc=NX;s->ductA=NX;s->ductL=NX;s->icEps=NX;s->icLoss=NX;
     s->rt=NX;s->etaT=NX;s->ratio=NX;s->Vs=NX;s->lobes=NX;s->leak=NX;s->bypass=NX;s->motor=NX;s->onRpm=NX;s->offRpm=NX;}
   c->relief=NI;c->reliefA=NX;c->reliefDp=NX;
-  c->AFR=NX;c->AFRstoich=NX;c->LHV=NX;c->Tw=NX;
+  c->AFR=NX;c->AFRstoich=NX;c->LHV=NX;c->Tw=NX;c->octane=NX;c->latent=NX;c->holdOut=NX;
+  c->nlater=NI;if(c->nlater>MAXBOOST)return 14;for(int i=0;i<c->nlater;i++){c->laterRpm[i]=NX;c->laterDeg[i]=NX;}
+ 
   c->ca50=NX;c->dur0=NX;c->durN=NX;c->var=NX;c->fm=NX;c->J=NX;c->mrec=NX;c->idle=NX;c->redline=NX;c->limiter=NX;c->spark=NI;
   c->stT=NX;c->stRpm=NX;c->di=NI;c->ringTeeth=NX;c->chainTeeth=NX;c->leak=NX;c->endCorr=NX;
   if(NX!=CFG_MAGIC)return 8;                                   /* writer and reader disagree about the order */
   return bad?9:(x==e?0:10);
 }
+double cfg_later(const Cfg*c,double rpm){int n=c->nlater;if(!n)return 0;if(rpm<=c->laterRpm[0]){double s=n>1?(c->laterDeg[0]-c->laterDeg[1])/(c->laterRpm[1]-c->laterRpm[0]):0;return dmin(c->laterDeg[0]+dmax(s,0.006)*(c->laterRpm[0]-rpm),18);}   /* slower still: more time to knock */
+ 
+  for(int i=1;i<n;i++)if(rpm<c->laterRpm[i])return c->laterDeg[i-1]+(c->laterDeg[i]-c->laterDeg[i-1])*(rpm-c->laterRpm[i-1])/(c->laterRpm[i]-c->laterRpm[i-1]);
+  return c->laterDeg[n-1];}
 double cfg_boost(const Cfg*c,double rpm){
   int n=c->nboost;if(!n)return c->boost;if(rpm<=c->boostRpm[0])return c->boostBar[0]*dmax(0,rpm/c->boostRpm[0]);
   for(int i=1;i<n;i++)if(rpm<c->boostRpm[i])return c->boostBar[i-1]+(c->boostBar[i]-c->boostBar[i-1])*(rpm-c->boostRpm[i-1])/(c->boostRpm[i]-c->boostRpm[i-1]);

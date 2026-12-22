@@ -19,6 +19,15 @@ int net_add(PipeNet*N,double L,double D,double dxT,double g,double Tw,double T0,
 
 #define RMAX(a,b) ((a)>(b)?(a):(b))
 #define RMIN(a,b) ((a)<(b)?(a):(b))
+/* Unburned fuel is carried along by the mass flux. A simple first order step is enough. Runs before the density changes */
+static void fuel_step(PipeNet*restrict N){
+  const int n=N->nc;real*restrict X=N->X,*restrict w=N->W[4],*restrict f=N->F[4];const real*restrict r=N->r,*restrict x0=N->F[0],*restrict k=N->k;
+  for(int i=0;i<=n;i++)w[i]=X[i]/r[i];
+  for(int i=1;i<=n;i++){real a=w[i-1],b=w[i],m=x0[i];f[i]=m*(m>0?a:b);}
+  for(int j=0;j<N->np;j++){const Pipe*p=&N->p[j];f[p->s]=(real)p->f[0][4];f[p->s+p->n]=(real)p->f[1][4];}
+  for(int i=0;i<n;i++)X[i]+=k[i]*(f[i]-f[i+1])+(real)1e-18;
+}
+
 /* MUSCL-Hancock with the van Leer limiter and HLL fluxes. Boundary fluxes must be set before the call. */
 void net_step(PipeNet*restrict N){
   const int n=N->nc;
@@ -63,6 +72,7 @@ void net_step(PipeNet*restrict N){
    * The two boundary faces are therefore always different array entries. */
   for(int j=0;j<N->np;j++){const Pipe*p=&N->p[j];int a=p->s,b=p->s+p->n;
     for(int q=0;q<4;q++){N->F[q][a]=(real)p->f[0][q];N->F[q][b]=(real)p->f[1][q];}}
+  if(N->hasX)fuel_step(N);
   /* update with wall friction and heat transfer. 1e-18 keeps gas at rest from decaying into slow denormal numbers */
   const real*restrict kf=N->kf,*restrict kh=N->kh,*restrict Tw=N->Tw;const real Ri=(real)(1/RG);
   for(int i=0;i<n;i++){real K=k[i];
@@ -87,20 +97,20 @@ double pipe_reservoir(PipeNet*N,int ip,int end,double p0,double T0,double y0){
       double Vn=clampd(V-(P-J-Z*V)/(dP-Z),0,vm),dV=m_abs(Vn-V);V=Vn;if(dV<1e-3)break;}
     double q=dmax(0.05,1-gm/2*V*V/c02),qk=dmax(0.05,1-B*V*V);
     ps=p0*m_pow(qk,g/gm);rs=ps/(RG*T0*q);vs=-V;ys=y0;}
-  double u=sg*vs,*f=p->f[end];f[0]=rs*u;f[1]=rs*u*u+ps;f[2]=u*(g/gm*ps+0.5*rs*u*u);f[3]=f[0]*ys;return vs;
+  double u=sg*vs,*f=p->f[end];f[0]=rs*u;f[1]=rs*u*u+ps;f[2]=u*(g/gm*ps+0.5*rs*u*u);f[3]=f[0]*ys;f[4]=J>=p0?f[0]*N->X[end_cell(p,end)]/w[0]:0;return vs;
 }
 
 void pipe_massflow(PipeNet*N,int ip,int end,double jf,double T,double y){
   Pipe*p=&N->p[ip];double w[4];pipe_prim(N,end_cell(p,end),w);
   double u=jf/w[0],Z=m_sqrt(p->g*w[2]*w[0]),sg=end?1:-1,*f=p->f[end];
-  f[0]=jf;f[1]=dmax(2000,w[2]-sg*Z*(u-w[1]))+jf*u;f[2]=jf*p->g*RG/(p->g-1)*T;f[3]=jf*y;
+  f[0]=jf;f[1]=dmax(2000,w[2]-sg*Z*(u-w[1]))+jf*u;f[2]=jf*p->g*RG/(p->g-1)*T;f[3]=jf*y;f[4]=0;
 }
 
 double net_mass(const PipeNet*N){double M=0;for(int j=0;j<N->np;j++){const Pipe*p=&N->p[j];
   for(int i=p->s;i<p->s+p->n;i++)M+=N->r[i]*p->A*p->dx;}return M;}
 
-void vol_init(Vol*v,double V,double g,double T,double y,double p){v->V=V;v->g=g;v->m=p*V/RG/T;v->E=p*V/(g-1);v->Y=y*v->m;v->dm=v->dE=v->dY=0;}
-void vol_step(Vol*v,double dt){v->m=dmax(v->m+dt*v->dm,1e-7);v->E=dmax(v->E+dt*v->dE,1);v->Y=clampd(v->Y+dt*v->dY,0,v->m);v->dm=v->dE=v->dY=0;}
+void vol_init(Vol*v,double V,double g,double T,double y,double p){v->V=V;v->g=g;v->m=p*V/RG/T;v->E=p*V/(g-1);v->Y=y*v->m;v->X=0;v->dm=v->dE=v->dY=v->dX=0;}
+void vol_step(Vol*v,double dt){v->m=dmax(v->m+dt*v->dm,1e-7);v->E=dmax(v->E+dt*v->dE,1);v->Y=clampd(v->Y+dt*v->dY,0,v->m);v->X=clampd(v->X+dt*v->dX,0,v->m-v->Y);v->dm=v->dE=v->dY=v->dX=0;}
 void pipe_volume(PipeNet*N,int ip,int end,Vol*v){
   pipe_reservoir(N,ip,end,vol_p(v),vol_T(v),v->Y/v->m);
-  const Pipe*p=&N->p[ip];const double*f=p->f[end];double s=(end?1:-1)*p->A;v->dm+=s*f[0];v->dE+=s*f[2];v->dY+=s*f[3];}
+  Pipe*p=&N->p[ip];double*f=p->f[end];double s=(end?1:-1)*p->A;if(s*f[0]<0)f[4]=f[0]*v->X/v->m;v->dm+=s*f[0];v->dE+=s*f[2];v->dY+=s*f[3];v->dX+=s*f[4];}

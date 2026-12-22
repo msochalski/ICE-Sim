@@ -2,7 +2,7 @@
 import type { EnginePreset } from "./schema.ts";
 import { validatePreset } from "./schema.ts";
 
-const MAGIC = 1129466181, VERSION = 3;
+const MAGIC = 1129466181, VERSION = 4;
 const PORT_CELLS = 1; // cell size of exhaust pipes relative to the engine's
 
 export function flattenPreset(p: EnginePreset): Float64Array {
@@ -34,7 +34,7 @@ export function flattenPreset(p: EnginePreset): Float64Array {
   for (const q of st) x.push(["turbo", "centrifugal", "roots", "screw"].indexOf(q.type), place(q.from), place(q.to), q.inertia, q.efficiency, q.wheelRadius ?? 0, q.ductArea ?? 0, q.ductLength ?? 1, q.intercooler?.effectiveness ?? 0, q.intercooler?.loss ?? 0,
     q.turbineRadius ?? 0, q.turbineEfficiency ?? 0.7, q.ratio ?? 0, q.displacement ?? 0, q.lobes ?? 0, q.leakArea ?? 0, q.bypassArea ?? 0, q.assist ?? 0, q.onRpm ?? 0, q.offRpm ?? 0);
   x.push(["none", "recirculate", "vent"].indexOf(b.relief?.type ?? "none"), b.relief?.area ?? 0, b.relief?.openAt ?? 0);
-  x.push(p.fuel.stoichAFR * p.fuel.lambdaFull, p.fuel.stoichAFR, p.fuel.lhv, p.wallTemp);
+  x.push(p.fuel.stoichAFR * p.fuel.lambdaFull, p.fuel.stoichAFR, p.fuel.lhv, p.wallTemp, p.fuel.octane ?? 95, p.fuel.latent ?? 350e3 /* J/kg, petrol */, p.combustion.holdOut ?? 1, (p.combustion.later ?? []).length, ...(p.combustion.later ?? []).flat());
   const c = p.combustion;
   x.push(ci ? c.startOfCombustion! : c.ca50!, c.burnBase, c.burnPerKrpm, c.variation, p.frictionScale, p.inertia, p.reciprocatingMass);
   x.push(p.limits.idle, p.limits.redline, p.limits.limiterRpm, +(p.limits.limiter === "spark"));

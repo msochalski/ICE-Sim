@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>ICE-Sim engine test bench</title>
-<meta name="claude:search" content="A real-time combustion engine simulator that runs in the browser. Pick one of 23 engines, from a Harley-Davidson V-twin and a BMW B48 to a V12 and a supercharged Hellcat V8, start it, press the throttle and listen: exhaust, intake and mechanical sound are computed live from the gas flow in the pipes. A 3D cutaway of the engine moves with the same simulation, in real time or slow motion. Turbos spin up with real lag, whistle, and flutter when the blow-off valve is left out.">
+<meta name="claude:search" content="A real-time combustion engine simulator that runs in the browser. Pick one of 23 engines, from a Harley-Davidson V-twin and a BMW B48 to a V12 and a supercharged Hellcat V8, start it, press the throttle and listen: exhaust, intake and mechanical sound are computed live from the gas flow in the pipes. A 3D cutaway of the engine moves with the same simulation, in real time or slow motion. Turbos spin up with real lag, whistle, and flutter when the blow-off valve is left out. Fill in poor petrol and it knocks, start it at minus 10 degrees, or watch the headers glow at full load.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="./ui/style.css">
 </head>
@@ -19,7 +19,7 @@
       <div class="screen">
         <canvas id="engineView" aria-label="The engine in 3D, moving with the simulation. Drag to turn it."></canvas>
         <p id="noView" hidden>This browser cannot show 3D graphics. Sound and numbers still work.</p>
-        <div class="looks"><button type="button" data-look="engine">Engine</button><button type="button" data-look="front">Front</button><button type="button" data-look="boost" id="lookBoost" hidden>Turbo</button><button type="button" data-look="exhaust">Whole exhaust</button><button type="button" id="closer" aria-label="Closer">+</button><button type="button" id="away" aria-label="Further away">&minus;</button></div>
+        <div class="looks"><button type="button" data-look="engine">Engine</button><button type="button" data-look="front">Front</button><button type="button" data-look="boost" id="lookBoost" hidden>Turbo</button><button type="button" data-look="exhaust">Whole exhaust</button><button type="button" data-look="tail">Tailpipe</button><button type="button" id="closer" aria-label="Closer">+</button><button type="button" id="away" aria-label="Further away">&minus;</button></div>
         <div class="cards" id="cards" aria-label="What each cylinder does"></div>
       </div>
       <div class="timebar">
@@ -34,7 +34,7 @@
         <label class="inline" for="housing"><span>Housing</span><select id="housing"><option value="cut">Cut open</option><option value="glass">Glass</option><option value="none">Hidden</option></select></label>
         <label class="check"><input id="pipesOn" type="checkbox" checked> Pipes</label>
       </div>
-      <ul class="legend"><li><i class="ramp gas"></i>Gas in the cylinder: 300 K blue, 1500 K orange, 2500 K white</li><li><i class="ramp pipe"></i>Pipes: blue below the pressure outside, red above it</li></ul>
+      <ul class="legend"><li><i class="ramp gas"></i>Gas in the cylinder: 300 K blue, 1500 K orange, 2500 K white</li><li><i class="ramp pipe"></i>Pipes: blue below the pressure outside, red above it. Exhaust parts glow orange above 500 &deg;C</li></ul>
     </div>
     <div class="drive">
       <div class="dial"><svg id="dial" viewBox="0 0 400 400" role="img" aria-label="Rev counter"></svg></div>
@@ -79,6 +79,38 @@
     <figure><figcaption id="shaftTitle">Turbo speed</figcaption><canvas id="gShaft" aria-label="Shaft speed over the last 12 seconds"></canvas><ul class="keylist" id="lgShaft"></ul></figure>
   </section>
 
+  <section class="cycle control" id="controlPanel">
+    <div class="head">
+      <h2 id="controlTitle">Fuel, ignition and temperatures</h2>
+      <p id="controlText"></p>
+      <div class="tools" data-petrol>
+        <button id="knockDemo" class="main" type="button" aria-pressed="false">Make it knock</button>
+        <p id="knockLamp" class="lamp" role="status">Engine off</p>
+      </div>
+      <div class="settings">
+        <fieldset data-petrol><legend>Fuel and ignition</legend>
+          <label for="fuel"><span>In the tank</span><select id="fuel"></select></label>
+          <label for="advance"><span>Ignition <output id="advanceOut">as built</output></span><input id="advance" type="range" min="-10" max="15" step="1" value="0"></label>
+          <label class="check"><input id="guard" type="checkbox" checked> Knock control protects the engine</label>
+        </fieldset>
+        <fieldset><legend>Temperature</legend>
+          <div class="three"><button type="button" data-temp="frost">&minus;10&nbsp;&deg;C</button><button type="button" data-temp="cool">20&nbsp;&deg;C</button><button type="button" data-temp="warm">Warm</button></div>
+          <label for="warmRate"><span>Warm-up</span><select id="warmRate"><option value="1">In real time</option><option value="10">10 times faster</option><option value="40">40 times faster</option></select></label>
+        </fieldset>
+        <fieldset data-petrol><legend>Limiter and tricks</legend>
+          <label for="limiterKind"><span>Rev limiter</span><select id="limiterKind"><option value="built">As built</option><option value="fuel">Cuts the fuel</option><option value="spark">Cuts the spark, with bangs</option><option value="soft">Soft, single cylinders</option></select></label>
+          <label for="pops"><span>Pops when you lift</span><select id="pops"><option value="0">Off</option><option value="1">Mild</option><option value="2">Strong</option></select></label>
+          <label for="launch"><span>Launch control</span><select id="launch"><option value="0">Off</option><option value="3000">Holds 3000 rpm</option><option value="4000">Holds 4000 rpm</option><option value="5000">Holds 5000 rpm</option></select></label>
+          <label class="check" id="antilagBox" hidden><input id="antilag" type="checkbox"> Anti-lag keeps the turbo spinning</label>
+        </fieldset>
+      </div>
+    </div>
+    <figure data-petrol><figcaption>How close it is to knocking</figcaption><canvas id="gKnock" aria-label="Knock index over the last 12 seconds"></canvas></figure>
+    <figure data-petrol><figcaption>What the knock control takes back</figcaption><canvas id="gRetard" aria-label="Ignition retard over the last 12 seconds"></canvas></figure>
+    <figure><figcaption>Coolant and oil</figcaption><canvas id="gTemp" aria-label="Coolant and oil temperature over the last minutes"></canvas><ul class="keylist" id="lgTemp"></ul></figure>
+    <figure><figcaption>Exhaust metal, glowing above the grey line</figcaption><canvas id="gMetal" aria-label="Temperature of the exhaust metal over the last minutes"></canvas></figure>
+  </section>
+
   <section class="cycle">
     <div class="head">
       <h2>Inside one cylinder</h2>
@@ -95,7 +127,7 @@
   <section class="sweep">
     <div class="head">
       <h2>Power curve</h2>
-      <p>The dyno holds one speed after another at full throttle. Curves stay here, so you can choose another engine and compare. It works while the engine is off, too.</p>
+      <p>The dyno holds one speed after another at full throttle. Curves stay here, so you can choose another engine and compare. It works while the engine is off, too. It uses the fuel and ignition you set above, with knock control, so you can compare fuels as well.</p>
       <div class="tools">
         <button id="sweep" type="button">Measure the power curve</button>
         <label class="inline" for="sweepDetail"><span>Detail</span><select id="sweepDetail"><option value="0">Normal, quick</option><option value="1">High, slower</option></select></label>
@@ -108,7 +140,7 @@
     <figure><figcaption>Power</figcaption><canvas id="gPower" aria-label="Power over engine speed"></canvas></figure>
     <div id="sweepTables" hidden>
       <div class="scroll"><table><caption>Published figures against this simulation</caption><thead><tr><th scope="col">Engine</th><th scope="col">Speed</th><th scope="col">Published</th><th scope="col">Simulated</th><th scope="col">Difference</th></tr></thead><tbody id="compareRows"></tbody></table></div>
-      <details><summary>All measured speeds</summary><div class="scroll"><table><thead><tr><th scope="col">Engine</th><th scope="col">Speed, rpm</th><th scope="col" id="thTorque">Torque, Nm</th><th scope="col" id="thPower">Power, kW</th><th scope="col">Volumetric efficiency</th><th scope="col">Highest pressure, bar</th><th scope="col">Fuel, g per kWh</th><th scope="col">Exhaust gas, &deg;C</th></tr></thead><tbody id="sweepRows"></tbody></table></div></details>
+      <details><summary>All measured speeds</summary><div class="scroll"><table><thead><tr><th scope="col">Engine</th><th scope="col">Speed, rpm</th><th scope="col" id="thTorque">Torque, Nm</th><th scope="col" id="thPower">Power, kW</th><th scope="col">Volumetric efficiency</th><th scope="col">Highest pressure, bar</th><th scope="col">Fuel, g per kWh</th><th scope="col">Exhaust gas, &deg;C</th><th scope="col">Ignition later, &deg;</th></tr></thead><tbody id="sweepRows"></tbody></table></div></details>
     </div>
     <p id="source"></p>
   </section>

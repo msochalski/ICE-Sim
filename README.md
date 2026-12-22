@@ -44,7 +44,7 @@ After a change in `core/`, rebuild the core with `npm run wasm`. This needs clan
 | Command | What it checks | Spec tests |
 |---|---|---|
 | `npm run test:core` | Physics against theory and the reference, mass balance, idle, stop | 1 to 8 |
-| `npm run test:sound` | Engine orders, aliasing, limiter, clicks, turbo sounds, moving parts, published torque and power of every engine | 11, 12, 13, 16, 17, 18 |
+| `npm run test:sound` | Engine orders, aliasing, limiter, clicks, turbo sounds, knock, moving parts, published torque and power of every engine | 11, 12, 13, 16, 17, 18 |
 | `npm run build && TABLE=1 node tools/browser-check.ts` | The page in Chromium, picture against sound, and the table of spec 11.1 measured through the page | 6, 19 |
 | `npm run build && node tools/browser-check.ts 600` | Ten minutes in Chromium without sound gaps. Needs Playwright | 14 |
 
@@ -65,9 +65,9 @@ The page has a panel with one slider per sound source. 100 % is the constant in 
 - **The engine in 3D**, built from the same numbers as the physics. Real time, slow motion or one frozen cycle. In real time the picture follows the sound you are hearing, not the calculation that runs a little ahead of it.
 - **Measurements** averaged over whole engine cycles, and where the energy of the fuel goes.
 - **Graphs of one cycle**: pressure over crank angle and over volume, valve lift, gas flow through the valves.
-- **Power curve**: a full throttle sweep in its own threads. Up to four engines stay on the chart, next to the published figures.
-
+- **Power curve**: a full throttle sweep in its own threads. Up to four engines stay on the chart, next to the published figures. The sweep uses the fuel and ignition chosen on the page, so one engine can be compared with itself on another fuel.
 - **Boost over time** for turbo and supercharged engines: the pressure against what the engine control wants, and the speed of the shaft. **Measure the lag** closes the throttle, opens it fully and reads the time to 90% of the boost.
+- **Fuel, ignition and temperatures**: what is in the tank, how early the spark comes, and how warm the engine is. **Make it knock** sets poor fuel and early ignition without protection.
 
 ## Turbos and superchargers
 
@@ -80,6 +80,16 @@ The page has a panel with one slider per sound source. 100 % is the constant in 
 The five engines of the specification were measured there with a set boost pressure. Their comparison with the reference kernel still uses that, and the real turbos only run in the app and in the tests of this milestone.
 
 The 3D picture turns turbo wheels 1000 times slower than they really spin, otherwise you would see only a blur. The wheels, rotors and housings have the size the physics uses. Where they sit on the engine and how the pipes run is a drawing, not a copy of the real car.
+
+## Knock, temperatures and engine control
+
+- **Knock** (`core/knock.h`): the part of the mixture that the flame has not reached yet gets hotter as the pressure rises. A formula by Douaud and Eyzat says how long it lasts before it ignites by itself, depending on octane number, pressure and temperature. When it does, the rest burns at once and the cylinder rings at the tone that fits its bore, about 6500 Hz for 86 mm. The knock control then ignites 2 degrees later and slowly comes back.
+- **Temperatures** (`core/heat.c`): coolant with a thermostat, oil, and the metal of the exhaust. Cold oil makes friction up to twice as high. Exhaust metal above 500 °C glows in the picture. The warm-up can run 10 or 40 times faster.
+- **Unburned fuel** is followed through the pipes. Where it meets air and is hot enough, it burns there. That is all the pops, the bangs of the spark limiter and the anti-lag are: late ignition and extra fuel or air. There is no bang sound added. When such gas leaves the tailpipe hotter than 850 K, the picture shows a flame.
+- **Engine control** (`core/ecu.c`): cold start, lambda control at part load, fuel film on the walls of the intake ports, launch control, and limiters that cut fuel, cut the spark or drop single cylinders.
+- **Exhaust figures** (`sim/emissions.ts`) are a rough estimate from mixture and temperature. They show the direction, not a measured value.
+
+What is fitted here and not predicted: with the plain formula every petrol engine in the list would knock at full throttle on the fuel it was made for. The formula comes from old research engines. So each engine has a factor `holdOut` between 1.8 and 6, set so that it stays just below knock on its recommended fuel, and some ignite later at low speed (`later`). `node tools/fit-knock.ts` computes both. How an engine reacts to other fuel, timing, heat and boost then follows from the formula.
 
 ## Engines
 
@@ -97,9 +107,8 @@ The table in section 6 of the specification has the odd cylinders of the GM-type
 
 ## Status
 
-Milestones 1 to 8 of 12 are built. Not there yet:
+Milestones 1 to 9 of 12 are built. Not there yet:
 
-- Knock, coolant and oil temperature, and the detailed engine control unit (milestone 9).
 - Rotary, two-stroke and a truck diesel (milestone 10), and building your own engine (milestone 11).
 - Quality settings that adapt to phones. If a device cannot keep up, the app only switches to coarser pipe cells.
 
@@ -109,6 +118,9 @@ Known limits:
 - The compressors follow one general map, scaled to the size of each wheel. Makers do not publish theirs, so lag times are the model's own result and have no measured figure to compare with.
 - With real turbos the 2JZ and the diesel make a few percent more than their published peak: 247 kW against 239 and 119 kW against 110. The reference model itself gives 116.5 kW for the diesel.
 - The Ninja H2 is drawn with one throttle and one plenum. The real one has four throttles.
+- The cooling by evaporating fuel counts for knock, but not for the amount of air drawn in. E85 therefore gains less power than in a real engine.
+- Knock does no damage, and it does not heat the piston. A real engine would not survive minutes of what the page allows.
+- The base ignition map, the mixture and the launch and anti-lag settings are typical values. Makers do not publish theirs.
 - Variable valve timing has two positions, one for idle and one for the rest. Valvetronic and twin-scroll turbines are not modelled.
 - The ten minute test without sound gaps has not passed yet. On the shared cloud machine used for development the processor sometimes runs the physics up to three times slower for about a second, and then the V8 falls behind. It still has to be run on a normal laptop.
 - Residual gas at idle is high on the V8 (55 to 69 %). The reference kernel behaves the same way, so it was left alone.

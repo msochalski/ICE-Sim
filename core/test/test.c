@@ -120,6 +120,51 @@ static int charger(const char*id,double rpm){int f=0;const double dt=hold(id,rpm
 static int square(void){double b[2];for(int i=0;i<2;i++){hold("i4_ninja_h2",i?10000:7000,1.2,-1);double s=0;for(int k=0;k<9600;k++){engine_step(&E);s+=E.a.pf/9600;}b[i]=s;}
   double x=b[1]/b[0],e=log(x)/log(10000/7000.);return check(e>1.5&&e<2.7,"tb centrifugal boost from 7000 to 10000 rpm: %.2f to %.2f bar, grows with speed to the power %.2f (spec: about 2)",b[0],b[1],e);}
 
+/* milestone 9. None of this is in the reference kernel: knock against its own formula and against what real engines do, then temperatures and engine control */
+#include "../knock.h"
+static void run(double T){for(long s=0;s<(long)(48000*T);s++)engine_step(&E);}
+static void hot(const char*id,double rpm,double pedal,int knock){load_cfg(id,&C);engine_init(&E,&C,48000,.05);E.k=(Controls){.ignition=1,.managed=1,.variation=1,.mode=MODE_FIXED,.pedal=pedal,.target=rpm,.knock=knock,.warmRate=1};E.w=rpm*PI/30;}
+static int knockFormula(void){int f=0;double worst=0;for(double on=80;on<=105;on+=25)for(double p=10;p<=80;p*=2)for(double T=700;T<=1000;T+=100){
+      double tau=0.01768*pow(on/100,3.402)*pow(p,-1.7)*exp(3800/T),I=0,t=0,dt=tau/4000,sc=knock_scale(on);while(I<1){I+=dt*knock_rate(sc,log(p),T);t+=dt;}worst=fmax(worst,fabs(t/tau-1));}
+  f|=check(worst<1e-3,"kn gas held at one pressure and temperature ignites after the time of the formula, largest error %.3f%%",100*worst);
+  double r=knock_rate(knock_scale(95),log(40),850)/knock_rate(knock_scale(98),log(40),850);f|=check(fabs(r-pow(98/95.,3.402))<1e-6,"kn 98 instead of 95 octane gives %.0f%% more time",100*(r-1));
+  double fr=knock_freq(.086,2400);return f|check(fr>6200&&fr<6900,"kn first ringing mode of an 86 mm bore: %.0f Hz (spec: about 6500)",fr);}
+/* recommended fuel: silent without any protection. 80 octane and 8 degrees more advance: it knocks, the knock control finds a safe timing, and that costs torque */
+static int knockEngine(const char*id,double rpm){int f=0;load_cfg(id,&C);double sp[3]={fmax(1500,1.4*C.idle),rpm,.95*C.redline};long bad=0;double all=0;for(int i=0;i<3;i++){hot(id,sp[i],1,KNOCK_FREE);run(3);bad+=E.tot.nknock;all+=3*sp[i]/120*E.nc;}
+  f|=check(bad<.004*all,"kn %-14s RON %.0f, no knock control, full load at %.0f, %.0f and %.0f rpm: %ld knocks in %.0f cycles",id,C.octane,sp[0],sp[1],sp[2],bad,all);
+  double T[3];long n[3];double ret=0,sev=0,top=0,zero=0,tr=0;for(int k=0;k<3;k++){hot(id,rpm,1,k==1?KNOCK_FREE:KNOCK_GUARD);if(k){E.c.octane=80;engine_fuel(&E);}if(k==1)E.k.advance=8;run(4);Totals a=E.tot;double last=0;
+    for(long s=0;s<48000*2;s++){engine_step(&E);double q=E.cy[0].ring;if(k==1){top=fmax(top,fabs(q));if(fabs(q)>2e4||fabs(last)>2e4){if(q*last<0)zero++;tr+=1/48000.;}last=q;}}
+    Stats s;engine_stats(&E,&a,&E.tot,&s);T[k]=s.torque;n[k]=E.tot.nknock-a.nknock;if(k==1)sev=(E.tot.knockSum-a.knockSum)/fmax(1,n[k]);if(k==2)for(int i=0;i<E.nc;i++)ret+=E.cy[i].ret/E.nc;}
+  double cyc=2*rpm/120*E.nc,fr=zero/2/fmax(tr,1e-9);f|=check(n[1]>.3*cyc&&fr>4500&&fr<9500,"kn %-14s 80 octane and 8 deg advance at %.0f rpm: %.0f%% of the cycles knock with %.0f%% of the fuel left, ringing with up to %.0f bar at %.0f Hz",id,rpm,100*n[1]/cyc,100*sev,top/1e5,fr);
+  return f|check(n[2]<.15*cyc&&ret>.8&&T[2]<T[0]*.998,"kn %-14s 80 octane with knock control: %.1f%% of the cycles, timing %.1f deg later, %.0f instead of %.0f Nm",id,100*n[2]/cyc,ret,T[2],T[0]);}
+static int spread(const char*id){double v[2];int f=0;for(int k=0;k<2;k++){hot(id,k?C.redline*.6:0,k,KNOCK_GUARD);if(k==0){E.k.mode=MODE_FREE;E.w=0;E.k.pedal=0;E.u.autoStart=1;}run(k?2:7);
+    static double W[MAXCYL];double s1[MAXCYL]={0},s2[MAXCYL]={0};int n[MAXCYL]={0};double last[MAXCYL];for(int i=0;i<E.nc;i++){W[i]=0;last[i]=E.cy[i].th;n[i]=-1;}
+    for(long s=0;s<48000*(k?4:20);s++){engine_step(&E);for(int i=0;i<E.nc;i++){Cyl*y=&E.cy[i];if(y->th<180||y->th>540)W[i]+=y->p*y->dV*E.dth*DEG;if(last[i]<360&&y->th>=360){if(n[i]>=0){s1[i]+=W[i];s2[i]+=W[i]*W[i];}n[i]++;W[i]=0;}last[i]=y->th;}}
+    double c=0;for(int i=0;i<E.nc;i++){double m=s1[i]/n[i];c+=sqrt(fmax(0,s2[i]/n[i]-m*m))/m/E.nc;}v[k]=100*c;}
+  f|=check(v[1]>.7&&v[1]<2.6,"cv %-14s work per cycle spreads by %.1f%% at full load (spec: 1 to 2%%)",id,v[1]);return f|check(C.diesel?v[0]>.7&&v[0]<8:v[0]>4&&v[0]<13,"cv %-14s and by %.1f%% at idle (%s)",id,v[0],C.diesel?"a diesel burns steadier than the 5 to 10% of petrol engines":"spec: 5 to 10%");}
+static int coldStart(const char*id){load_cfg(id,&C);engine_init(&E,&C,48000,.05);E.k=(Controls){.ignition=1,.managed=1,.variation=1,.knock=KNOCK_GUARD,.warmRate=1};heat_set(&E,263,263);heat_walls(&E);E.u.autoStart=1;double t0=0,lo=1e9,sum=0;int n=0;
+  for(long s=0;s<48000*14;s++){engine_step(&E);double t=s/48000.;if(!t0&&E.u.rpmSlow>C.idle*.75)t0=t;if(t>6){lo=fmin(lo,E.s.rpm);if(E.w<=0)lo=0;sum+=E.s.rpm;n++;}}
+  return check(t0>0&&t0<4&&lo>C.idle*.9&&sum/n>C.idle*1.08,"te %-14s at -10 C: runs after %.2f s, fast idle %.0f rpm (warm %.0f), slowest %.0f, friction times %.2f",id,t0,sum/n,C.idle,lo,E.h.fric);}
+static int warmUp(const char*id){hot(id,2500,.3,KNOCK_GUARD);E.k.warmRate=40;heat_set(&E,293,293);int f=0;double f0=E.h.fric,t=0;while(E.h.Tc<353&&t<60){engine_step(&E);t+=1/48000.;}double min=t*40/60;f|=check(f0>1.5&&f0<=2.01,"te %-14s friction of the cold engine: times %.2f (spec: 1.5 to 2)",id,f0);
+  f|=check(min>1&&min<20,"te %-14s light load at 2500 rpm: coolant at 80 C after %.1f minutes",id,min);run(15);
+  f|=check(E.h.Tc>355&&E.h.Tc<378&&E.h.To>E.h.Tc-6&&E.h.To<395&&E.h.fric<1.12,"te %-14s the thermostat holds %.0f C, oil %.0f C, friction times %.2f",id,E.h.Tc-273,E.h.To-273,E.h.fric);return f;}
+static int glow(const char*id){double T[2];for(int k=0;k<2;k++){hot(id,k?C.redline*.85:1000,k?1:.02,KNOCK_GUARD);heat_set(&E,363,k?700:700);double t=0;for(double last=0;t<60&&fabs(E.h.Tm-last)>.6;t+=3){last=E.h.Tm;for(int j=0;j<30;j++){double a=E.h.Tm;run(.1);E.h.Tm=clampd(a+(E.h.Tm-a)*8,300,1400);heat_walls(&E);}}T[k]=E.h.Tm-273;}
+  return check(T[0]<480&&T[1]>520&&T[1]<950,"te %-14s exhaust metal settles at %.0f C at idle speed and %.0f C at full load (red glow starts near 500)",id,T[0],T[1]);}
+static int cut(const char*id){double out[2],after[2],px[2]={0,0};int f=0;for(int k=0;k<2;k++){hot(id,C.limiter-200,1,KNOCK_GUARD);E.k.mode=MODE_FREE;E.k.limiter=k?LIM_SPARK:LIM_FUEL;run(1);double m=E.h.mOut,a=E.h.Eafter;Totals q=E.tot;double M0=engine_mass(&E);
+    for(long s=0;s<48000;s++){engine_step(&E);for(int i=1;i<=C.nvol;i++)px[k]=fmax(px[k],vol_p(&E.v[i]));}out[k]=E.h.mOut-m;after[k]=E.h.Eafter-a;
+    double in=E.tot.massIn-q.massIn+E.tot.massFuel-q.massFuel,o=E.tot.massOut-q.massOut,e=(in-o-(engine_mass(&E)-M0))/in;f|=check(fabs(e)<2e-3,"un %-14s %s cut: mass balance %.4f%%",id,k?"spark":"fuel",100*e);}
+  return f|check(out[1]>8*out[0]+1e-3&&after[1]>8*after[0]&&px[1]>px[0]*1.1&&px[1]<8e5,"un %-14s spark cut sends %.1f g/s of fuel into the exhaust, fuel cut %.2f. %.0f and %.0f kW burn there, up to %.1f and %.1f bar",id,1e3*out[1],1e3*out[0],after[1]/1e3,after[0]/1e3,px[1]/1e5,px[0]/1e5);}
+static int mixture(const char*id){hot(id,2500,.12,KNOCK_GUARD);run(8);double lo=9,hi=0,s1=0;long n=0;for(long s=0;s<48000*4;s++){engine_step(&E);double x=E.u.trim;lo=fmin(lo,x);hi=fmax(hi,x);s1+=E.u.lamS;n++;}
+  int f=check(E.u.closed&&fabs(s1/n-1)<.02&&hi-lo>.02&&hi-lo<.15,"mx %-14s lambda control at part load: mean lambda %.3f, the fuel swings between %.3f and %.3f of the plan",id,s1/n,lo,hi);
+  E.k.pedal=.5;double top=0,end=0;for(long s=0;s<48000*3;s++){engine_step(&E);if(s<48000)top=fmax(top,E.cy[0].lam<3?E.cy[0].lam:0);if(s>48000*2.5)end=E.u.lamS;}
+  return f|check(top>(C.di?.9:1.03)&&top<1.6&&fabs(end-1)<.06,"mx %-14s throttle opened fast: %s lambda up to %.2f, back at %.2f",id,C.di?"direct injection,":"fuel stays on the port walls,",top,end);}
+static int stunts(const char*id){int f=0;double b[2],w[2],a[2],T[2];for(int k=0;k<2;k++){load_cfg(id,&C);engine_init(&E,&C,48000,.05);E.k=(Controls){.ignition=1,.managed=1,.variation=1,.knock=KNOCK_GUARD,.warmRate=1,.launch=k?4000:0};E.u.autoStart=1;run(2);E.k.pedal=k?1:.05;run(3);b[k]=E.a.pf;if(k)f|=check(fabs(engine_rpm(&E)-4000)<200,"st %-14s launch control holds %.0f rpm at full pedal",id,engine_rpm(&E));}
+  f|=check(b[1]>.3&&b[1]>b[0]+.25,"st %-14s and has %.2f bar ready before the car moves, %.2f without",id,b[1],b[0]);
+  for(int k=0;k<2;k++){hot(id,4500,1,KNOCK_GUARD);E.k.antilag=k;run(3);E.k.pedal=0;run(2);w[k]=E.a.st[0].w*30/PI;E.k.pedal=1;double t=0;while((t<.05||E.a.pf<.9*E.a.target)&&t<3){engine_step(&E);t+=1/48000.;}a[k]=t;}
+  f|=check(w[1]>1.6*w[0]&&a[1]<a[0],"st %-14s 2 s off the throttle: turbo at %.0f rpm with anti-lag, %.0f without. Boost back after %.2f and %.2f s",id,w[1],w[0],a[1],a[0]);
+  for(int k=0;k<2;k++){load_cfg(id,&C);engine_init(&E,&C,48000,.05);E.k=(Controls){.ignition=1,.managed=1,.variation=1,.knock=KNOCK_GUARD,.warmRate=1,.pops=k*2,.pedal=0};E.u.autoStart=1;run(2);E.k.pedal=1;run(.8);E.k.pedal=0;run(.3);double x=E.h.Eafter;run(1.2);T[k]=(E.h.Eafter-x)/1.2;run(5);if(k)f|=check(E.s.rpm>.8*C.idle&&E.s.rpm<1.6*C.idle,"st %-14s idles at %.0f rpm afterwards",id,E.s.rpm);}
+  return f|check(T[1]>5e3&&T[1]>10*T[0],"st %-14s pops: %.1f kW burn in the exhaust on the overrun, %.1f without them",id,T[1]/1e3,T[0]/1e3);}
+
 static const char*IDS[]={"i4_f20c","v8_cross_ls3","v8_flat_voodoo","i6_turbo_2jz","i4_diesel","i3_ecoboost","i4_b48_20i","i4_b48_30i","i4_b48_35i","i5_audi_tfsi","v6_vq35","v10_s85","v10_lfa","i4_prius","v12_s70","flat4_ej257","flat6_gt3","i2_cp2","v2_twincam96","v8_hellcat","v8_lt4","i4_ninja_h2","i4_tsi_twin"};
 enum{NID=sizeof IDS/sizeof*IDS};
 int main(int n,char**a){setvbuf(stdout,0,_IOLBF,0);const char*c=n>1?a[1]:"list";
@@ -127,11 +172,15 @@ int main(int n,char**a){setvbuf(stdout,0,_IOLBF,0);const char*c=n>1?a[1]:"list";
     for(int i=0;i<NROW;i++)printf("table %d\n",i);for(int i=0;i<NROW;i++)printf("fidelity %d\n",i);
     puts("halving i4_f20c 7500 96000 .025\nhalving i4_f20c 7500 48000 .05\nhalving v8_cross_ls3 4600 48000 .05\nhalving v8_flat_voodoo 7500 48000 .05\nhalving i6_turbo_2jz 5600 48000 .05\nhalving i4_diesel 1750 48000 .05");
     puts("shaft i4_b48_30i 3000\nshaft i4_diesel 1750\nshaft flat4_ej257 5000\nlag i4_b48_30i 2000 .7 3\nlag i4_b48_30i 4000 .15 1\nlag i6_turbo_2jz 4500 .15 1.5\nlag i4_diesel 1750 .2 2.5\nlag flat4_ej257 3500 .4 3.5\nlag i4_tsi_twin 2000 .05 1.5\nlag i4_tsi_twin 4500 .1 1.5\nsurge i4_b48_30i 3500\nsurge i5_audi_tfsi 4000\nsequential\ncharger v8_hellcat 4800\ncharger v8_lt4 6000\ncharger i4_ninja_h2 10500\nsquare");
+    puts("knockformula\nknock i4_f20c 3500\nknock v8_cross_ls3 3000\nknock i4_b48_30i 2500\nknock i6_turbo_2jz 4500\nknock v2_twincam96 3000\nknock v8_hellcat 3000\nspread i4_f20c\nspread v8_cross_ls3\nspread i4_b48_30i\nspread i4_diesel\nwarmup i4_f20c\nwarmup v8_cross_ls3\nwarmup i4_b48_30i\nwarmup i4_diesel\nglow i4_f20c\nglow v8_cross_ls3\nglow i6_turbo_2jz\ncut i4_f20c\ncut v8_flat_voodoo\ncut i4_b48_30i\nmixture v8_cross_ls3\nmixture i4_f20c\nmixture i4_b48_30i\nstunts i6_turbo_2jz\nstunts i4_b48_30i");
+    for(int i=0;i<NID;i++)printf("cold %s\n",IDS[i]);
     for(int i=0;i<NID;i++)printf("mass %s\nidle %s\nsteps %s\nstop %s\n",IDS[i],IDS[i],IDS[i],IDS[i]);return 0;}
   if(!strcmp(c,"geometry"))return geometry();if(!strcmp(c,"motoring"))return t1();if(!strcmp(c,"pulse"))return t3();if(!strcmp(c,"resonance"))return t4();if(!strcmp(c,"openend"))return t5();
   if(!strcmp(c,"sequential"))return sequential();if(!strcmp(c,"square"))return square();
-  if(n>3){double r=atof(a[3]);if(!strcmp(c,"shaft"))return shaftBalance(a[2],r);if(!strcmp(c,"lag"))return lag(a[2],r,atof(a[4]),atof(a[5]));if(!strcmp(c,"surge"))return surge(a[2],r);if(!strcmp(c,"charger"))return charger(a[2],r);}
+  if(!strcmp(c,"knockformula"))return knockFormula();
+  if(n>3){double r=atof(a[3]);if(!strcmp(c,"knock"))return knockEngine(a[2],r);if(!strcmp(c,"shaft"))return shaftBalance(a[2],r);if(!strcmp(c,"lag"))return lag(a[2],r,atof(a[4]),atof(a[5]));if(!strcmp(c,"surge"))return surge(a[2],r);if(!strcmp(c,"charger"))return charger(a[2],r);}
   if(n>2){if(!strcmp(c,"table"))return t6(atoi(a[2]));if(!strcmp(c,"fidelity"))return fidelity(atoi(a[2]));if(!strcmp(c,"mass"))return t2(a[2]);if(!strcmp(c,"idle"))return t8(a[2]);if(!strcmp(c,"steps"))return t9(a[2]);if(!strcmp(c,"stop"))return stop(a[2]);
+    if(!strcmp(c,"spread")){load_cfg(a[2],&C);return spread(a[2]);}if(!strcmp(c,"cold"))return coldStart(a[2]);if(!strcmp(c,"warmup"))return warmUp(a[2]);if(!strcmp(c,"glow")){load_cfg(a[2],&C);return glow(a[2]);}if(!strcmp(c,"cut")){load_cfg(a[2],&C);return cut(a[2]);}if(!strcmp(c,"mixture"))return mixture(a[2]);if(!strcmp(c,"stunts"))return stunts(a[2]);
     if(!strcmp(c,"halving"))return t7(a[2],atof(a[3]),atof(a[4]),atof(a[5]));
     if(!strcmp(c,"run")){load_cfg(a[2],&C);double fs=n>5?atof(a[5]):96000,dx=n>6?atof(a[6]):.025;clock_t t0=clock();Stats s=bench(&E,&C,fs,dx,atof(a[3]),atof(a[4]),8);print_stats(a[2],atof(a[4]),&s);
       printf("  %.2fx real time\n",E.tot.t/((double)(clock()-t0)/CLOCKS_PER_SEC));return 0;}}

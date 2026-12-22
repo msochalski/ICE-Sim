@@ -3,6 +3,7 @@ import * as T from "three";
 import type { Kinematics } from "./kinematics.ts";
 import type { CycleTable } from "../sim/core.ts";
 import { TAB } from "../sim/core.ts";
+import { Tail, glow } from "./heat.ts";
 import { blower, cooler, impeller, turbo, type Turning } from "./boost.ts";
 const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z), AMB = 101325;
 const curve = (p: T.Vector3[]) => new T.CatmullRomCurve3(p, false, "centripetal");
@@ -72,15 +73,20 @@ export class Pipes {
     const links = p.exhaust.filter(e => e.type === "pipe" || e.type === "turbine"), floor = -webR - 0.35 * B;
     for (let round = 0; round < 20; round++) for (const e of links) { const from = at.get(e.from); if (!from || at.has(e.id) || links.some(q => q.to === e.from && !at.has(q.id))) continue; const to = at.get(e.to);
       if (e.type === "turbine") { const stages = p.induction.stages ?? [], si = Math.max(0, stages.findIndex(q => q.id === e.stage)), st = stages[si] ?? { id: "", type: "turbo", from: "air", to: "charge", inertia: 1e-5, efficiency: 0.7, wheelRadius: 0.3 * B }; // two turbos on one manifold stand side by side
-        const shared = to ? 1 : 0, r = st.wheelRadius!, at0 = from.clone().add(V(0, 0, -r * 1.5 - shared * r * 4.2)), sd = Math.abs(from.x) < 0.02 ? 1 : Math.sign(from.x), t = turbo(at0, st, si, sd); this.exhaust.add(t.fixed, t.turning.group); this.turning.push(t.turning); this.flaps.push({ group: t.flap, stage: si }); this.outlets.push(t.outlet); at.set(e.id, at0);
+        const shared = to ? 1 : 0, r = st.wheelRadius!, at0 = from.clone().add(V(0, 0, -r * 1.5 - shared * r * 4.2)), sd = Math.abs(from.x) < 0.02 ? 1 : Math.sign(from.x), t = turbo(at0, st, si, sd); this.exhaust.add(t.fixed, t.turning.group); this.turning.push(t.turning); this.flaps.push({ group: t.flap, stage: si }); this.outlets.push(t.outlet); this.hot.push(t.hot); at.set(e.id, at0);
         if (shared) add(this.exhaust, new T.TubeGeometry(curve([from.clone().add(V(-sd * r * 0.6, 0, 0)), from.clone().add(V(-sd * r * 2.6, -r * 0.8, -r * 2.2)), at0.clone().add(V(-sd * r * 1.4, -r * 0.3, r * 1.2))]), 24, r * 0.55, 14), e.from);
         const cat = to ?? from.clone().add(V(0, -0.02, -0.4 - r * 3)); at.set(e.to, cat); if (this.slots.has(e.to)) add(this.exhaust, new T.TubeGeometry(curve([at0.clone().add(V(-sd * r * 1.7, 0, -r * 0.2)), at0.clone().add(V(-sd * r * 2.8, -0.005, -r * 1.8)), cat]), 24, 0.03, 14), e.to); continue; }
       const y = Math.min(from.y, floor), run = Math.max(0.05, e.length - Math.abs(from.y - y) * 0.75), peers = links.filter(q => q.to === e.to && q.type === "pipe"), out = p.exhaust.find(q => q.id === e.to), x0 = peers.length > 1 ? 0 : from.x; const end = to ?? V(out?.type === "outlet" ? from.x : x0, y, from.z - run);
       const start = from.clone(), make = () => Math.abs(from.y - y) < 0.01 && Math.abs(from.x - end.x) < 0.01 ? new T.LineCurve3(start, end) : curve([start, start.clone().add(V(0, 0, -0.09)), V(end.x, y, start.z - 0.12 - Math.abs(from.y - y) * 0.9), V(end.x, y, start.z - 0.22 - Math.abs(from.y - y) * 0.9), end].filter((q, i, a) => i === 0 || i === a.length - 1 || q.z > end.z + 0.02)); let c: T.Curve<T.Vector3> = make(); if (!to) for (let i = 0; i < 4; i++) { end.z -= e.length - c.getLength(); c = make(); } at.set(e.id, end); if (!to) at.set(e.to, end); tube(this.far, e.id, c, e.diameter, e.length); }
     for (const v of vols) { const q = at.get(v.id); if (!q || p.cylinders.some(c => c.collector === v.id)) continue; const r = Math.cbrt(v.volume / (Math.PI * 4)), len = v.volume / (Math.PI * r * r); const g = new T.CapsuleGeometry(r, Math.max(0.02, len - r), 6, 28).rotateX(Math.PI / 2); add(this.far, g.translate(q.x, q.y, q.z), v.id); }
+    // headers, collectors and turbines get their own material, because they glow
+    const hot = this.mat.clone(); this.hot.push(hot); this.exhaust.traverse(o => { if (o instanceof T.Mesh && o.material === this.mat) o.material = hot; });
+    for (const o of p.exhaust) if (o.type === "outlet") { const q = at.get(o.id), last = pipes.find(e => e.to === o.id); if (q) { const t = new Tail(q, (last?.diameter ?? 0.05) / 2); this.tails.push(t); this.far.add(t.group); } }
     this.charge(add, V(centre.x, centre.y, zMid), rPl, Dr, plen);
   }
-  private outlets: T.Vector3[] = [];
+  private outlets: T.Vector3[] = []; private hot: T.MeshStandardMaterial[] = []; readonly tails: Tail[] = []; private glowColor = new T.Color();
+  /** metal in K, flames 0..1 in the order of the outlets, vapour 0..1, t in s */
+  heat(metal: number, flames: number[], vapour: number, t: number) { const g = glow(metal, this.glowColor); for (const m of this.hot) { m.userData.cold ??= m.color.clone(); m.color.copy(m.userData.cold as T.Color).multiplyScalar(1 - 0.85 * Math.min(1, 1.8 * g)); m.emissive.copy(this.glowColor); m.emissiveIntensity = 0.1 * Math.min(1, 9 * g) + 1.5 * g; } this.tails.forEach((q, i) => q.set(flames[i] ?? 0, vapour, t)); }
   /** Compressors outside the exhaust, the cooler and the pipes that carry the compressed air to the throttle. */
   private charge(add: (to: T.Group, g: T.BufferGeometry, id: string) => T.Mesh, plenum: T.Vector3, rPl: number, Dr: number, plen: number) {
     const p = this.k.p, stages = p.induction.stages ?? [], B = this.k.dims.B, thr = this.throttle.position, Dt = p.intake.throttleDiameter, tube = (pts: T.Vector3[], d: number) => add(this.intake, new T.TubeGeometry(curve(pts), 48, d / 2, 16), "charge"); let mouth = thr.clone().add(V(0, 0, Dt * 0.45)); const outlets = this.outlets;

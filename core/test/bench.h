@@ -13,7 +13,7 @@ static int load_cfg(const char*id,Cfg*c){
   int e=cfg_parse(c,x,n);if(e){fprintf(stderr,"%s: preset stream error %d\n",id,e);exit(2);}return 0;}
 /* fixed speed run like engine_ref.c: warm up, then average over `cycles` */
 static Stats bench_(Engine*e,const Cfg*c,double fs,double dx,double rpm,double thr,int cycles,int fixed){
-  engine_init(e,c,fs,dx);e->k=(Controls){.ignition=1,.mode=MODE_FIXED,.managed=0,.pedal=thr,.target=rpm,.fixedBoost=fixed,.quick=1};
+  engine_init(e,c,fs,dx);e->k=(Controls){.ignition=1,.mode=MODE_FIXED,.managed=0,.pedal=thr,.target=rpm,.fixedBoost=fixed,.quick=1,.warmRate=1};
   e->v[0].E=PATM*(1+c->boost)*c->Vpl/0.4;e->v[0].m=PATM*(1+c->boost)*c->Vpl/RG/c->Tint;
   if(!fixed){e->w=rpm*PI/30;air_prime(e);}
   double dth=rpm*6/fs;long warm=(long)(fmax(30,rpm/60*1.2)*720/dth),meas=(long)(cycles*720/dth);

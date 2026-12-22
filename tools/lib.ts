@@ -13,6 +13,7 @@ export function renderLayers(c: Core, seconds: number, fs = 48000, onBlock?: (t:
 /** A core at a steady speed on the dyno without random variation unless asked for. */
 export async function steady(id: string, rpm: number, pedal = 1, opt: { variation?: boolean; quality?: number; warm?: number; fixed?: boolean } = {}) {
   const c = await newCore(); c.load(preset(id), 48000, opt.quality ?? 0);
+  c.control("warmRate", 0); c.control("metal", 850); // the metal stays at full load temperature, a steady sound must not drift
   c.control("variation", +(opt.variation ?? false)); c.control("mode", opt.fixed === false ? 1 : 2); c.control("target", rpm);
   c.control("ignition", 1); c.control("pedal", pedal); c.setSpeed(rpm); c.fadeTo(1, true);
   for (let t = 0; t < (opt.warm ?? 1.5) * 48000; t += 480) c.render(480);

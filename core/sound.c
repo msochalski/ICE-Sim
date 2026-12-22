@@ -16,9 +16,11 @@ static struct{
   double chuff;        /* Pa per N of the torn flow while the compressor surges */
   double vent;         /* Pa per N of relief valve jet, vented to the open. Fed back into the intake it is muffled */
   double whine;        /* Pa per bar of pressure step at the rotor lobes of a supercharger */
+  double ping;         /* Pa per Pa of ringing pressure in a knocking cylinder. This high tone goes straight through the block */
+  double coldSlap;     /* -    extra piston slap of a cold engine, its pistons still have too much play */
 }K={.steepen=4.0e-6,.jet=0.05,.jetLP=1000,.jetHP=200,.shell=6e-7,.inJet=0.02,.inLP=3500,
     .valve=0.22,.injector=0.10,.slap=4.0e-8,.comb=9.0e-12,.chain=0.025,.starter=0.12,.through=0.05,.rhoHz=250,.combSqueeze=0.4,.combGain=150,
-    .whistle=0.06,.rush=0.010,.flutter=0.8,.chuff=0.05,.vent=0.055,.whine=0.5};
+    .whistle=0.06,.rush=0.010,.flutter=0.8,.chuff=0.05,.vent=0.055,.whine=0.5,.ping=6.0e-7,.coldSlap=1.6};
 /* harmonics of the rotor lobe tone: a pocket opens onto the higher pressure with a small shock, so there are many. Screw rotors compress inside and are smoother */
 static const double LOBE_ROOTS[4]={1,.6,.35,.2},LOBE_SCREW[4]={1,.38,.16,.07};
 /* modes: Hz, Q, relative strength */
@@ -115,7 +117,7 @@ void sound_step(Sound*s,const Engine*e,double*out){
     s->inz+=(n-s->inz)*0.3;s->ilp+=(p-s->ilp)*dmin(1,2*PI*K.inLP/fs);
     out[LAY_INTAKE]=s->ilp+K.inJet*s->inz*m_abs(m)*v;}
   /* mechanical events, all placed by crank angle */
-  double fr;const double dth=e->dth;double comb=0;
+  double fr;const double dth=e->dth;double comb=0,ping=0,slap=1+K.coldSlap*e->h.cold;
   for(int i=0;i<e->nc;i++){const Cyl*y=&e->cy[i];double th0=wrap720(y->th-dth);const CamCfg*cam=&c->cam[y->cam];
     double own=0.8+0.4*((i*7+3)%5)/4.0;                        /* no two valves or bores sound exactly alike */
     if(crossed(th0,dth,540+cam->ivc,&fr))impulse(s->pend[0],fr,K.valve*own*kr*(cam->Li/0.010));
@@ -123,8 +125,8 @@ void sound_step(Sound*s,const Engine*e,double*out){
     if(c->di&&y->mf>0){double st=c->diesel?wrap720(y->th0-7):420,len=c->diesel?rpm*0.006*(0.35+1.1*e->u.load):rpm*0.006*2.0;
       if(crossed(th0,dth,st,&fr))impulse(s->pend[1],fr,K.injector*own);
       if(crossed(th0,dth,wrap720(st+len),&fr))impulse(s->pend[1],fr,-0.7*K.injector*own);}
-    if(crossed(th0,dth,9,&fr))impulse(s->pend[2],fr,K.slap*own*y->p*(c->B/0.087)*(0.4+0.6*dmin(kr,3)));
-    double dp=(y->p-s->pc[i])*fs;comb+=(dp-s->dp[i])*own;s->pc[i]=y->p;s->dp[i]=dp;}
+    if(crossed(th0,dth,9,&fr))impulse(s->pend[2],fr,K.slap*slap*own*y->p*(c->B/0.087)*(0.4+0.6*dmin(kr,3)));
+    ping+=y->ring*own;double dp=(y->p-s->pc[i])*fs;comb+=(dp-s->dp[i])*own;s->pc[i]=y->p;s->dp[i]=dp;}
   double q,mech=0,cb=0;
   q=shift(s->pend[0]);for(int i=0;i<NVALVE;i++)mech+=reso(&s->valve[i],q);
   q=shift(s->pend[1]);for(int i=0;i<NINJ;i++)mech+=reso(&s->inj[i],q);
@@ -140,5 +142,5 @@ void sound_step(Sound*s,const Engine*e,double*out){
   out[LAY_MECH]=mech;
   if(c->nstage&&!e->k.fixedBoost)out[LAY_TURBO]=boost_sound(s,e);
   /* the structure compresses the very wide range between idle and full load */
-  cb*=K.comb;s->env+=(cb*cb-s->env)*(4/fs);out[LAY_COMB]=cb*K.combGain*dmin(1,rpm/150)*m_exp(-K.combSqueeze*0.5*m_log((s->env+1e-9)/(2e-5*2e-5)));
+  cb*=K.comb;s->env+=(cb*cb-s->env)*(4/fs);out[LAY_COMB]=cb*K.combGain*dmin(1,rpm/150)*m_exp(-K.combSqueeze*0.5*m_log((s->env+1e-9)/(2e-5*2e-5)))+K.ping*ping;
 }

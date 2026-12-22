@@ -55,3 +55,15 @@ export function matchNA(c: Core, p0: EnginePreset, progress: (x: number) => void
   const preset = apply(x), points = t.map(([rpm, want]) => ({ rpm, want, got: torqueAt(c, preset, rpm) })), notes = points.filter(q => Math.abs(q.got / q.want - 1) > 0.03).map(q => `At ${q.rpm} rpm the model reaches ${q.got.toFixed(0)} of ${q.want.toFixed(0)} Nm. A real engine may use variable valve timing or intake pipes of changing length there.`); return { preset, points, notes };
 }
 export const match = (c: Core, p: EnginePreset, progress?: (x: number) => void, spool?: [number, number]) => (p.induction.type !== "turbo" && p.induction.type !== "twincharged" ? matchNA(c, p, progress) : matchBoost(c, p, progress, false, spool));
+
+/** Knock resistance and base ignition map. The factor on the formula of spec 3.9 leaves the engine KNOCK_SPARE below knock at full load from KNOCK_FROM of the redline up, on the fuel its maker recommends.
+ * Below that speed the gas has more time to ignite by itself, and the map moves the timing later, like the map of a real control unit. */
+export const KNOCK_SPARE = 0.8, KNOCK_FROM = 0.38;
+export function matchKnock(c: Core, p0: EnginePreset): { preset: EnginePreset; worst: number; rpm: number } {
+  const p = structuredClone(p0); if (p.ignition !== "si") return { preset: p, worst: 0, rpm: 0 }; const q = p.combustion; delete q.later; q.holdOut = 100;
+  const lo = Math.max(1500, 1.4 * p.limits.idle), hi = p.limits.redline, mid = Math.max(lo + 500, KNOCK_FROM * hi); let worst = 0, at = 0; const index = (rpm: number) => { torqueAt(c, p, rpm); return c.get("knockIndex"); };
+  for (let k = 0; k <= 6; k++) { const rpm = mid + (hi - mid) * k / 6, x = 100 * index(rpm); if (x > worst) { worst = x; at = rpm; } }
+  q.holdOut = +(worst / KNOCK_SPARE).toPrecision(3); const map: [number, number][] = [], base = q.ca50!;
+  for (const rpm of [lo, (2 * lo + mid) / 3, (lo + 2 * mid) / 3]) { let d = 0; q.ca50 = base; while (d < 14 && index(rpm) > KNOCK_SPARE + 0.02) q.ca50 = base + (d += 1); map.push([Math.round(rpm / 10) * 10, d]); }
+  q.ca50 = base; if (map.some(m => m[1] > 0)) q.later = [...map, [Math.round(mid / 10) * 10, 0]]; return { preset: p, worst, rpm: at };
+}

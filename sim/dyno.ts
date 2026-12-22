@@ -2,6 +2,7 @@
 import DynoWorker from "./dyno.worker.ts?worker&inline";
 import type { EnginePreset } from "../presets/schema.ts";
 import type { DynoPoint } from "./dyno.point.ts";
+import type { Settings } from "./core.ts";
 export type { DynoPoint };
 /** Even steps from just above idle to the redline, plus every speed with a published figure. */
 export function sweepSpeeds(p: EnginePreset, n = 13): number[] {
@@ -9,8 +10,8 @@ export function sweepSpeeds(p: EnginePreset, n = 13): number[] {
   return [...new Set([...out.filter((r, i) => i === 0 || i === n - 1 || !ref.some(q => Math.abs(q - r) < near)), ...ref])].sort((x, y) => x - y);
 }
 /** Runs the speeds on up to `threads` workers. Returns a function that stops it. */
-export function sweep(p: EnginePreset, rpms: number[], quality: number, threads: number, onPoint: (q: DynoPoint) => void, onEnd: (error?: string) => void): () => void {
+export function sweep(p: EnginePreset, rpms: number[], quality: number, threads: number, onPoint: (q: DynoPoint) => void, onEnd: (error?: string) => void, settings: Settings = {}): () => void {
   const queue = [...rpms].sort((a, b) => b - a), ws: Worker[] = []; let open = queue.length, over = false; const end = (e?: string) => { if (over) return; over = true; for (const w of ws) w.terminate(); onEnd(e); };
-  for (let i = 0; i < Math.min(threads, rpms.length); i++) { const w = new DynoWorker(); ws.push(w); const next = () => { const rpm = queue.shift(); if (rpm) w.postMessage({ preset: p, rpm, quality }); }; w.onerror = e => end(e.message || "The dyno thread did not start"); w.onmessage = e => { if (over) return; onPoint(e.data as DynoPoint); if (--open === 0) end(); else next(); }; next(); }
+  for (let i = 0; i < Math.min(threads, rpms.length); i++) { const w = new DynoWorker(); ws.push(w); const next = () => { const rpm = queue.shift(); if (rpm) w.postMessage({ preset: p, rpm, quality, settings }); }; w.onerror = e => end(e.message || "The dyno thread did not start"); w.onmessage = e => { if (over) return; onPoint(e.data as DynoPoint); if (--open === 0) end(); else next(); }; next(); }
   return () => end();
 }

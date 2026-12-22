@@ -1,5 +1,5 @@
 // Runs on the page: starts the audio output and the physics thread and connects them.
-import { SNAP, SNAP_SIZE, STATE, type CtrlKey, type CycleTable, type SnapKey, CTRL } from "./core.ts";
+import { SNAP, SNAP_SIZE, STATE, type CtrlKey, type CycleTable, type Settings, type SnapKey, CTRL } from "./core.ts";
 import { H, RING, SNAP_EXTRA, makeShared, openShared, type Shared, type SharedBuffers } from "../audio/ring.ts";
 import { Player } from "../audio/player.ts";
 import { ringWrite } from "../audio/ring.ts";
@@ -38,10 +38,11 @@ export class SimClient {
     } catch (e) { console.warn("AudioWorklet is not available here, mixing on the page instead", e); }
     if (isolated && this.node) { buffers = makeShared(); this.shared = openShared(buffers); this.health.mode = "shared memory"; this.node.port.postMessage({ type: "shared", buffers }); }
     else { const c = new MessageChannel(); port = c.port1; out = c.port2; if (this.node) this.node.port.postMessage({ type: "port", port: out }, [out]); else this.pageAudio(ctx, out); }
-    this.sendMix();
+    this.sendMix(); const first = this.preset;
     worker.postMessage({ type: "init", sampleRate: ctx.sampleRate, preset: this.preset, shared: buffers, port }, port ? [port] : []);
     if (ctx.state !== "running") await ctx.resume();
-    await isReady; this.ready = true; this.post({ type: "tune", factors: this.factors }); this.post({ type: "watch", on: true });
+    await isReady; this.ready = true; if (this.preset !== first) this.load(this.preset); // another engine was chosen in the meantime
+    this.post({ type: "tune", factors: this.factors }); this.post({ type: "watch", on: true });
     document.addEventListener("visibilitychange", () => this.hide(document.hidden));
   }
   /** Fallback for pages where AudioWorklet is blocked. */
@@ -55,15 +56,19 @@ export class SimClient {
   private receive(m: { type: string; data?: Float64Array; id?: string; table?: CycleTable }, ready: () => void) { if (m.type === "table") { if (m.id === this.preset.id && this.loaded) this.cycle = m.table!; return; } if (m.type === "ready") ready(); else if (m.type === "snap") this.snap = m.data!; else if (m.type === "loaded") { this.loaded = m.id === this.preset.id; this.clock.reset(); this.onLoaded(); } }
   private loaded = true;
   private post(m: unknown) {
+    if (!this.ready) return; // the thread is still starting, everything is sent again after that
     if (this.shared) { Atomics.add(this.shared.head, H.Command, 1); Atomics.notify(this.shared.head, H.Read); }
     this.worker?.postMessage(m);
   }
   control(key: CtrlKey, value: number) {
     if (this.shared && (key === "pedal" || key === "target")) this.shared.ctrl[CTRL[key]] = value; else this.post({ type: "control", key, value });
   }
+  /** Fuel, timing, limiter and so on. They stay until the next engine is loaded. */
+  settings(values: Settings) { if (this.ready) this.post({ type: "settings", values }); if (values.lhv) this.fuel = { lhv: values.lhv, stoichAFR: values.stoich ?? this.preset.fuel.stoichAFR }; }
+  /** what is in the tank now */ fuel = { lhv: 43e6, stoichAFR: 14.6 };
   load(p: EnginePreset) { this.preset = p; this.cycle = null; this.loaded = !this.ready; this.place(p); if (this.ready) { this.post({ type: "preset", preset: p }); this.sendMix(); } }
   quality(q: number) { this.post({ type: "quality", quality: q }); }
-  private place(p: EnginePreset) { this.mix.exhaustPos = p.exhaust.flatMap(e => (e.type === "outlet" ? [e.position] : [])); this.mix.intakePos = p.intake.position; }
+  private place(p: EnginePreset) { this.fuel = { lhv: p.fuel.lhv, stoichAFR: p.fuel.stoichAFR }; this.mix.exhaustPos = p.exhaust.flatMap(e => (e.type === "outlet" ? [e.position] : [])); this.mix.intakePos = p.intake.position; }
   setMix(s: Partial<MixSettings>) { Object.assign(this.mix, s); this.sendMix(); }
   /** Factors on the sound constants, 1 = starting value. */
   tune(f: Tuning) { this.factors = f; this.setMix({ bass: f.bass ?? 1 }); if (this.ready) this.post({ type: "tune", factors: f }); }

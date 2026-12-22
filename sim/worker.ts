@@ -1,5 +1,5 @@
 // Physics thread. The audio output drives it: it renders whenever the ring buffer falls below its target.
-import { Core, CTRL, SNAP_SIZE, type CtrlKey } from "./core.ts";
+import { Core, CTRL, SNAP_SIZE, type CtrlKey, type Settings } from "./core.ts";
 import { wasmBytes } from "./wasm.ts";
 import { NLAY } from "./core.ts";
 import { H, SNAP_EXTRA, openShared, ringWrite, type Shared, type SharedBuffers } from "../audio/ring.ts";
@@ -9,15 +9,17 @@ import { SoundLevel } from "./level.ts";
 
 export type ToWorker =
   | { type: "init"; sampleRate: number; preset: EnginePreset; shared?: SharedBuffers; port?: MessagePort }
-  | { type: "preset"; preset: EnginePreset } | { type: "quality"; quality: number } | { type: "control"; key: CtrlKey; value: number } | { type: "pause"; on: boolean } | { type: "tune"; factors: Tuning } | { type: "watch"; on: boolean };
+  | { type: "preset"; preset: EnginePreset } | { type: "quality"; quality: number } | { type: "control"; key: CtrlKey; value: number } | { type: "settings"; values: Settings } | { type: "pause"; on: boolean } | { type: "tune"; factors: Tuning } | { type: "watch"; on: boolean };
 const BLOCK = 128;
 const FILL = { shared: 1920, messages: 2880, max: 6144 }; // frames kept ready: 40 ms, 60 ms, at most 128 ms
 const CALM = 60; // half seconds without trouble before the reserve shrinks by 5 ms again
 let core: Core, fs = 48000, preset: EnginePreset, quality = 0, autoQuality = 0, sh: Shared | null = null, port: MessagePort | null = null;
 let target = FILL.shared, produced = 0, played = 0, paused = false, pending: (() => void) | null = null, busy = 0, busyT0 = performance.now(), load = 0, under = 0, calm = 0, snapAt = 0, full = false, grownAt = 0;
 
-let relief: number | null = null; // chosen on the page, lost when the core reads the preset again
-const reload = (keep = true) => { core.load(preset, fs, level(), keep); if (relief !== null) core.control("relief", relief); core.fadeTo(1); };
+/** Chosen on the page and lost when the core reads the preset again, so they are kept here. */
+const LASTING: readonly CtrlKey[] = ["relief", "knock", "limiter", "pops", "antilag", "advance", "launch", "warmRate", "octane", "lhv", "stoich", "latent"], chosen = new Map<CtrlKey, number>(); let startTemp: number | null = null;
+const reload = (keep = true) => { core.load(preset, fs, level(), keep); for (const [k, x] of chosen) core.control(k, x); if (startTemp !== null) core.control("temperature", startTemp); startTemp = null; core.fadeTo(1); };
+function set(k: CtrlKey, x: number) { const lasting = LASTING.includes(k); if (lasting) chosen.set(k, x); if (pending && (lasting || k === "temperature")) { if (!lasting) startTemp = x; return; } core.control(k, x); } // while the sound fades out, they wait for the reload
 const level = () => (autoQuality < 0 ? -1 : quality);
 /** Runs fn once the sound has faded out, so nothing clicks. */
 const whenSilent = (fn: () => void) => { pending = fn; core.fadeTo(0); };
@@ -87,9 +89,10 @@ self.onmessage = async (e: MessageEvent<ToWorker | { type: "under"; count: numbe
     else { port = m.port!; target = FILL.messages; port.onmessage = q => { played = q.data; pump(); }; pump(); }
     postMessage({ type: "ready" });
   } else if (!core) return;
-  else if (m.type === "preset") { preset = m.preset; relief = null; autoQuality = 0; whenSilent(() => { core.control("ignition", 0); core.control("starter", 0); reload(false); postMessage({ type: "loaded", id: preset.id }); }); }
+  else if (m.type === "preset") { preset = m.preset; chosen.clear(); startTemp = null; autoQuality = 0; whenSilent(() => { core.control("ignition", 0); core.control("starter", 0); reload(false); postMessage({ type: "loaded", id: preset.id }); }); }
   else if (m.type === "quality") { quality = m.quality; autoQuality = 0; whenSilent(() => reload()); }
-  else if (m.type === "control") { if (m.key === "relief") { relief = m.value; if (pending) return; } core.control(m.key, m.value); }
+  else if (m.type === "control") set(m.key, m.value);
+  else if (m.type === "settings") for (const k in m.values) set(k as CtrlKey, m.values[k as CtrlKey]!);
   else if (m.type === "under") { if (m.count !== under) react(m.count); }
   else if (m.type === "tune") for (const k of knobs) k.want = m.factors[k.key] ?? 1;
   else if (m.type === "watch") { watched = m.on; sentTable = 0; }

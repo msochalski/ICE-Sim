@@ -47,9 +47,10 @@ export interface EnginePreset {
             noiseShare: number /* part of the intake sound pressure that leaves the airbox */; position: Vec3 };
   exhaust: ExhaustNode[];
   induction: Induction;
-  fuel: { type: string; lhv: number; stoichAFR: number; lambdaFull: number; injection: "port" | "direct" };
+  fuel: { type: string; lhv: number; stoichAFR: number; lambdaFull: number; injection: "port" | "direct"; octane?: number /* RON the maker recommends, petrol engines */; latent?: number /* J/kg to evaporate it, 350e3 if missing */ };
   combustion: { ca50?: number /* deg ATDC, spark ignition */; startOfCombustion?: number /* deg ATDC, diesel */;
-                burnBase: number /* deg */; burnPerKrpm: number /* deg per 1000 rpm */; variation: number /* 1 = normal */ };
+                burnBase: number /* deg */; burnPerKrpm: number /* deg per 1000 rpm */; variation: number /* 1 = normal */; holdOut?: number /* how much longer the end gas resists knock than the formula of spec 3.9 says, found by tools/fit-knock.ts */;
+                later?: [number, number][] /* base ignition map: rpm and degrees later at full load, up to 8 points, so the recommended fuel does not knock */ };
   limits: { idle: number; redline: number; limiterRpm: number; limiter: "fuel" | "spark" };
   inertia: number /* kg m2 with flywheel */; reciprocatingMass: number /* kg per cylinder */;
   frictionScale: number; wallTemp: number; ringLeakArea: number;

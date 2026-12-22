@@ -12,14 +12,14 @@
 #define ENTRY_LOSS_K  1.3     /* -  1 + entry loss coefficient for flow into a pipe end */
 #define END_CORR      0.6     /* -  open end correction in radii */
 
-typedef struct{int s,n;double L,D,A,dx,g;double f[2][4];}Pipe;   /* s = first cell, n = cells, f = boundary fluxes left/right */
+typedef struct{int s,n;double L,D,A,dx,g;double f[2][5];}Pipe;   /* s = first cell, n = cells, f = boundary fluxes left/right */
 typedef struct{
   int np,nc;double dt;Pipe p[MAXPIPE];
-  real r[MAXCELL],m[MAXCELL],E[MAXCELL],Y[MAXCELL];          /* conserved: rho, rho*u, energy, rho*burned */
+  real r[MAXCELL],m[MAXCELL],E[MAXCELL],Y[MAXCELL],X[MAXCELL];          /* conserved: rho, rho*u, energy, rho*burned, rho*unburned fuel */
   real g[MAXCELL],k[MAXCELL],on[MAXCELL];                      /* gamma, dt/dx (0 in gap cells), 1 inside a pipe / 0 at its end cells */
   real kf[MAXCELL],kh[MAXCELL],Tw[MAXCELL];                    /* friction, heat and wall temperature constants */
-  real W[4][MAXCELL],L[4][MAXCELL],R[4][MAXCELL],F[4][MAXCELL+1];
-}PipeNet;
+  real W[5][MAXCELL],L[4][MAXCELL],R[4][MAXCELL],F[5][MAXCELL+1];
+int hasX;   /* hasX: there is unburned fuel somewhere */ }PipeNet;
 
 void net_init(PipeNet*N,double dt);
 int  net_add(PipeNet*N,double L,double D,double dxTarget,double g,double Tw,double T0,double y);
@@ -30,11 +30,11 @@ INL void pipe_prim(const PipeNet*N,int i,double*w){double r=N->r[i],u=N->m[i]/r;
 INL int end_cell(const Pipe*p,int end){return end?p->s+p->n-1:p->s;}
 /* Characteristic boundary to a reservoir at rest. Reflects waves the way a real pipe end does. Returns the gas speed out of the pipe [m/s]. */
 double pipe_reservoir(PipeNet*N,int ip,int end,double p0,double T0,double y0);
-/* Boundary with a prescribed mass flux jf [kg/s/m2, positive to the right], temperature and composition */
+/* Boundary with a prescribed mass flux jf [kg/s/m2, positive to the right], temperature and composition. Unburned fuel in it: set f[end][4] afterwards */
 void pipe_massflow(PipeNet*N,int ip,int end,double jf,double T,double y);
 double net_mass(const PipeNet*N);
 
-typedef struct{double V,g,m,E,Y,dm,dE,dY;}Vol;                 /* 0D volume at rest */
+typedef struct{double V,g,m,E,Y,X,dm,dE,dY,dX;}Vol;                 /* 0D volume at rest */
 void vol_init(Vol*v,double V,double g,double T,double y,double p);
 INL double vol_p(const Vol*v){return (v->g-1)*v->E/v->V;}
 INL double vol_T(const Vol*v){return (v->g-1)*v->E/(v->m*RG);}

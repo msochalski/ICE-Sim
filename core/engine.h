@@ -6,23 +6,28 @@
 #include "pipe.h"
 #include "ecu.h"
 #include "turbo.h"
+#include "heat.h"
+#include "combustion.h"
 typedef struct{
   double m,E,Y,T,V,p,th,dV;                                    /* mass, energy, burned mass, temperature, volume, pressure, local angle 0..720 (0 = firing TDC) */
   double mf,air,xb,th0,dur,afr;                                /* this cycle's fuel, trapped air, burned fraction, burn start and length */
   double pr,Vr,Tr;                                             /* state at intake closing */
   double pmax,pmaxLast,resid;int cam,burn;
+  double F,film,est,lam;int out;                               /* unburned fuel in the cylinder kg, fuel film in the port kg, intake pressure Pa and then the expected air kg, real lambda of this cycle; out = the exhaust valve has opened */
+  double lp0,Tu0,kn,knLast,ret,ring,ringV,ringA,ringB;int knock;   /* knock: state at intake closing, integral, its last result, timing taken back deg, ringing pressure Pa; knock = 1 since it happened */
   double liftI,liftE,flowI,flowE;                              /* for sound, graphics and tests */
 }Cyl;
 /* running totals since engine_init (or since the caller cleared them) */
-typedef struct{double t,deg,W,Wpump,air,fuel,Q,Tex,mex,pmax,massIn,massOut,massFuel,Wfric,comp,Wsc;long npmax;}Totals;
-typedef struct{double rpm,torque,power,imep,pmep,fmep,bmep,ve,pmax,texh,bsfc,bte,heat,map,fuelRate,resid,afr,drive;}Stats;
+typedef struct{double t,deg,W,Wpump,air,fuel,Q,Tex,mex,pmax,massIn,massOut,massFuel,Wfric,comp,Wsc,knockSum,lam;long npmax,nknock,nmiss,nlam;}Totals;
+typedef struct{double rpm,torque,power,imep,pmep,fmep,bmep,ve,pmax,texh,bsfc,bte,heat,map,fuelRate,resid,afr,drive,knock;}Stats;
 typedef struct{
   Cfg c;Controls k;Ecu u;Geo g;double fs,dt;
   int nc,np;PipeNet N;Vol v[MAXVOL];Cyl cy[MAXCYL];            /* v[0] is the intake plenum, v[1..] the exhaust volumes */
   double th,dth,w,Je,Tgas,Tload,Tstart,dynoI,B02;              /* crank angle deg, step deg, speed rad/s */
   Air a;double boost,psrc;                                     /* boost = gauge pressure in front of the throttle, or in the plenum behind a supercharger [bar] */
   double mdotIn,mdotOut[MAXOUT],jet[MAXOUT],velOut[MAXOUT];    /* throttle and outlet mass flow kg/s, outlet momentum flow N, outlet gas speed m/s */
-  double fmep;Rng rng;Totals tot,last;Stats s;long steps;
+  Heat h;double fmep,skip,knScale,sev;Rng rng;Totals tot,last;   /* skip = memory of the soft limiter, sev = strength of the latest knock 0..1, fades */
+  Stats s;long steps;
   int noHeat,noValves,noBurn;                                  /* test switches */
 }Engine;
 void engine_init(Engine*e,const Cfg*c,double fs,double dx);
@@ -30,6 +35,13 @@ void engine_step(Engine*e);
 void air_step(Engine*e,double throttleArea,double demand);        /* turbo.c */
 void turbine_step(Engine*e,const OrificeCfg*o,Vol*a,Vol*b);
 void air_finish(Engine*e);
+void after_cylinder(Engine*e,Cyl*y);                           /* heat.c */
+void after_exhaust(Engine*e);
+void heat_set(Engine*e,double Tcool,double Tmetal);
+void heat_walls(Engine*e);
+void heat_step(Engine*e);
+double cold_friction(double Toil);
+void engine_fuel(Engine*e);                                    /* after a change of octane */
 void air_prime(Engine*e);                                      /* start near the wanted boost: filled charge volumes, spinning turbos */
 void engine_stats(const Engine*e,const Totals*a,const Totals*b,Stats*s);   /* averages between two snapshots of the totals */
 double engine_mass(const Engine*e);

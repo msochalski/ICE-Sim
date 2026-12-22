@@ -12,7 +12,7 @@
 #define MAXCH   2             /* volumes between the air filter and the plenum: charge pipes and intercooler */
 #define MAXSTAGE 3            /* compressors of any kind */
 #define CFG_MAGIC   1129466181.0
-#define CFG_VERSION 3.0
+#define CFG_VERSION 4.0
 
 typedef struct{double ivo,ivc,evo,evc,Li,Le;}CamCfg;           /* ivo BTDC, ivc ABDC, evo BBDC, evc ATDC, seat to seat [deg]; lifts [m] */
 enum{END_VOLUME=0,END_OUTLET=1,END_CLOSED=2};
@@ -47,6 +47,8 @@ typedef struct{
   int nch,nstage,thrFrom,thrTo;double Vch[MAXCH];StageCfg st[MAXSTAGE];
   int relief;double reliefA,reliefDp;                          /* type, area m2, opening pressure across the throttle Pa */
   double AFR,AFRstoich,LHV,Tw;                                 /* full load AFR, J/kg, cylinder wall K */
+  double octane,latent,holdOut;                                /* RON; J/kg needed to evaporate the fuel; how much longer than the knock formula says the end gas of this engine holds out */
+  int nlater;double laterRpm[MAXBOOST],laterDeg[MAXBOOST];     /* base ignition map: this much later at full load, so the recommended fuel does not knock */
   double ca50,dur0,durN,var;                                   /* deg ATDC (diesel: start of combustion), deg, deg per 1000 rpm, variation scale */
   double fm,J,mrec;                                            /* friction scale, kg m2, reciprocating mass per cylinder kg */
   double idle,redline,limiter;int spark;                       /* rpm; limiter type 0 fuel 1 spark */
@@ -56,5 +58,6 @@ typedef struct{
   double endCorr;                                              /* open end correction in radii */
 }Cfg;
 int cfg_parse(Cfg*c,const double*x,int n);                     /* returns 0 on success */
+double cfg_later(const Cfg*c,double rpm);                      /* deg, from the base ignition map */
 double cfg_boost(const Cfg*c,double rpm);                      /* boost from the curve [bar gauge] */
 #endif

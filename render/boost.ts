@@ -7,7 +7,7 @@ const IRON = () => metal(0x8b5a3c, 0.55, 0.7), ALU = () => metal(0xc9cdd0, 0.35)
 export interface Turning { group: T.Group; axis: "x" | "z"; stage: number; ratio: number; dir: number }
 
 /** One turbo with its shaft across the engine: compressor on the outside (side = 1 or -1), turbine towards the engine. Half of both housings is left open. */
-export function turbo(at: T.Vector3, s: Stage, stage: number, side: number): { fixed: T.Group; turning: Turning; flap: T.Group; outlet: T.Vector3; top: number } {
+export function turbo(at: T.Vector3, s: Stage, stage: number, side: number): { fixed: T.Group; turning: Turning; flap: T.Group; outlet: T.Vector3; top: number; /** the turbine housing, which can glow */ hot: T.MeshStandardMaterial } {
   const rc = s.wheelRadius!, rt = s.turbineRadius ?? rc * 0.9, gap = (rc + rt) * 1.05 * side, fixed = new T.Group(), spin = new T.Group(), alu = ALU(), iron = IRON(), steel = STEEL();
   const scroll = (m: T.Material, x: number, r: number) => { const g = new T.Mesh(new T.TorusGeometry(r * 1.42, r * 0.42, 14, 44, 5.3).rotateY(Math.PI / 2), m); g.position.x = x; const back = new T.Mesh(new T.CylinderGeometry(r * 1.3, r * 1.3, r * 0.12, 32).rotateZ(Math.PI / 2), m); back.position.x = x + Math.sign(-x) * r * 0.5; fixed.add(g, back); };
   scroll(iron, -gap / 2, rt); scroll(alu, gap / 2, rc); fixed.add(new T.Mesh(new T.CylinderGeometry(rt * 0.55, rt * 0.55, Math.abs(gap) * 0.62, 24).rotateZ(Math.PI / 2), STEEL()));
@@ -16,7 +16,7 @@ export function turbo(at: T.Vector3, s: Stage, stage: number, side: number): { f
   wheel(steel, -gap / 2, -side, rt, 9); wheel(alu, gap / 2, side, rc, 10); spin.add(new T.Mesh(new T.CylinderGeometry(rt * 0.14, rt * 0.14, Math.abs(gap) * 1.2, 12).rotateZ(Math.PI / 2), steel));
   const flap = new T.Group(), arm = new T.Mesh(new T.BoxGeometry(rt * 0.16, rt * 0.95, rt * 0.16), metal(0xd8a03c, 0.35)); arm.position.y = -rt * 0.45; const disc = new T.Mesh(new T.CylinderGeometry(rt * 0.42, rt * 0.42, rt * 0.14, 24).rotateX(Math.PI / 2), arm.material); disc.position.set(0, -rt * 0.95, 0); flap.add(arm, disc); flap.position.set(-gap / 2 - rt * 0.1 * side, -rt * 1.25, -rt * 1.5);
   const seat = new T.Mesh(new T.CylinderGeometry(rt * 0.36, rt * 0.36, rt * 0.7, 24, 1, true).rotateX(Math.PI / 2), iron); seat.position.set(flap.position.x, flap.position.y - rt * 0.95, flap.position.z + rt * 0.42); (iron as T.MeshStandardMaterial).side = T.DoubleSide; fixed.add(flap, seat);
-  fixed.position.copy(at); spin.position.copy(at); return { fixed, turning: { group: spin, axis: "x", stage, ratio: 0, dir: 1 }, flap, outlet: at.clone().add(V(gap / 2, 0, rc * 1.45)), top: rc * 1.9 };
+  fixed.position.copy(at); spin.position.copy(at); return { fixed, turning: { group: spin, axis: "x", stage, ratio: 0, dir: 1 }, flap, outlet: at.clone().add(V(gap / 2, 0, rc * 1.45)), top: rc * 1.9, hot: iron as T.MeshStandardMaterial };
 }
 /** Rotor with n lobes, twisted along its length. Two of them with a centre distance of 1.5 R always touch in the plane between the shafts. */
 function rotor(R: number, L: number, n: number, twist: number, phase: number) {

@@ -16,7 +16,7 @@ INL double wiebe_ci(double z){if(z<=0)return 0;double z1=z/0.22;
 #define RESID_SLOW  1.0       /* -  extra duration per unit of residual fraction above RESID_FREE */
 /* Standard deviations of the random changes per cycle at full and at very low charge [T] */
 typedef struct{double dur,ca50,fuel;}VarCfg;
-static const VarCfg VAR_FULL={0.03,0.8,0.007},VAR_IDLE={0.11,3.5,0.035};   /* -, deg, - */
+static const VarCfg VAR_FULL={0.05,1.5,0.012},VAR_IDLE={0.15,4.8,0.05};   /* -, deg, - */
 /* Woschni heat transfer coefficient [W/m2K] */
 INL double woschni(double B02,double p,double T,double w){           /* B02 = 3.26*bore^-0.2 */
   return B02*m_exp(0.8*m_log(p*1e-3*dmax(w,0.1))-0.55*m_log(T));}

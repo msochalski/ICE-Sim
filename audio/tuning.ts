@@ -1,6 +1,6 @@
 // What can be tuned by ear. Every value is a factor on the constant in core/sound.c, so 1 is the starting sound.
 // index = position in the table K of core/sound.c, -1 = handled by the mixer.
-export type TuneKey = "bass" | "rasp" | "edge" | "crisp" | "hiss" | "hissTone" | "ring" | "intakeHiss" | "intakeTone" | "knock" | "valves" | "slap" | "injectors" | "chain" | "starter" | "whistle" | "rush" | "flutter" | "vent" | "whine";
+export type TuneKey = "bass" | "rasp" | "edge" | "crisp" | "hiss" | "hissTone" | "ring" | "intakeHiss" | "intakeTone" | "knock" | "valves" | "slap" | "injectors" | "chain" | "starter" | "whistle" | "rush" | "flutter" | "vent" | "whine" | "ping";
 export type Tuning = Partial<Record<TuneKey, number>>;
 export interface Knob { key: TuneKey; index: number; label: string; hint: string; off: boolean } // off = the lowest position is silence
 export const KNOBS: [string, Knob[]][] = [
@@ -26,6 +26,7 @@ export const KNOBS: [string, Knob[]][] = [
   ]],
   ["Engine block", [
     { key: "knock", index: 16, label: "Combustion knock", hint: "The main sound of a diesel", off: true },
+    { key: "ping", index: 23, label: "Knock ping", hint: "Ringing when the fuel ignites by itself. Needs poor fuel or early ignition", off: true },
     { key: "valves", index: 7, label: "Valve ticking", hint: "Grows with engine speed", off: true },
     { key: "slap", index: 9, label: "Piston slap", hint: "Dull knock after each firing", off: true },
     { key: "injectors", index: 8, label: "Injector ticking", hint: "Only engines with direct injection have it", off: true },
