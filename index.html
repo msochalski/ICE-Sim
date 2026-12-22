@@ -3,20 +3,41 @@
 <head>
 <meta charset="utf-8">
 <title>ICE-Sim engine test bench</title>
-<meta name="claude:search" content="A real-time combustion engine simulator that runs in the browser. Pick one of five engines, start it, press the throttle and listen: exhaust, intake and mechanical sound are computed live from the gas flow in the pipes. Red test-bench page with a large white rev counter and a live sound spectrum.">
+<meta name="claude:search" content="A real-time combustion engine simulator that runs in the browser. Pick one of five engines, start it, press the throttle and listen: exhaust, intake and mechanical sound are computed live from the gas flow in the pipes. A 3D cutaway of the engine moves with the same simulation, in real time or slow motion.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="./ui/style.css">
 </head>
 <body>
 <main>
+  <header class="top">
+    <h1>Engine test bench</h1>
+    <label class="pick" for="engine"><span>Engine</span><select id="engine"></select></label>
+    <p id="about"></p>
+  </header>
   <section class="bench">
-    <header>
-      <h1>Engine test bench</h1>
-      <label class="pick" for="engine">Engine<select id="engine"></select></label>
-      <p id="about"></p>
-    </header>
-    <div class="dial"><svg id="dial" viewBox="0 0 400 400" role="img" aria-label="Rev counter"></svg></div>
+    <div class="stage" id="stage" data-mode="real">
+      <div class="screen">
+        <canvas id="engineView" aria-label="The engine in 3D, moving with the simulation. Drag to turn it."></canvas>
+        <p id="noView" hidden>This browser cannot show 3D graphics. Sound and numbers still work.</p>
+        <div class="looks"><button type="button" data-look="engine">Engine</button><button type="button" data-look="front">Front</button><button type="button" data-look="exhaust">Whole exhaust</button><button type="button" id="closer" aria-label="Closer">+</button><button type="button" id="away" aria-label="Further away">&minus;</button></div>
+        <div class="cards" id="cards" aria-label="What each cylinder does"></div>
+      </div>
+      <div class="timebar">
+        <div class="seg" role="radiogroup" aria-label="Speed of the picture">
+          <label><input type="radio" name="time" value="real" checked><span>Real time</span></label>
+          <label><input type="radio" name="time" value="slow"><span>Slow motion</span></label>
+          <label><input type="radio" name="time" value="cycle"><span>One cycle</span></label>
+        </div>
+        <label class="inline" for="speed"><span>Slowed</span><select id="speed"><option value="10">10 times</option><option value="20">20 times</option><option value="50" selected>50 times</option><option value="100">100 times</option><option value="200">200 times</option></select></label>
+        <div class="steps"><button type="button" id="play">Play</button><button type="button" id="back" aria-label="One degree back">&minus;1&deg;</button><button type="button" id="forth" aria-label="One degree forward">+1&deg;</button><button type="button" id="stroke">Next stroke</button></div>
+        <label class="scrub" for="scrub"><span>Crank angle <output id="angleOut">0&deg;</output></span><input id="scrub" type="range" min="0" max="719" step="1" value="0"></label>
+        <label class="inline" for="housing"><span>Housing</span><select id="housing"><option value="cut">Cut open</option><option value="glass">Glass</option><option value="none">Hidden</option></select></label>
+        <label class="check"><input id="pipesOn" type="checkbox" checked> Pipes</label>
+      </div>
+      <ul class="legend"><li><i class="ramp gas"></i>Gas in the cylinder: 300 K blue, 1500 K orange, 2500 K white</li><li><i class="ramp pipe"></i>Pipes: blue below the pressure outside, red above it</li></ul>
+    </div>
     <div class="drive">
+      <div class="dial"><svg id="dial" viewBox="0 0 400 400" role="img" aria-label="Rev counter"></svg></div>
       <div class="keys">
         <button id="start" class="go" type="button">Start engine</button>
         <button id="stop" type="button" disabled>Switch off</button>

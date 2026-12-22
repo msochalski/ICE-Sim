@@ -2,13 +2,13 @@
 import { Core, CTRL, SNAP_SIZE, type CtrlKey } from "./core.ts";
 import { wasmBytes } from "./wasm.ts";
 import { NLAY } from "./core.ts";
-import { H, openShared, ringWrite, type Shared, type SharedBuffers } from "../audio/ring.ts";
+import { H, SNAP_EXTRA, openShared, ringWrite, type Shared, type SharedBuffers } from "../audio/ring.ts";
 import { ALL_KNOBS, type Tuning } from "../audio/tuning.ts";
 import type { EnginePreset } from "../presets/schema.ts";
 
 export type ToWorker =
   | { type: "init"; sampleRate: number; preset: EnginePreset; shared?: SharedBuffers; port?: MessagePort }
-  | { type: "preset"; preset: EnginePreset } | { type: "quality"; quality: number } | { type: "control"; key: CtrlKey; value: number } | { type: "pause"; on: boolean } | { type: "tune"; factors: Tuning };
+  | { type: "preset"; preset: EnginePreset } | { type: "quality"; quality: number } | { type: "control"; key: CtrlKey; value: number } | { type: "pause"; on: boolean } | { type: "tune"; factors: Tuning } | { type: "watch"; on: boolean };
 const BLOCK = 128;
 const FILL = { shared: 1920, messages: 2880, max: 6144 }; // frames kept ready: 40 ms, 60 ms, at most 128 ms
 const CALM = 60; // half seconds without trouble before the reserve shrinks by 5 ms again
@@ -41,7 +41,10 @@ function react(u: number) {
   if (u > under && load > 0.85 && autoQuality === 0) { autoQuality = -1; if (!pending) whenSilent(() => reload()); }
   under = u;
 }
-const extras = () => [load, target / fs, level()];
+const extras = (ahead: number, frames: number) => [load, target / fs, level(), performance.timeOrigin + performance.now(), ahead / fs, frames];
+/** The picture wants the last full cycle a few times a second. */
+let watched = false, sentTable = 0;
+function showCycle(now: number) { if (watched && now - sentTable > 180) { sentTable = now; const t = core.table(); postMessage({ type: "table", id: preset.id, table: t }, { transfer: [t.cyl.buffer, t.pipe.buffer, t.vol.buffer] as ArrayBuffer[] }); } }
 
 function loopShared() {
   const s = sh!; // stays in here so that the audio thread can wake it at once. Leaves when the page sends a command.
@@ -53,9 +56,9 @@ function loopShared() {
     if (fill < target) {
       for (const k in CTRL) { const i = CTRL[k as CtrlKey]; if (k === "pedal" || k === "target") core.control(k, s.ctrl[i]); }
       renderBlock(BLOCK); ringWrite(s.data, w, core.layers, BLOCK); Atomics.store(s.head, H.Write, (w + BLOCK) | 0);
-      if (++snapAt % 4 === 0) { s.snap.set(core.snapshot); s.snap.set(extras(), SNAP_SIZE); }
+      if (++snapAt % 4 === 0) { s.snap.set(core.snapshot); s.snap.set(extras((w + BLOCK - Atomics.load(s.head, H.Read)) | 0, w + BLOCK), SNAP_SIZE); }
     } else Atomics.wait(s.head, H.Read, r, 20);
-    account(performance.now());
+    const now = performance.now(); account(now); showCycle(now);
   }
   if (!paused) again.port2.postMessage(0); // back to the event loop, so the waiting command is delivered, then on
 }
@@ -67,8 +70,8 @@ function pump() {
     const N = 256, x = new Float32Array(N * NLAY); renderBlock(N); for (let l = 0; l < NLAY; l++) x.set(core.layers[l].subarray(0, N), l * N);
     port.postMessage(x, [x.buffer]); produced += N;
   }
-  const now = performance.now(); account(now);
-  if (now - snapAt > 15) { snapAt = now; const d = new Float64Array(SNAP_SIZE + 3); d.set(core.snapshot); d.set(extras(), SNAP_SIZE); postMessage({ type: "snap", data: d }); }
+  const now = performance.now(); account(now); showCycle(now);
+  if (now - snapAt > 15) { snapAt = now; const d = new Float64Array(SNAP_SIZE + SNAP_EXTRA); d.set(core.snapshot); d.set(extras(produced - played, produced), SNAP_SIZE); postMessage({ type: "snap", data: d }); }
 }
 self.onmessage = async (e: MessageEvent<ToWorker | { type: "under"; count: number }>) => {
   const m = e.data; if (m.type !== "init") handled++;
@@ -86,5 +89,6 @@ self.onmessage = async (e: MessageEvent<ToWorker | { type: "under"; count: numbe
   else if (m.type === "control") core.control(m.key, m.value);
   else if (m.type === "under") { if (m.count !== under) react(m.count); }
   else if (m.type === "tune") for (const k of knobs) k.want = m.factors[k.key] ?? 1;
+  else if (m.type === "watch") { watched = m.on; sentTable = 0; }
   else if (m.type === "pause") { const was = paused; paused = m.on; full = false; if (was && !paused) { if (sh) again.port2.postMessage(0); else pump(); } }
 };

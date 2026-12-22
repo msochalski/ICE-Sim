@@ -1,5 +1,6 @@
 /* api.c - what the WASM module exports. One engine plus one standby slot, no allocation. */
 #include "sound.h"
+#include "gas.h"
 #define EXPORT(n) __attribute__((export_name(#n))) n
 #define MAXBLOCK 512
 #define FADE_S   0.02          /* s  fade on every start, stop and preset change */
@@ -10,8 +11,25 @@ static double hist[NLAY][2*HB],hb[HB];static int hpos;
 static int over=1,ready,still;static double fade,fadeTo,outFs=48000;
 
 enum{SN_RPM,SN_CYCRPM,SN_TORQUE,SN_POWER,SN_IMEP,SN_PMEP,SN_FMEP,SN_BMEP,SN_VE,SN_PMAX,SN_TEXH,SN_BSFC,SN_BTE,SN_MAP,SN_FUEL,SN_RESID,SN_LAMBDA,
-  SN_ANGLE,SN_STATE,SN_LOAD,SN_CA50,SN_BOOST,SN_TIME,SN_CUT,SN_CYLP,SN_COUNT=SN_CYLP+MAXCYL};
+  SN_ANGLE,SN_STATE,SN_LOAD,SN_CA50,SN_BOOST,SN_TIME,SN_CUT,
+  SN_DEG,SN_HEAT,SN_SPARK,SN_BURN,SN_CAM,SN_PLATE,SN_CYLP,SN_COUNT=SN_CYLP+MAXCYL};
 static double snap[SN_COUNT];
+/* The last full cycle by crank angle, for slow motion and graphs. The current instant would not match a slowed-down crank (spec 8.2). */
+#define TAB_DEG   720          /* rows for the cylinders, 1 degree each */
+#define TAB_PIPE  90           /* rows for the pipes, 8 degrees each */
+enum{TF_P,TF_T,TF_BURN,TF_Y,TF_IN,TF_EX,TF_COUNT};             /* Pa, K, burned share of this cycle's fuel, burned gas share, kg/s in and out */
+static float cycTab[TAB_DEG][MAXCYL][TF_COUNT],pipeTab[TAB_PIPE][MAXCELL],volTab[TAB_PIPE][MAXVOL];
+static int tabRow;static double turned;                        /* turned = signed crank travel in degrees since load */
+static void record(void){
+  turned+=E.dth;int row=(int)E.th;if(row>719)row=719;if(row==tabRow)return;
+  int back=E.dth<0,n=back?1:row-tabRow;if(n<0)n+=TAB_DEG;if(n>90)n=1;
+  for(;n>0;n--){int r=row-n+1;if(r<0)r+=TAB_DEG;
+    for(int i=0;i<E.nc;i++){const Cyl*y=&E.cy[i];float*f=cycTab[r][i];
+      f[TF_P]=(float)y->p;f[TF_T]=(float)y->T;f[TF_BURN]=(float)(y->mf>0&&y->burn?y->xb:0);f[TF_Y]=(float)(y->Y/y->m);f[TF_IN]=(float)y->flowI;f[TF_EX]=(float)y->flowE;}}
+  if(row/8!=tabRow/8){float*q=pipeTab[row/8];const PipeNet*N=&E.N;
+    for(int i=0;i<N->nc;i++){real u=N->m[i]/N->r[i];q[i]=(float)((N->g[i]-1)*(N->E[i]-(real)0.5*N->m[i]*u));}
+    for(int i=0;i<=C.nvol;i++)volTab[row/8][i]=(float)vol_p(&E.v[i]);}
+  tabRow=row;}
 
 double*EXPORT(cfg_buffer)(void){return cfgBuf;}
 float*EXPORT(layers)(void){return lay[0];}
@@ -19,6 +37,23 @@ double*EXPORT(snapshot)(void){return snap;}
 int EXPORT(layer_count)(void){return NLAY;}
 int EXPORT(layer_stride)(void){return MAXBLOCK;}
 int EXPORT(snapshot_size)(void){return SN_COUNT;}
+float*EXPORT(cycle_table)(void){return cycTab[0][0];}
+float*EXPORT(pipe_table)(void){return pipeTab[0];}
+float*EXPORT(volume_table)(void){return volTab[0];}
+int EXPORT(cells)(void){return E.N.nc;}
+/* Pipe i in the pipe table: first cell and number of cells. 2k = intake runner of cylinder k, 2k+1 = its header, then the exhaust pipes in preset order */
+int EXPORT(pipe_start)(int i){return i<E.N.np?E.N.p[i].s:-1;}
+int EXPORT(pipe_cells)(int i){return i<E.N.np?E.N.p[i].n:0;}
+/* what the physics uses, so the drawing can be checked against it */
+double EXPORT(cyl_volume)(double deg){double V,a,b,c;geo_eval(&E.g,deg,&V,&a,&b,&c);return V;}
+double EXPORT(lift)(double deg,int exhaust,int cam){const CamCfg*c=&C.cam[cam];
+  return exhaust?valve_lift(wrap720(deg-180+c->evo)/(c->evo+180+c->evc),c->Le):valve_lift(wrap720(deg-360+c->ivo)/(c->ivo+180+c->ivc),c->Li);}
+/* exact averages over the cycles since mark, for steady dyno points: put them into the snapshot */
+static Totals marked;
+void EXPORT(mark)(void){marked=E.tot;}
+void EXPORT(average)(void){engine_stats(&E,&marked,&E.tot,&E.s);}
+/* fill the plenum with boost pressure, as the reference bench does */
+void EXPORT(fill_plenum)(void){double p=PATM*(1+cfg_boost(&C,engine_rpm(&E)));E.v[0].m=p*C.Vpl/RG/C.Tint;E.v[0].E=p*C.Vpl/(E.v[0].g-1);E.v[0].Y=0;}
 
 /* n = numbers in cfg_buffer. quality -1: 48 kHz and 85 mm cells for slow devices, 0: 48 kHz and 50 mm, 1: 96 kHz and 25 mm. Keeps the controls.
  * keep = 1 also keeps the crank speed and the ECU state, for a change of quality while the engine runs. */
@@ -31,6 +66,7 @@ int EXPORT(load)(int n,double sampleRate,int quality,int keep){
    * to even out, which sets off a faint ripple. Start the pipe gas at wall temperature and stay silent until the crank first moves. */
   if(!keep){for(int i=0;i<=E.N.nc;i++){E.N.r[i]=(real)(PATM/RG)/E.N.Tw[i];E.N.Y[i]=E.N.Y[i]>0?E.N.r[i]:0;}
     fade=0;}still=!keep||w==0;
+  tabRow=0;turned=0;__builtin_memset(cycTab,0,sizeof cycTab);__builtin_memset(pipeTab,0,sizeof pipeTab);__builtin_memset(volTab,0,sizeof volTab);
   sound_init(&S,&E);__builtin_memset(hist,0,sizeof hist);
   double sum=0;for(int i=0;i<HB;i++){int j=i-HB/2;double w=0.42+0.5*m_cos(2*PI*j/(HB+1))+0.08*m_cos(4*PI*j/(HB+1));   /* windowed sinc */
     hb[i]=(j==0?0.5:(j&1?m_sin(PI*j/2)/(PI*j):0))*w;sum+=hb[i];}
@@ -53,8 +89,8 @@ void EXPORT(render)(int n){
   for(int i=0;i<n;i++){
     double st=1/(FADE_S*outFs);if(E.w!=0)still=0;if(!still)fade=fadeTo>fade?dmin(fade+st,fadeTo):dmax(fade-st,fadeTo);
     double g=fade*fade*(3-2*fade);
-    if(over==1){engine_step(&E);sound_step(&S,&E,x);for(int l=0;l<NLAY;l++)lay[l][i]=(float)(g*x[l]);}
-    else{for(int o=0;o<2;o++){engine_step(&E);sound_step(&S,&E,x);hpos=hpos==0?HB-1:hpos-1;for(int l=0;l<NLAY;l++)hist[l][hpos]=hist[l][hpos+HB]=x[l];}
+    if(over==1){engine_step(&E);record();sound_step(&S,&E,x);for(int l=0;l<NLAY;l++)lay[l][i]=(float)(g*x[l]);}
+    else{for(int o=0;o<2;o++){engine_step(&E);record();sound_step(&S,&E,x);hpos=hpos==0?HB-1:hpos-1;for(int l=0;l<NLAY;l++)hist[l][hpos]=hist[l][hpos+HB]=x[l];}
       for(int l=0;l<NLAY;l++){double y=0;for(int j=0;j<HB;j++)y+=hb[j]*hist[l][hpos+j];lay[l][i]=(float)(g*y);}}}
   const Stats*s=&E.s;int moving=E.w!=0;
   snap[SN_RPM]=E.u.rpmSlow;snap[SN_CYCRPM]=moving?s->rpm:0;snap[SN_TORQUE]=moving?s->torque:0;snap[SN_POWER]=moving?s->power:0;snap[SN_IMEP]=s->imep;snap[SN_PMEP]=s->pmep;
@@ -62,6 +98,7 @@ void EXPORT(render)(int n){
   snap[SN_MAP]=vol_p(&E.v[0]);snap[SN_FUEL]=E.u.fuel?s->fuelRate:0;snap[SN_RESID]=s->resid;snap[SN_LAMBDA]=s->afr/C.AFRstoich;snap[SN_ANGLE]=E.th;
   snap[SN_STATE]=!E.k.ignition?(moving?1:0):E.u.autoStart?2:(moving?3:4);   /* 0 off, 1 running down, 2 cranking, 3 running, 4 stalled */
   snap[SN_LOAD]=E.u.load;snap[SN_CA50]=C.ca50+E.u.dca50;snap[SN_BOOST]=E.boost;snap[SN_TIME]=E.tot.t;snap[SN_CUT]=E.u.cut?1:E.u.dfco?2:0;
+  snap[SN_DEG]=turned;snap[SN_HEAT]=s->heat;snap[SN_SPARK]=-E.cy[0].th0;snap[SN_BURN]=E.cy[0].dur;snap[SN_CAM]=E.cy[0].cam;snap[SN_PLATE]=E.u.plate;
   for(int i=0;i<MAXCYL;i++)snap[SN_CYLP+i]=i<E.nc?E.cy[i].p:0;}
 
 /* freestanding build: the compiler may still ask for these */

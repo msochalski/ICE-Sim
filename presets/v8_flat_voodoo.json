@@ -110,7 +110,7 @@
   {
    "id": "out0",
    "type": "outlet",
-   "position": [-0.6, -2.2, 0.3]
+   "position": [0.6, -2.2, 0.3]
   },
   {
    "id": "col1",
@@ -169,7 +169,7 @@
   {
    "id": "out1",
    "type": "outlet",
-   "position": [0.6, -2.2, 0.3]
+   "position": [-0.6, -2.2, 0.3]
   }
  ],
  "induction": {

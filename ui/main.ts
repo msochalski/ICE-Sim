@@ -4,6 +4,7 @@ import type { MixSettings } from "../audio/mixer.ts";
 import { Dial } from "./dial.ts";
 import { Spectrum } from "./spectrum.ts";
 import { TuningPanel } from "./tuning.ts";
+import { Stage } from "./stage.ts";
 
 const $ = <T extends Element = HTMLInputElement>(id: string) => document.getElementById(id) as unknown as T;
 let preset = PRESETS[0]; const sim = new SimClient(preset);
@@ -22,8 +23,10 @@ const ROWS: Row[] = [
 const cells = ROWS.map(([label, unit]) => { const d = document.createElement("div"), t = document.createElement("dt"), b = document.createElement("dd"), n = document.createTextNode("\u2013"), u = document.createElement("small"); t.textContent = label; u.textContent = unit; b.append(n, u); d.append(t, b); $<HTMLElement>("stats").append(d); return n; });
 
 for (const p of PRESETS) $<HTMLSelectElement>("engine").add(new Option(p.name, p.id));
+const stage = new Stage(sim);
 const tuning = new TuningPanel(f => sim.tune(f));
 function show() {
+  stage.engine(preset);
   tuning.engine(preset.id, preset.fuel.injection === "direct");
   $<HTMLElement>("about").textContent = `${preset.description}.`; dial.scale(preset.limits.redline, preset.limits.limiterRpm);
   target.min = String(Math.ceil((preset.limits.idle + 100) / 50) * 50); target.max = String(preset.limits.redline); if (+target.value > preset.limits.redline) target.value = String(preset.limits.redline); setTarget();
@@ -68,8 +71,8 @@ for (const id of [...LEVELS, "listener", "surroundings", "small"]) $(id).addEven
 $("variation").onchange = () => sim.control("variation", +$("variation").checked); quality.onchange = () => { if (sim.ready) sim.quality(+quality.value); };
 
 show(); sendMix(); let tick = 0;
-function frame() {
-  sim.update(); const state = sim.state;
+function frame(now = performance.now()) {
+  sim.update(); stage.frame(now); const state = sim.state;
   dial.set(v("rpm"), Math.max(0, Math.round((v("state") === 3 ? v("cycleRpm") : v("rpm")) / 10) * 10), v("cut") === 1 && state === "Running" ? "Rev limiter" : state);
   spec.draw(sim.analyser, v("rpm"), preset.cylinders.length);
   if (tick++ % 8 === 0) {
@@ -80,4 +83,4 @@ function frame() {
   requestAnimationFrame(frame);
 }
 frame();
-Object.assign(globalThis, { sim }); // for automated browser tests
+Object.assign(globalThis, { sim, stage }); // for automated browser tests

@@ -16,9 +16,13 @@ int cfg_parse(Cfg*c,const double*x,int n){
   for(int i=0;i<c->npipe;i++){ExPipeCfg*p=&c->pipe[i];p->from=NI;p->fromIx=NI;p->to=NI;p->toIx=NI;p->L=NX;p->D=NX;p->g=NX;p->Tw=NX;p->T0=NX;p->y0=NX;p->cell=NX;}
   c->nori=NI;if(c->nori>MAXORI)return 6;for(int i=0;i<c->nori;i++){OrificeCfg*o=&c->ori[i];o->a=NI;o->b=NI;o->CdA=NX;o->Tratio=NX;}
   c->nout=NI;if(c->nout>MAXOUT)return 7;
-  c->boost=NX;c->Tint=NX;c->boostLo=NX;c->boostHi=NX;c->AFR=NX;c->AFRstoich=NX;c->LHV=NX;c->Tw=NX;
+  c->boost=NX;c->Tint=NX;c->boostLo=NX;c->boostHi=NX;c->nboost=NI;if(c->nboost>MAXBOOST)return 11;for(int i=0;i<c->nboost;i++){c->boostRpm[i]=NX;c->boostBar[i]=NX;}c->AFR=NX;c->AFRstoich=NX;c->LHV=NX;c->Tw=NX;
   c->ca50=NX;c->dur0=NX;c->durN=NX;c->var=NX;c->fm=NX;c->J=NX;c->mrec=NX;c->idle=NX;c->redline=NX;c->limiter=NX;c->spark=NI;
   c->stT=NX;c->stRpm=NX;c->di=NI;c->ringTeeth=NX;c->chainTeeth=NX;c->leak=NX;c->endCorr=NX;
   if(NX!=CFG_MAGIC)return 8;                                   /* writer and reader disagree about the order */
   return bad?9:(x==e?0:10);
 }
+double cfg_boost(const Cfg*c,double rpm){
+  int n=c->nboost;if(!n)return c->boost;if(rpm<=c->boostRpm[0])return c->boostBar[0]*dmax(0,rpm/c->boostRpm[0]);
+  for(int i=1;i<n;i++)if(rpm<c->boostRpm[i])return c->boostBar[i-1]+(c->boostBar[i]-c->boostBar[i-1])*(rpm-c->boostRpm[i-1])/(c->boostRpm[i]-c->boostRpm[i-1]);
+  return c->boostBar[n-1];}

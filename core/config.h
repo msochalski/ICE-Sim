@@ -8,8 +8,9 @@
 #define MAXEXP  16            /* exhaust pipes behind the headers */
 #define MAXORI  4
 #define MAXOUT  4
+#define MAXBOOST 8            /* points of the full load boost curve */
 #define CFG_MAGIC   1129466181.0
-#define CFG_VERSION 1.0
+#define CFG_VERSION 2.0
 
 typedef struct{double ivo,ivc,evo,evc,Li,Le;}CamCfg;           /* ivo BTDC, ivc ABDC, evo BBDC, evc ATDC, seat to seat [deg]; lifts [m] */
 enum{END_VOLUME=0,END_OUTLET=1,END_CLOSED=2};
@@ -26,6 +27,7 @@ typedef struct{
   double Lin,Din,Vpl,Dthr,intakeGain;                          /* runner, plenum, throttle; intakeGain = share of intake noise that leaves the airbox */
   int nvol,npipe,nori,nout;VolCfg vol[MAXVOL];ExPipeCfg pipe[MAXEXP];OrificeCfg ori[MAXORI];
   double boost,Tint,boostLo,boostHi;                           /* bar gauge/1, K, rpm range of the interim boost ramp (until milestone 8) */
+  int nboost;double boostRpm[MAXBOOST],boostBar[MAXBOOST];     /* full load boost over speed, straight lines between points. Without points: boost with the ramp above */
   double AFR,AFRstoich,LHV,Tw;                                 /* full load AFR, J/kg, cylinder wall K */
   double ca50,dur0,durN,var;                                   /* deg ATDC (diesel: start of combustion), deg, deg per 1000 rpm, variation scale */
   double fm,J,mrec;                                            /* friction scale, kg m2, reciprocating mass per cylinder kg */
@@ -36,4 +38,5 @@ typedef struct{
   double endCorr;                                              /* open end correction in radii */
 }Cfg;
 int cfg_parse(Cfg*c,const double*x,int n);                     /* returns 0 on success */
+double cfg_boost(const Cfg*c,double rpm);                      /* boost from the curve [bar gauge] */
 #endif

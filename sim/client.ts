@@ -1,10 +1,11 @@
 // Runs on the page: starts the audio output and the physics thread and connects them.
-import { SNAP, SNAP_SIZE, STATE, type CtrlKey, type SnapKey, CTRL } from "./core.ts";
+import { SNAP, SNAP_SIZE, STATE, type CtrlKey, type CycleTable, type SnapKey, CTRL } from "./core.ts";
 import { H, RING, SNAP_EXTRA, makeShared, openShared, type Shared, type SharedBuffers } from "../audio/ring.ts";
 import { Player } from "../audio/player.ts";
 import { ringWrite } from "../audio/ring.ts";
 import { NLAY } from "./core.ts";
 import { DEFAULT_MIX, type MixSettings } from "../audio/mixer.ts";
+import { EngineClock } from "../render/clock.ts";
 import type { Tuning } from "../audio/tuning.ts";
 import type { EnginePreset } from "../presets/schema.ts";
 import workletUrl from "../audio/worklet.ts?worker&url";
@@ -15,8 +16,10 @@ export class SimClient {
   ctx: AudioContext | null = null; analyser: AnalyserNode | null = null; ready = false;
   readonly health: Health = { load: 0, buffer: 0, underruns: 0, quality: 0, mode: "messages", loudness: 0, limiter: 1 };
   private worker: Worker | null = null; private node: AudioWorkletNode | null = null; private player: Player | null = null;
-  private shared: Shared | null = null; private snap: Float64Array = new Float64Array(SNAP_SIZE + SNAP_EXTRA); private mix = structuredClone(DEFAULT_MIX); private preset: EnginePreset; private factors: Tuning = {};
+  private shared: Shared | null = null; private snap: Float64Array = new Float64Array(SNAP_SIZE + SNAP_EXTRA); private mix = structuredClone(DEFAULT_MIX); preset: EnginePreset; private factors: Tuning = {};
   onLoaded: () => void = () => {};
+  /** The last full cycle of the running engine, renewed a few times a second. */ cycle: CycleTable | null = null;
+  private clock = new EngineClock(); private copy = new Float64Array(SNAP_SIZE + SNAP_EXTRA);
   constructor(preset: EnginePreset) { this.preset = preset; this.place(preset); }
 
   /** Must be called from a click or key press, browsers do not allow sound before that. */
@@ -38,7 +41,7 @@ export class SimClient {
     this.sendMix();
     worker.postMessage({ type: "init", sampleRate: ctx.sampleRate, preset: this.preset, shared: buffers, port }, port ? [port] : []);
     if (ctx.state !== "running") await ctx.resume();
-    await isReady; this.ready = true; this.post({ type: "tune", factors: this.factors });
+    await isReady; this.ready = true; this.post({ type: "tune", factors: this.factors }); this.post({ type: "watch", on: true });
     document.addEventListener("visibilitychange", () => this.hide(document.hidden));
   }
   /** Fallback for pages where AudioWorklet is blocked. */
@@ -49,7 +52,8 @@ export class SimClient {
     sp.onaudioprocess = e => { r += p.play(data, r, w - r, e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1)); port.postMessage(r);
       this.health.underruns = p.underruns; this.health.loudness = p.mixer.loudness; if (++ticks % 8 === 0) { this.health.limiter = p.mixer.reduction; p.mixer.reduction = 1; this.worker!.postMessage({ type: "under", count: p.underruns }); } };
   }
-  private receive(m: { type: string; data?: Float64Array }, ready: () => void) { if (m.type === "ready") ready(); else if (m.type === "snap") this.snap = m.data!; else if (m.type === "loaded") this.onLoaded(); }
+  private receive(m: { type: string; data?: Float64Array; id?: string; table?: CycleTable }, ready: () => void) { if (m.type === "table") { if (m.id === this.preset.id && this.loaded) this.cycle = m.table!; return; } if (m.type === "ready") ready(); else if (m.type === "snap") this.snap = m.data!; else if (m.type === "loaded") { this.loaded = m.id === this.preset.id; this.clock.reset(); this.onLoaded(); } }
+  private loaded = true;
   private post(m: unknown) {
     if (this.shared) { Atomics.add(this.shared.head, H.Command, 1); Atomics.notify(this.shared.head, H.Read); }
     this.worker?.postMessage(m);
@@ -57,7 +61,7 @@ export class SimClient {
   control(key: CtrlKey, value: number) {
     if (this.shared && (key === "pedal" || key === "target")) this.shared.ctrl[CTRL[key]] = value; else this.post({ type: "control", key, value });
   }
-  load(p: EnginePreset) { this.preset = p; this.place(p); if (this.ready) { this.post({ type: "preset", preset: p }); this.sendMix(); } }
+  load(p: EnginePreset) { this.preset = p; this.cycle = null; this.loaded = !this.ready; this.place(p); if (this.ready) { this.post({ type: "preset", preset: p }); this.sendMix(); } }
   quality(q: number) { this.post({ type: "quality", quality: q }); }
   private place(p: EnginePreset) { this.mix.exhaustPos = p.exhaust.flatMap(e => (e.type === "outlet" ? [e.position] : [])); this.mix.intakePos = p.intake.position; }
   setMix(s: Partial<MixSettings>) { Object.assign(this.mix, s); this.sendMix(); }
@@ -68,9 +72,14 @@ export class SimClient {
   private async hide(on: boolean) { if (on) { await this.ctx!.suspend(); this.post({ type: "pause", on }); } else { this.post({ type: "pause", on }); await this.ctx!.resume(); } }
   /** Call once per frame, then read values with get(). */
   update() {
-    if (this.shared) this.snap = this.shared.snap;
+    if (this.shared) { const s = this.shared.snap, at = SNAP_SIZE + 3; for (let i = 0; i < 4; i++) { const t = s[at]; this.copy.set(s); if (s[at] === t) break; } this.snap = this.copy; } // copied again if the other thread was just writing
     this.health.load = this.snap[SNAP_SIZE]; this.health.buffer = this.snap[SNAP_SIZE + 1]; this.health.quality = this.snap[SNAP_SIZE + 2];
   }
   get(k: SnapKey) { return this.snap[SNAP.indexOf(k)]; }
+  /** Crank angle in degrees, without limit, that can be heard at this moment. */
+  audibleAngle() {
+    if (!this.snap[SNAP_SIZE + 3]) return 0; this.clock.latency = this.ctx?.outputLatency || this.ctx?.baseLatency || 0;
+    return this.clock.audible({ deg: this.get("deg"), at: this.snap[SNAP_SIZE + 3] - performance.timeOrigin, ahead: this.snap[SNAP_SIZE + 4], rpm: this.get("rpm") }, performance.now());
+  }
   get state() { return STATE[this.get("state")] ?? "Off"; }
 }

@@ -9,18 +9,20 @@
   "stroke": 0.092,
   "rod": 0.1539,
   "compression": 10.7,
-  "pinOffset": 0
+  "pinOffset": 0,
+  "boreSpacing": 0.1118
  },
  "cylinders": [
-  {"bankAngle": -45, "firingAngle": 0, "bankIndex": 0, "axial": 0, "headerLength": 0.31, "collector": "col0"},
-  {"bankAngle": 45, "firingAngle": 270, "bankIndex": 1, "axial": 0, "headerLength": 0.31, "collector": "col1"},
-  {"bankAngle": -45, "firingAngle": 630, "bankIndex": 0, "axial": 1, "headerLength": 0.31, "collector": "col0"},
-  {"bankAngle": 45, "firingAngle": 540, "bankIndex": 1, "axial": 1, "headerLength": 0.31, "collector": "col1"},
-  {"bankAngle": -45, "firingAngle": 450, "bankIndex": 0, "axial": 2, "headerLength": 0.31, "collector": "col0"},
-  {"bankAngle": 45, "firingAngle": 360, "bankIndex": 1, "axial": 2, "headerLength": 0.31, "collector": "col1"},
-  {"bankAngle": -45, "firingAngle": 180, "bankIndex": 0, "axial": 3, "headerLength": 0.31, "collector": "col0"},
-  {"bankAngle": 45, "firingAngle": 90, "bankIndex": 1, "axial": 3, "headerLength": 0.31, "collector": "col1"}
+  {"bankAngle": 45, "firingAngle": 0, "bankIndex": 0, "axial": 0, "headerLength": 0.31, "collector": "col0"},
+  {"bankAngle": -45, "firingAngle": 270, "bankIndex": 1, "axial": 0, "headerLength": 0.31, "collector": "col1"},
+  {"bankAngle": 45, "firingAngle": 630, "bankIndex": 0, "axial": 1, "headerLength": 0.31, "collector": "col0"},
+  {"bankAngle": -45, "firingAngle": 540, "bankIndex": 1, "axial": 1, "headerLength": 0.31, "collector": "col1"},
+  {"bankAngle": 45, "firingAngle": 450, "bankIndex": 0, "axial": 2, "headerLength": 0.31, "collector": "col0"},
+  {"bankAngle": -45, "firingAngle": 360, "bankIndex": 1, "axial": 2, "headerLength": 0.31, "collector": "col1"},
+  {"bankAngle": 45, "firingAngle": 180, "bankIndex": 0, "axial": 3, "headerLength": 0.31, "collector": "col0"},
+  {"bankAngle": -45, "firingAngle": 90, "bankIndex": 1, "axial": 3, "headerLength": 0.31, "collector": "col1"}
  ],
+ "valvetrain": "ohv",
  "valves": {
   "intake": {
    "count": 1,

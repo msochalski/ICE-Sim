@@ -102,9 +102,9 @@ void engine_step(Engine*e){
   const double dth=e->dth=e->w*dt/DEG;
   /* air supply. Interim boost: a set pressure that follows speed and load until the turbo shaft exists (milestone 8) */
   if(c->boost>0){
-    if(!e->k.managed)e->boost=c->boost;
+    if(!e->k.managed)e->boost=cfg_boost(c,engine_rpm(e));
     else{double x=clampd((engine_rpm(e)-c->boostLo)/(c->boostHi-c->boostLo),0,1),l=c->diesel?dmin(1,e->u.load*1.15):clampd(e->k.pedal*1.15,0,1);
-      e->boost+=dt/(dt+BOOST_LAG)*(c->boost*x*x*(3-2*x)*l*(e->u.fuel?1:0)-e->boost);}}
+      e->boost+=dt/(dt+BOOST_LAG)*((c->nboost?cfg_boost(c,engine_rpm(e)):c->boost*x*x*(3-2*x))*l*(e->u.fuel?1:0)-e->boost);}}
   e->psrc=PATM*(1+e->boost);
   Vol*pl=&e->v[0];double pp=vol_p(pl),Tp=vol_T(pl);
   double Ath=PI/4*c->Dthr*c->Dthr*THROTTLE_CD*e->u.area;if(c->diesel)Ath=PI/4*c->Dthr*c->Dthr*THROTTLE_CD;

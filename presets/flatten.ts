@@ -2,7 +2,7 @@
 import type { EnginePreset } from "./schema.ts";
 import { validatePreset } from "./schema.ts";
 
-const MAGIC = 1129466181, VERSION = 1;
+const MAGIC = 1129466181, VERSION = 2;
 const PORT_CELLS = 1; // cell size of exhaust pipes relative to the engine's
 
 export function flattenPreset(p: EnginePreset): Float64Array {
@@ -28,7 +28,8 @@ export function flattenPreset(p: EnginePreset): Float64Array {
   x.push(turbines.length); for (const e of turbines) x.push(vol(e.from), vol(e.to), e.effectiveArea, e.tempRatio);
   x.push(outs.length);
   const b = p.induction, ramp = b.rampRpm ?? [0, 1];
-  x.push(b.boost ?? 0, b.chargeTemp, ...ramp, p.fuel.stoichAFR * p.fuel.lambdaFull, p.fuel.stoichAFR, p.fuel.lhv, p.wallTemp);
+  const bc = b.boostCurve ?? [];
+  x.push(bc.length ? Math.max(...bc.map(q => q[1])) : b.boost ?? 0, b.chargeTemp, ...ramp, bc.length, ...bc.flat(), p.fuel.stoichAFR * p.fuel.lambdaFull, p.fuel.stoichAFR, p.fuel.lhv, p.wallTemp);
   const c = p.combustion;
   x.push(ci ? c.startOfCombustion! : c.ca50!, c.burnBase, c.burnPerKrpm, c.variation, p.frictionScale, p.inertia, p.reciprocatingMass);
   x.push(p.limits.idle, p.limits.redline, p.limits.limiterRpm, +(p.limits.limiter === "spark"));
