@@ -45,7 +45,7 @@ function show(kept: "" | "sizes" | "parts" = "") {
   $<HTMLElement>("about").textContent = `${preset.description ? `${isOwn(preset.id) ? "Built from: " : ""}${preset.description}.` : ""}${preset.kind === "wankel" ? " The picture pulls the rotors apart along the shaft, so you can see all of them." : ""}`; dial.scale(preset.limits.redline, preset.limits.limiterRpm);
   target.min = String(Math.ceil((preset.limits.idle + 100) / 50) * 50); target.max = String(preset.limits.redline); if (+target.value > preset.limits.redline) target.value = String(preset.limits.redline); setTarget();
 }
-function setPedal(x: number) { pedal.value = String(x); $<HTMLElement>("pedalOut").textContent = `${Math.round(x)}%`; sim.control("pedal", x / 100); }
+function setPedal(x: number) { pedal.value = String(x); $<HTMLElement>("pedalOut").textContent = `${Math.round(x)}%`; sim.control("pedal", x / 100); $<HTMLElement>("quickGas").style.setProperty("--open", String(x / 100)); }
 function setTarget() { $<HTMLElement>("targetOut").textContent = `${target.value} rpm`; sim.control("target", +target.value); }
 function message(s: string) { $<HTMLElement>("health").textContent = s; }
 
@@ -68,6 +68,13 @@ pedal.onpointerup = pedal.onpointercancel = letGo; latch.onchange = letGo;
 const full = (x: boolean) => { floor.classList.toggle("on", x); if (x) { before = +pedal.value; setPedal(100); } else setPedal(latch.checked ? before : 0); }; let before = 0;
 floor.onpointerdown = e => { floor.setPointerCapture(e.pointerId); full(true); }; floor.onpointerup = floor.onpointercancel = () => full(false); floor.oncontextmenu = e => e.preventDefault();
 const keys = new Set<string>();
+// Small screens: start and throttle stay within reach of the thumb while the engine is in view. Where the finger lies on the button sets the throttle.
+const quick = $<HTMLElement>("quick"), gas = $<HTMLButtonElement>("quickGas"), quickKey = $<HTMLButtonElement>("quickKey"), quickRpm = $<HTMLElement>("quickRpm");
+new IntersectionObserver(q => { quick.hidden = q[q.length - 1].isIntersecting; }, { threshold: 0.4 }).observe($<HTMLElement>("dial").closest(".drive")!);
+const press = (e: PointerEvent) => { const r = gas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width; setPedal(Math.round(Math.min(1, Math.max(0.05, x / 0.85)) * 100)); };
+gas.onpointerdown = e => { gas.setPointerCapture(e.pointerId); press(e); }; gas.onpointermove = e => { if (gas.hasPointerCapture(e.pointerId)) press(e); }; gas.onpointerup = gas.onpointercancel = letGo; gas.oncontextmenu = e => e.preventDefault();
+gas.onkeydown = e => { if ((e.code === "Space" || e.code === "Enter") && !e.repeat) { e.preventDefault(); full(true); } }; gas.onkeyup = e => { if (e.code === "Space" || e.code === "Enter") full(false); };
+quickKey.onclick = () => ignition(!wanted);
 addEventListener("keydown", e => {
   const t = e.target as HTMLElement; if (e.ctrlKey || e.metaKey || e.altKey || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && ["text", "number"].includes((t as HTMLInputElement).type))) return;
   if (e.code === "KeyE" && !e.repeat) ignition(!wanted);
@@ -89,13 +96,14 @@ fillMenu(); show(); builder.engine(preset); sendMix(); let tick = 0;
 function frame(now = performance.now()) {
   sim.update(); stage.frame(now); measure.frame(now, stage.table, stage.shownAngle); boost.frame(now); control.frame(now); const state = sim.state;
   dial.set(v("rpm"), Math.max(0, Math.round((v("state") === 3 ? v("cycleRpm") : v("rpm")) / 10) * 10), v("cut") === 1 && state === "Running" ? "Rev limiter" : state);
-  spec.draw(sim.analyser, v("rpm"), chambers(preset).length * 2 / turnsPerCycle(preset));
+  spec.draw(sim.analyser, v("rpm"), chambers(preset).length * 2 / turnsPerCycle(preset), now);
   if (tick++ % 8 === 0) {
     measure.numbers(); dyno.frame();
+    if (!quick.hidden) { const r = String(Math.max(0, Math.round(v("rpm") / 10) * 10)), k = wanted ? "Stop" : "Start"; if (quickRpm.textContent !== r) quickRpm.textContent = r; if (quickKey.textContent !== k) quickKey.textContent = k; quickKey.disabled = starting; }
     const running = state === "Running" || state === "Cranking"; if (!starting) start.disabled = running; stop.disabled = !(wanted || running);
     if (sim.ready) { const h = sim.health; message(`Physics uses ${(h.load * 100).toFixed(0)}% of one processor core. Sound buffer ${(h.buffer * 1000).toFixed(0)} ms, ${h.underruns} gaps, passed through ${h.mode}.${h.quality < 0 && +quality.value >= 0 ? " This device is slow, so the light detail level is active." : ""}`); }
   }
   requestAnimationFrame(frame);
 }
 frame();
-Object.assign(globalThis, { sim, stage, measure, dyno, boost, control, builder, library, recorder }); // for automated browser tests
+Object.assign(globalThis, { sim, stage, measure, dyno, boost, control, builder, library, recorder, spec, dial }); // for automated browser tests

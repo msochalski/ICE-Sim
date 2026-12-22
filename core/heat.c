@@ -1,5 +1,6 @@
 #include "engine.h"
 #include "gas.h"
+#include "simd.h"
 /* Afterburning: fuel, air and enough heat must meet. Below about 900 K nothing happens in the time the gas has, above 1100 K it burns within a millisecond [T] */
 #define AFTER_T    1100.0     /* K   */
 #define AFTER_TAU  1.0e-3     /* s   time to burn at that temperature */
@@ -29,17 +30,16 @@
 INL double burnt_share(double T,double dt){                    /* share of the available fuel that burns in one step */
   if(T<750)return 0;double k=dmin(m_exp(AFTER_TA*(1/AFTER_T-1/T))/AFTER_TAU,1/AFTER_MIX)*dt;return k/(1+k);}
 
-/* The same for the cells of a pipe, written without branches so that the compiler works on four cells at once. Returns the fuel burned per length, summed.
- * 2^x: the whole part goes into the exponent of the float, a polynomial does the rest. Error below 0.01% */
-static double burn_cells(PipeNet*restrict N,int a,int b,float g1,float dt,float S,float Ha){
-  real*restrict r=N->r,*restrict m=N->m,*restrict E=N->E,*restrict Y=N->Y,*restrict X=N->X;const real*restrict ca=N->ca;float sum=0;
-  const float R1=(float)(1/RG),kx=(float)(AFTER_TA*1.4426950),x0=(float)(1/AFTER_T),kt=dt/(float)AFTER_TAU,km=dt/(float)AFTER_MIX;
-  for(int i=a;i<b;i++){float ri=1/(float)r[i],mi=(float)m[i],x=(float)X[i],T=g1*((float)E[i]-0.5f*mi*mi*ri)*ri*R1;
-    float z=kx*(x0-1/T);z=z<-40?-40:z>8?8:z;int n=(int)(z+64)-64;float f=z-(float)n;union{int i;float f;}w;w.i=(n+127)<<23;
-    float k=kt*w.f*(1+f*(0.6931472f+f*(0.2402265f+f*(0.0555041f+f*0.0096181f))));k=k<km?k:km;k=T<750?0:k;
-    float air=((float)r[i]-(float)Y[i]-x)/S;air=air<0?0:air;float q=(x<air?x:air)*k/(1+k);q=q<0?0:q;
-    X[i]-=(real)q;Y[i]+=(real)(q*(1+S));E[i]+=(real)(q*Ha);sum+=q*(float)ca[i];}
-  return sum;}
+/* The same for the cells of a pipe, four at once. Returns the fuel burned per length, summed. It has to run in every step: the two-stroke gets 4% less torque when it runs in every third */
+static double burn_cells(PipeNet*N,int a,int b,double g1,double dt,double S,double Ha){
+  real*r=N->r,*m=N->m,*E=N->E,*Y=N->Y,*X=N->X;vec sum=vset(0);const vec one=vset(1),zero=sum,vS=vset((real)S),iS=vset((real)(1/S)),vH=vset((real)Ha),R1=vset((real)(g1/RG)),
+    kx=vset((real)(AFTER_TA*1.4426950408889634)),x0=vset((real)(1/AFTER_T)),kt=vset((real)(dt/AFTER_TAU)),km=vset((real)(dt/AFTER_MIX)),half=vset((real)0.5),cold=vset(750);
+  for(int i=a;i<b;i+=4){
+    vec x=vload(X+i);if(b-i<4)x=vkeep(vfirst(b-i),x);if(!vany((vmask)(x>zero)))continue;      /* no fuel here */
+    const vec rr=vload(r+i),ri=one/rr,mi=vload(m+i),e=vload(E+i),y=vload(Y+i),T=(e-half*mi*mi*ri)*ri*R1;const vmask hot=(vmask)(T>=cold);if(!vany(hot))continue;
+    const vec k=vkeep(hot,vmin(kt*vexp2(kx*(x0-one/T)),km)),air=vmax((rr-y-x)*iS,zero),q=vmax(vmin(x,air)*k/(one+k),zero);
+    vstore(X+i,vload(X+i)-q);vstore(Y+i,y+q*(one+vS));vstore(E+i,e+q*vH);sum+=q*vload(N->ca+i);}
+  return (double)(sum[0]+sum[1]+sum[2]+sum[3]);}
 
 /* the same law inside a cylinder after its exhaust valve has opened */
 void after_cylinder(Engine*e,Cyl*y){
@@ -49,7 +49,7 @@ void after_cylinder(Engine*e,Cyl*y){
 void after_exhaust(Engine*e){
   Heat*h=&e->h;const double dt=e->dt;double sum=0,mass=0;e->N.hasX=h->burning>0;
   if(h->burning>0){PipeNet*N=&e->N;const Cfg*c=&e->c;const double Ha=c->LHV*AFTER_EFF,S=c->AFRstoich;h->burning-=dt;
-    for(int j=0;j<N->np;j++){if(j<2*c->ngrp&&!(j&1))continue;const Pipe*p=&N->p[j];mass+=p->dx*burn_cells(N,p->s,p->s+p->n,(float)(p->g-1),(float)dt,(float)S,(float)Ha);}
+    for(int j=0;j<N->np;j++){if(j<2*c->ngrp&&!(j&1))continue;const Pipe*p=&N->p[j];mass+=p->dx*burn_cells(N,p->s,p->s+p->n,p->g-1,dt,S,Ha);}
     for(int i=1;i<=c->nvol;i++){Vol*v=&e->v[i];if(v->X<1e-10)continue;double q=dmin(v->X,dmax(0,v->m-v->Y-v->X)/S)*burnt_share(vol_T(v),dt);
       v->X-=q;v->Y=dmin(v->m,v->Y+q*(1+S));v->E+=q*Ha;mass+=q;}
     sum=mass*c->LHV;h->mAfter+=mass;h->Eafter+=sum;

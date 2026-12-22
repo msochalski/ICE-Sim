@@ -50,7 +50,7 @@ void cylinder_two(Engine*e,int i,double dth,double dt){
     burn_plan(e,y,rpm,1,u->spark);}
   end_gas(e,y,i,th,dt);
   if(opened)leftover(e,y,rpm);
-  const double thc=th>180?th-360:th,dQ=heat_release(e,y,thc,dth,dt),q=wall_heat(e,y,oE>0,Sp,thc);
+  const double thc=th>180?th-360:th,dQ=heat_release(e,y,thc,dth,dt),q=wall_heat(e,y,i,oE>0,Sp,thc);
   /* piston: gas above, crankcase below */
   double thn=th+dth,Vn,dVn,s1,s2;geo_eval(g,thn,&Vn,&dVn,&s1,&s2);
   double dV=Vn-y->V,pmid=y->p*(1-0.5*1.35*dV/y->V)+0.5*dQ*0.33/y->V,dW=pmid*dV,pk=k->p*(1+0.5*CASE_G*dV/k->V),dWk=-pk*dV;

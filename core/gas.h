@@ -8,7 +8,8 @@ INL double e_poly(double T,double a,double b,double c){return T*(a+T*(b*0.5+T*c/
 INL double emix(double T,double y){
   const double e0u=298*(655+298*(0.225*0.5+298*-3.5e-5/3)),e0b=298*(700+298*(0.26*0.5+298*-2e-5/3));
   return (1-y)*(e_poly(T,655,0.225,-3.5e-5)-e0u)+y*(e_poly(T,700,0.26,-2e-5)-e0b);}
-INL double Tfrom(double e,double y,double T){for(int i=0;i<3;i++)T=clampd(T-(emix(T,y)-e)/cvmix(T,y),200,3500);return T;}
+/* T of the step before is a close first guess, so two Newton steps are exact to 1e-6 K */
+INL double Tfrom(double e,double y,double T){for(int i=0;i<2;i++)T=clampd(T-(emix(T,y)-e)/cvmix(T,y),200,3500);return T;}
 
 /* Isentropic nozzle, mass flow [kg/s] from (p0,T0) to p1 through effective area CdA [m2] */
 INL double nozzle(double CdA,double p0,double T0,double p1,double g){

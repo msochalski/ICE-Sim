@@ -58,7 +58,7 @@ export abstract class Special implements EngineModel {
     if (this.plateDisc) this.plateDisc.rotation.x = -(6 + 82 * o.plate) * RAD; const g = glow(o.metal, this.glowing), h = this.hot; h.color.copy(this.cold).multiplyScalar(1 - 0.85 * Math.min(1, 1.8 * g)); h.emissive.copy(this.glowing); h.emissiveIntensity = 0.1 * Math.min(1, 9 * g) + 1.5 * g;
     for (const q of this.housings) { q.userData.cold ??= q.color.clone(); q.color.copy(q.userData.cold as T.Color).multiplyScalar(1 - 0.85 * Math.min(1, 1.8 * g)); q.emissive.copy(h.emissive); q.emissiveIntensity = h.emissiveIntensity; }
     for (const t of this.turning) t.group.rotation.x = o.shafts[t.stage] * RAD; for (const f of this.flaps) f.group.rotation.x = 1.1 * o.gate;
-    this.tails.forEach((t, i) => t.set(o.flames[i] ?? 0, o.vapour, o.time)); if (o.table) this.strip.update(o.table, row, o.boost); else this.strip.neutral();
+    this.tails.forEach((t, i) => t.set(o.flames[i] ?? 0, o.vapour, o.time)); if (o.between) return; if (o.table) this.strip.update(o.table, row, o.boost); else this.strip.neutral();
   }
   abstract pose(o: Pose): void;
   setHousing(h: Housing) { this.block.visible = h !== "none"; const g = h === "glass"; for (const m of this.glass) { m.transparent = g; m.opacity = g ? 0.18 : 1; m.depthWrite = !g; m.needsUpdate = true; } this.block.renderOrder = 7; }

@@ -15,6 +15,7 @@ typedef struct{
   double pmax,pmaxLast,resid;int cam,burn;
   double F,film,est,lam;int out;                               /* unburned fuel in the cylinder kg, fuel film in the port kg, intake pressure Pa and then the expected air kg, real lambda of this cycle; out = the exhaust valve has opened */
   double lp0,Tu0,kn,knLast,ret,ring,ringV,ringA,ringB;int knock;   /* knock: state at intake closing, integral, its last result, timing taken back deg, ringing pressure Pa; knock = 1 since it happened */
+  double hWall,pWall;                                          /* wall heat coefficient W/m2K when it was last worked out, 1/pressure then */
   double liftI,liftE,flowI,flowE;                              /* for sound, graphics and tests */
   double mp,inj,wait,prem,late;int lit;                        /* diesel: pilot kg, injected so far kg, ignition delay integral, prepared fuel kg, start of the pilot deg */
   double lk[4];                                                /* rotary: mass, energy, burned gas and fuel that arrive past the apex seals, per second */
@@ -26,12 +27,13 @@ typedef struct{double t,deg,W,Wpump,air,fuel,Q,Tex,mex,pmax,massIn,massOut,massF
 typedef struct{double rpm,torque,power,imep,pmep,fmep,bmep,ve,pmax,texh,bsfc,bte,heat,map,fuelRate,resid,afr,drive,knock;}Stats;
 typedef struct{
   Cfg c;Controls k;Ecu u;Geo g;double fs,dt;
-  int nc,np;PipeNet N;Vol v[MAXVOL];Cyl cy[MAXCYL];Case cs[MAXCYL];double pf[MAXCYL][7];            /* v[0] is the intake plenum, v[1..] the exhaust volumes */
+  int nc,np;PipeNet N;int nend;VolEnd vend[2*MAXPIPE];         /* pipe ends at volumes */
+  Vol v[MAXVOL];Cyl cy[MAXCYL];Case cs[MAXCYL];double pf[MAXCYL][7];            /* v[0] is the intake plenum, v[1..] the exhaust volumes */
   double th,dth,w,Je,Tgas,Tload,Tstart,dynoI,B02;              /* crank angle deg, step deg, speed rad/s */
   Air a;double boost,psrc;                                     /* boost = gauge pressure in front of the throttle, or in the plenum behind a supercharger [bar] */
   double mdotIn,mdotOut[MAXOUT],jet[MAXOUT],velOut[MAXOUT];    /* throttle and outlet mass flow kg/s, outlet momentum flow N, outlet gas speed m/s */
   Heat h;double fmep,skip,knScale,sev;Rng rng;Totals tot,last;   /* skip = memory of the soft limiter, sev = strength of the latest knock 0..1, fades */
-  Stats s;long steps;
+  Stats s;long steps;int each;                                 /* steps between two looks at the knock integral and the wall heat, about 0.08 ms. A power of two */
   int noHeat,noValves,noBurn;                                  /* test switches */
 }Engine;
 void engine_init(Engine*e,const Cfg*c,double fs,double dx);

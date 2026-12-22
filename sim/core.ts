@@ -49,7 +49,7 @@ export class Core {
     const { instance } = await WebAssembly.instantiate(wasm, {});
     return new Core(instance.exports as unknown as Exports);
   }
-  /** quality -1 = 48 kHz with 85 mm cells for slow devices, 0 = 48 kHz with 50 mm cells, 1 = 96 kHz with 25 mm cells */
+  /** quality -1 = 24 kHz with 85 mm cells for slow devices, a third of the work, 0 = 48 kHz with 50 mm cells, 1 = 96 kHz with 25 mm cells */
   load(p: EnginePreset, sampleRate: number, quality = 0, keepRunning = false) {
     const f = flattenPreset(p); new Float64Array(this.x.memory.buffer, this.x.cfg_buffer(), f.length).set(f);
     const e = this.x.load(f.length, sampleRate, quality, +keepRunning); if (e) throw new Error(`core rejected preset ${p.id}, code ${e}`);

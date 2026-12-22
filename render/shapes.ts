@@ -10,6 +10,31 @@ export function merge(parts: (T.BufferGeometry | [T.BufferGeometry, number])[], 
     if (colours && !g.getAttribute("color")) paint(g, Array.isArray(q) ? q[1] : 0xffffff); return g; });
   const m = mergeGeometries(list)!; for (const g of list) g.dispose(); return m;
 }
+/** Triangles that meet in the same corner share it afterwards, so the graphics chip works it out once instead of up to six times. The shape stays exactly the same. */
+export function shareCorners(g: T.BufferGeometry) {
+  const list = Object.values(g.attributes) as T.BufferAttribute[], n = g.getAttribute("position")?.count ?? 0; if (g.index || n < 150 || list.some(a => !(a.array instanceof Float32Array) || a.usage !== T.StaticDrawUsage)) return;
+  let size = 16; while (size < n * 2) size *= 2; const table = new Int32Array(size).fill(-1), index = new Uint32Array(n), keep = new Uint32Array(n), bits = list.map(a => new Int32Array(a.array.buffer as ArrayBuffer, a.array.byteOffset, a.array.length)), w = list.map(a => a.itemSize); let m = 0;
+  for (let i = 0; i < n; i++) {
+    let h = 0; for (let k = 0; k < bits.length; k++) for (let j = 0; j < w[k]; j++) h = Math.imul(h ^ bits[k][i * w[k] + j], 0x9e3779b1) ^ (h >>> 15); let at = (h ^ (h >>> 13)) & (size - 1);
+    for (;;) { const c = table[at]; if (c < 0) { table[at] = m; keep[m] = i; index[i] = m++; break; }
+      let same = true; for (let k = 0; same && k < bits.length; k++) for (let j = 0; j < w[k]; j++) if (bits[k][keep[c] * w[k] + j] !== bits[k][i * w[k] + j]) { same = false; break; } if (same) { index[i] = c; break; } at = (at + 1) & (size - 1); }
+  }
+  if (m > n * 0.8) return; for (const name of Object.keys(g.attributes)) { const a = g.getAttribute(name) as T.BufferAttribute, q = a.itemSize, out = new Float32Array(m * q); for (let i = 0; i < m; i++) for (let j = 0; j < q; j++) out[i * q + j] = a.array[keep[i] * q + j]; g.setAttribute(name, new T.BufferAttribute(out, q)); }
+  g.setIndex(new T.BufferAttribute(m < 65536 ? Uint16Array.from(index) : index, 1));
+}
+/** Parts that sit in the same group, wear the same material and never move against each other become one part, so the browser has fewer orders to give. userData.own = moves or hides by itself. */
+function joinParts(group: T.Object3D) {
+  const sets = new Map<T.Material, T.Mesh[]>();
+  for (const o of group.children) { const m = o as T.Mesh; if (!m.isMesh || (m as T.InstancedMesh).isInstancedMesh || !m.visible || m.children.length || m.userData.own || m.geometry.userData.moves || Array.isArray(m.material) || !(m.material instanceof T.MeshStandardMaterial) || m.onBeforeRender !== T.Object3D.prototype.onBeforeRender) continue; const l = sets.get(m.material); if (l) l.push(m); else sets.set(m.material, [m]); }
+  for (const [mat, all] of sets) for (const order of new Set(all.map(m => m.renderOrder))) { const l = all.filter(m => m.renderOrder === order); if (l.length < 2) continue; const has = (k: string) => l.every(m => m.geometry.getAttribute(k)), names = ["position", "normal", ...["uv", "color"].filter(k => (k === "uv" ? !!(mat as T.MeshStandardMaterial).map : mat.vertexColors))]; if (!names.every(has)) continue;
+    const parts = l.map(m => { m.updateMatrix(); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!names.includes(k)) g.deleteAttribute(k); g.applyMatrix4(m.matrix); return g; }), one = mergeGeometries(parts); if (!one) continue;
+    const made = new T.Mesh(one, mat); made.renderOrder = order; for (const g of parts) g.dispose(); for (const m of l) { group.remove(m); m.geometry.dispose(); } group.add(made); }
+}
+/** Same picture with less work: joins parts and lets triangles share their corners. */
+export function lighten(root: T.Object3D) {
+  const groups: T.Object3D[] = [], seen = new Set<T.BufferGeometry>(); root.traverse(o => { if (o.children.length > 1) groups.push(o); }); groups.forEach(joinParts);
+  root.traverse(o => { const g = (o as T.Mesh).geometry as T.BufferGeometry | undefined; if (g && !seen.has(g)) { seen.add(g); if (!g.userData.moves) shareCorners(g); } });
+}
 export function paint(g: T.BufferGeometry, colour: number | ((a: T.Vector3, b: T.Vector3, c: T.Vector3) => number)) {
   const p = g.getAttribute("position"), out = new Float32Array(p.count * 3), c = new T.Color(), v = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
   for (let i = 0; i < p.count; i += 3) { if (typeof colour === "number") c.set(colour); else { for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, i + k); c.set(colour(v[0], v[1], v[2])); } for (let k = 0; k < 3; k++) c.toArray(out, 3 * (i + k)); }
@@ -61,12 +86,12 @@ export function piston(k: Kinematics, side: number): T.BufferGeometry {
   const { B, compHeight: h, skirt, pinR } = k.dims, R = B / 2 - 0.0004, out: [T.BufferGeometry, number][] = [], alu = 0xd3d6d8, dark = 0x26282a, coat = 0x4b4e50;
   const deep = Math.max(k.maxPocket(), k.p.ignition === "ci" ? k.bowl(0.1 * B) : 0), land = 0.055 * B, groove = [0.018, 0.017, 0.026].map(x => x * B), pt: T.Vector2[] = [new T.Vector2(R, h)]; let y = h - land;
   const v = (r: number, q: number) => pt.push(new T.Vector2(r, q)); for (const g of groove) { v(R, y); v(R * 0.94, y); v(R * 0.94, y - g); v(R, y - g); out.push([new T.CylinderGeometry(R * 1.005, R * 1.005, g * 0.82, 64, 1, true).translate(0, y - g / 2, 0), dark]); y -= g + 0.032 * B; }
-  v(R, y); v(R * 0.86, y - 0.01 * B); v(R * 0.84, Math.min(y - 0.05 * B, h - deep - 0.004)); v(0, Math.min(y - 0.05 * B, h - deep - 0.004)); out.push([new T.LatheGeometry(pt.reverse(), 72), alu]);
+  v(R, y); v(R * 0.86, y - 0.01 * B); v(R * 0.84, Math.min(y - 0.05 * B, h - deep - 0.004)); v(0, Math.min(y - 0.05 * B, h - deep - 0.004)); out.push([new T.LatheGeometry(pt.reverse(), 48), alu]);
   for (const s of [0, 1]) out.push([new T.CylinderGeometry(R, R * 0.995, y + skirt, 24, 1, true, (s ? 1.5 : 0.5) * Math.PI - 0.95, 1.9).translate(0, (y - skirt) / 2, 0), coat], [new T.CylinderGeometry(R * 0.9, R * 0.9, y + skirt, 24, 1, true, (s ? 1.5 : 0.5) * Math.PI - 0.95, 1.9).translate(0, (y - skirt) / 2, 0), alu]);
   for (const s of [-1, 1]) { const a = k.dims.rodW * 0.52, b = R * 0.8; out.push([rodZ(pinR * 1.5, s * a, s * b, 0, 0, 24), alu], [new T.BoxGeometry(pinR * 2.4, y, b - a).translate(0, y / 2, s * (a + b) / 2), alu]); }
   out.push([rodZ(pinR, -R * 0.84, R * 0.84, 0, 0, 24), 0xa9adb0]);
   // the crown is a fine disk, pushed down where the valve pockets and the bowl are
-  const rings = 30, seg = 96, pos: number[] = [], idx: number[] = []; for (let i = 0; i <= rings; i++) for (let j = 0; j < seg; j++) { const r = R * i / rings, a = j / seg * 2 * Math.PI, x = r * Math.cos(a), z = r * Math.sin(a); pos.push(x, h - (i === rings ? 0 : Math.max(k.pocket(x * side, z), k.bowl(r))), z); }
+  const rings = 24, seg = 72, pos: number[] = [], idx: number[] = []; for (let i = 0; i <= rings; i++) for (let j = 0; j < seg; j++) { const r = R * i / rings, a = j / seg * 2 * Math.PI, x = r * Math.cos(a), z = r * Math.sin(a); pos.push(x, h - (i === rings ? 0 : Math.max(k.pocket(x * side, z), k.bowl(r))), z); }
   for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { const a = i * seg + j, b = i * seg + (j + 1) % seg; idx.push(a, b, a + seg, b, b + seg, a + seg); }
   const c = new T.BufferGeometry(); c.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); c.setIndex(idx); const flat = c.toNonIndexed(); flat.computeVertexNormals(); out.push([flat, 0xc4c8ca]);
   return merge(out, true);

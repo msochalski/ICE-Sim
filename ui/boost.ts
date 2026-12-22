@@ -44,10 +44,11 @@ export class BoostPanel {
   }
   /** Time to 90% of the last value in the recording, for a supercharger that has no boost control. */
   private rise() { const last = this.at ? this.y[0][(this.at - 1) % N] : 0; for (let k = Math.max(0, this.at - N); k < this.at; k++) { const i = k % N; if (this.t[i] >= this.t0 && this.y[0][i] >= 0.9 * last) { this.t90 = this.t[i]; return this.t[i] - this.t0; } } return 0; }
+  private shown = -1;
   frame(now: number) {
     if (!this.p?.induction.stages?.length) return; const v = this.sim.get.bind(this.sim), t = v("time"), s = v("cycleRpm") > 0;
     if (t < this.clock - 0.5) { this.at = this.n = 0; } if (t !== this.clock) { this.clock = t; this.step(); if (!this.hold) { const i = this.at++ % N; this.t[i] = t; this.y[0][i] = s ? v("boost") : 0; this.y[1][i] = s ? Math.max(0, v("boostTarget")) : 0; this.y[2][i] = v("shaft") / 1000; this.y[3][i] = v("shaft2") / 1000; this.n = Math.min(N, this.n + 1); } }
-    if (now - this.drawn > 66) { this.drawn = now; this.draw(); }
+    if ((this.a.visible || this.b.visible) && now - this.drawn > (t === this.shown ? 400 : 66)) { this.drawn = now; this.shown = t; this.draw(); }
   }
   private draw() {
     const from = this.at - this.n, end = this.n ? this.t[(this.at - 1) % N] : 0, idx = Array.from({ length: this.n }, (_, k) => (from + k) % N).filter(i => end - this.t[i] <= SPAN), x = idx.map(i => this.t[i] - end), get = (k: number) => idx.map(i => this.y[k][i]);

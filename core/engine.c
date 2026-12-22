@@ -11,7 +11,7 @@
 
 void engine_init(Engine*e,const Cfg*cfg,double fs,double dx){
   __builtin_memset(e,0,sizeof*e);e->c=*cfg;const Cfg*c=&e->c;
-  e->fs=fs;e->dt=1/fs;e->nc=c->ncyl;e->rng.s=1;e->k.managed=1;ecu_init(&e->u,c);
+  e->fs=fs;e->dt=1/fs;e->each=fs<36000?2:4;e->nc=c->ncyl;e->rng.s=1;e->k.managed=1;ecu_init(&e->u,c);
   if(c->kind==KIND_ROTARY)geo_rotary(&e->g,c->ecc,c->rotR,c->rotW,c->CR);else geo_init(&e->g,c->B,c->S,c->rod,c->CR,c->pinOff);e->B02=3.26*m_pow(c->B,-0.2);
   net_init(&e->N,e->dt);
   /* pipes 2i and 2i+1 are the intake runner and header of cylinder or rotor i, the others follow */
@@ -24,6 +24,8 @@ void engine_init(Engine*e,const Cfg*cfg,double fs,double dx){
     net_add(&e->N,L,p->D,dx*p->cell,p->g,p->Tw,p->T0,p->y0);}
   vol_init(&e->v[0],c->Vpl,GAMMA_IN,c->Tint,0,PATM);
   for(int i=0;i<c->nvol;i++){const VolCfg*v=&c->vol[i];vol_init(&e->v[i+1],v->V,v->g,v->T0,v->y0,PATM);}
+  for(int i=0;i<c->ncyl;i++){const int k=2*c->grp[i];if(c->grp[i]==(i?c->grp[i-1]:-1))continue;e->vend[e->nend++]=(VolEnd){(short)k,0,0};e->vend[e->nend++]=(VolEnd){(short)(k+1),1,(short)(c->col[i]+1)};}
+  for(int i=0;i<c->npipe;i++)for(int end=0;end<2;end++)if((end?c->pipe[i].to:c->pipe[i].from)==END_VOLUME)e->vend[e->nend++]=(VolEnd){(short)(2*c->ngrp+i),(short)end,(short)((end?c->pipe[i].toIx:c->pipe[i].fromIx)+1)};
   air_init(&e->a,c);e->psrc=PATM;e->Je=c->J;
   for(int i=0;i<c->ncyl;i++){Cyl*y=&e->cy[i];double a,b;y->th=wrap720(-c->fire[i]);if(c->kind==KIND_TWO){if(y->th>=360)y->th-=360;case_init(e,i);}geo_eval(&e->g,y->th,&y->V,&y->dV,&a,&b);
     y->T=400;y->p=PATM;y->m=PATM*y->V/RG/400;y->E=y->m*emix(400,0);y->pr=PATM;y->Vr=e->g.Vd+e->g.Vc;y->Tr=330;y->dur=40;y->xb=1;y->afr=c->AFR;y->lam=1;y->est=PATM;
@@ -89,7 +91,7 @@ static void cylinder(Engine*e,int i,double dth,double dt,double*T1o,double*T2o){
   if(crossed(th,dth,180-cam->evo,&fr))leftover(e,y,rpm);
   if(y->F>0&&y->out)after_cylinder(e,y);
   const double thc=th>360?th-720:th,dQ=heat_release(e,y,thc,dth,dt);
-  const double q=wall_heat(e,y,Li>0||Le>0,Sp,thc);
+  const double q=wall_heat(e,y,i,Li>0||Le>0,Sp,thc);
   /* piston work with a predicted mid-step pressure */
   double thn=th+dth,Vn,dVn,s1,s2;geo_eval(g,thn,&Vn,&dVn,&s1,&s2);
   double dV=Vn-y->V,pmid=y->p*(1-0.5*1.35*dV/y->V)+0.5*dQ*0.33/y->V,dW=pmid*dV;
@@ -122,12 +124,12 @@ void engine_step(Engine*e){
     double pp=vol_p(pl),Tp=vol_T(pl),mt=flow(Ath,e->psrc,c->Tint,pp,Tp,1.4);
     pl->dm+=mt;pl->dE+=mt*1004.5*(mt>0?c->Tint:Tp);pl->dY+=mt>0?0:mt*pl->Y/pl->m;e->mdotIn=mt;t->massIn+=mt*dt;}
   /* pipe ends at volumes and in the open */
-  for(int i=0;i<e->nc;i++){if(c->grp[i]==(i?c->grp[i-1]:-1))continue;const int k=2*c->grp[i];pipe_volume(N,k,0,pl);pipe_volume(N,k+1,1,&e->v[c->col[i]+1]);}
+  pipe_volumes(N,e->nend,e->vend,e->v);
   for(int o=0;o<c->nout;o++)e->mdotOut[o]=e->jet[o]=0;
   for(int i=0;i<c->npipe;i++){const ExPipeCfg*p=&c->pipe[i];int ip=2*c->ngrp+i;
     for(int end=0;end<2;end++){int k=end?p->to:p->from,ix=end?p->toIx:p->fromIx;
-      if(k==END_VOLUME)pipe_volume(N,ip,end,&e->v[ix+1]);
-      else if(k==END_OUTLET){e->velOut[ix]=pipe_reservoir(N,ip,end,PATM,TATM,0);const Pipe*q=&N->p[ip];double s=(end?1:-1)*q->Ae[end],o=s*q->f[end][0],w[4];
+      if(k==END_VOLUME)continue;
+      if(k==END_OUTLET){e->velOut[ix]=pipe_reservoir(N,ip,end,PATM,TATM,0);const Pipe*q=&N->p[ip];double s=(end?1:-1)*q->Ae[end],o=s*q->f[end][0],w[4];
         pipe_prim(N,end_cell(q,end),w);e->mdotOut[ix]+=o;e->jet[ix]+=w[0]*w[1]*w[1]*q->Ae[end];t->massOut+=o*dt;}
       else pipe_massflow(N,ip,end,0,300,0);}}
   for(int i=0;i<c->nori;i++){const OrificeCfg*o=&c->ori[i];Vol*a=&e->v[o->a+1],*b=&e->v[o->b+1];

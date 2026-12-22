@@ -238,6 +238,11 @@
   </section>
   <footer><p id="health">Sound starts when you press Start engine. Begin with a low volume.</p></footer>
 </main>
+<div class="quick" id="quick" role="group" aria-label="Drive the engine" hidden>
+  <button type="button" id="quickKey">Start</button>
+  <p><b id="quickRpm">0</b> rpm</p>
+  <button type="button" id="quickGas" aria-label="Throttle. Hold it, further right gives more."><i></i><span>Hold for throttle</span></button>
+</div>
 <script type="module" src="./ui/main.ts"></script>
 </body>
 </html>

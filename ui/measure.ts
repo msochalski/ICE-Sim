@@ -55,10 +55,12 @@ export class Measure {
     const s = $<HTMLSelectElement>("cylPick"); s.replaceChildren(...this.rooms.map((c, i) => new Option(c.name, String(i)))); const spark = document.getElementById("sparkName"); if (spark) spark.textContent = p.ignition === "ci" ? "Injection starts" : "Spark"; this.draw(null, null);
   }
   private low() { let m = 1e9; for (let q = 150; q < 210; q++) m = Math.min(m, this.k.pinHeight(q)); return m; }
+  private owed = false;
   /** angle = crank angle on screen, or null while the picture runs in real time. */
   frame(now: number, table: CycleTable | null, angle: number | null) {
     const t = table && table.nc === this.rooms.length ? table : null, moved = angle !== null && Math.abs(angle - this.lastAngle) > 0.2;
-    if ((t !== this.seen && now - this.lastDraw > 90) || (moved && now - this.lastDraw > 30)) { this.lastDraw = now; this.lastAngle = angle ?? -1; if (t && t !== this.seen) this.facts = cycleFacts(t, this.rooms.map(c => c.fire), this.turn); this.seen = t; this.draw(t, angle); }
+    if ((t !== this.seen && now - this.lastDraw > 90) || (moved && now - this.lastDraw > 30)) { this.lastDraw = now; this.lastAngle = angle ?? -1; if (t && t !== this.seen) this.facts = cycleFacts(t, this.rooms.map(c => c.fire), this.turn); this.seen = t; this.owed = true; }
+    if (this.owed && (this.pressure.visible || this.pv.visible || this.lift.visible || this.flow.visible)) { this.owed = false; this.draw(t, angle); }
   }
   /** Chamber angle of point i of the graphs, 0 = fires at the top. */
   private local(i: number) { return (i / 720 - 0.5) * this.cycle; }

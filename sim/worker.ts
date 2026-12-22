@@ -12,8 +12,11 @@ export type ToWorker =
   | { type: "preset"; preset: EnginePreset; rev: number } | { type: "change"; preset: EnginePreset; rev: number } | { type: "quality"; quality: number } | { type: "control"; key: CtrlKey; value: number } | { type: "settings"; values: Settings } | { type: "pause"; on: boolean } | { type: "tune"; factors: Tuning } | { type: "watch"; on: boolean };
 const BLOCK = 128;
 const FILL = { shared: 1920, messages: 2880, max: 6144 }; // frames kept ready: 40 ms, 60 ms, at most 128 ms
-const CALM = 60; // half seconds without trouble before the reserve shrinks by 5 ms again
-let core: Core, fs = 48000, preset: EnginePreset, quality = 0, autoQuality = 0, sh: Shared | null = null, port: MessagePort | null = null;
+const LOOK = 250; // ms between two looks at the load
+const CALM = 120; // looks without trouble before the reserve shrinks by 5 ms again
+/** Share of the processor core that the physics may take. Above it the next lower detail level is used, before the sound has gaps. */
+const BUSY = { long: 0.75, once: 0.95 }, LIGHTER = 2.8 /* times the work from one level to the next */, ROOM = 0.6 /* expected load at which the higher level comes back */;
+let core: Core, fs = 48000, preset: EnginePreset, quality = 0, down = 0, hot = 0, cool = 0, patience = 8, sh: Shared | null = null, port: MessagePort | null = null;
 let target = FILL.shared, produced = 0, played = 0, paused = false, pending: (() => void) | null = null, busy = 0, busyT0 = performance.now(), load = 0, under = 0, calm = 0, snapAt = 0, full = false, grownAt = 0;
 
 /** An engine from the builder can be anything. If the core refuses it, or its calculation breaks down, the last engine that ran well for a while comes back and the page is told. */
@@ -24,7 +27,8 @@ function fall(why: string) { const lost = preset; if (good !== preset) preset = 
 const LASTING: readonly CtrlKey[] = ["relief", "knock", "limiter", "pops", "antilag", "advance", "launch", "warmRate", "octane", "lhv", "stoich", "latent"], chosen = new Map<CtrlKey, number>(); let startTemp: number | null = null;
 const reload = (keep = true) => { if (!accept(keep)) return; for (const [k, x] of chosen) core.control(k, x); if (startTemp !== null) core.control("temperature", startTemp); startTemp = null; core.fadeTo(1); };
 function set(k: CtrlKey, x: number) { const lasting = LASTING.includes(k); if (lasting) chosen.set(k, x); if (pending && (lasting || k === "temperature")) { if (!lasting) startTemp = x; return; } core.control(k, x); } // while the sound fades out, they wait for the reload
-const level = () => (autoQuality < 0 ? -1 : quality);
+/** Detail level in use: the chosen one, or lower when this device is too slow for it. */
+const level = () => Math.max(Math.min(-1, quality), quality - down);
 /** Runs fn once the sound has faded out, so nothing clicks. */
 const whenSilent = (fn: () => void) => { pending = fn; core.fadeTo(0); };
 
@@ -37,16 +41,23 @@ function renderBlock(n: number) {
   if (pending && core.fade === 0) { const f = pending; pending = null; f(); if (told !== rev) { told = rev; postMessage({ type: "loaded", rev }); } }
 }
 function account(now: number) {
-  if (now - busyT0 < 500) return;
-  load = busy / (now - busyT0); busy = 0; busyT0 = now;
+  if (now - busyT0 < LOOK) return;
+  load = busy / (now - busyT0); busy = 0; busyT0 = now; adapt();
   if (sh) react(Atomics.load(sh.head, H.Underruns));
   if (++calm >= CALM) { calm = 0; target = Math.max(sh ? FILL.shared : FILL.messages, target - 240); }
 }
 function grow() { target = Math.min(FILL.max, target + 480); calm = 0; }
-/** A gap in the sound: keep a larger reserve, and if the machine is really too slow use coarser pipe cells. */
+/** Every change of level costs a short dip in the sound, so going back up needs patience, and more of it after every time it went wrong. */
+function adapt() {
+  if (pending) return; hot = load > BUSY.long ? hot + 1 : 0;
+  if (load > BUSY.once || hot >= 3) { if (level() > -1) lower(); }
+  else if (down > 0 && load * LIGHTER < ROOM) { if (++cool >= patience) { cool = 0; down--; whenSilent(() => reload()); } } else cool = 0;
+}
+function lower() { down++; hot = cool = 0; patience = Math.min(2400, patience * 3); whenSilent(() => reload()); }
+/** A gap in the sound: keep a larger reserve, and if the machine is really too slow use less detail. */
 function react(u: number) {
   if (u > under) grow();
-  if (u > under && load > 0.85 && autoQuality === 0) { autoQuality = -1; if (!pending) whenSilent(() => reload()); }
+  if (u > under && load > BUSY.long && level() > -1 && !pending) lower();
   under = u;
 }
 const extras = (ahead: number, frames: number) => [load, target / fs, level(), performance.timeOrigin + performance.now(), ahead / fs, frames, meter?.dB ?? 0];
@@ -88,14 +99,15 @@ self.onmessage = async (e: MessageEvent<ToWorker | { type: "under"; count: numbe
     fs = m.sampleRate; meter = new SoundLevel(fs); preset = good = inCore = m.preset; core = await Core.create(wasmBytes()); for (const k of knobs) k.base = core.tuned(k.index); core.load(preset, fs, quality);
     // run silently at speed first, so the browser has compiled the fast version of the code before any sound is needed
     core.control("mode", 2); core.setSpeed(3000); core.control("target", 3000); for (let t = performance.now(); performance.now() - t < 250;) core.render(BLOCK);
-    core.control("mode", 0); core.load(preset, fs, quality); core.fadeTo(1);
+    { const t = performance.now(); for (let i = 0; i < 12; i++) core.render(BLOCK); if ((performance.now() - t) / (12 * BLOCK / fs * 1000) > BUSY.long) down = 1; } // too slow for full detail: start with less
+    core.control("mode", 0); core.load(preset, fs, level()); core.fadeTo(1);
     if (m.shared) { sh = openShared(m.shared); again.port2.postMessage(0); }
     else { port = m.port!; target = FILL.messages; port.onmessage = q => { played = q.data; pump(); }; pump(); }
     postMessage({ type: "ready" });
   } else if (!core) return;
-  else if (m.type === "preset") { preset = m.preset; rev = m.rev; chosen.clear(); startTemp = null; autoQuality = 0; whenSilent(() => { core.control("ignition", 0); core.control("starter", 0); reload(false); }); }
+  else if (m.type === "preset") { preset = m.preset; rev = m.rev; chosen.clear(); startTemp = null; patience = 8; whenSilent(() => { core.control("ignition", 0); core.control("starter", 0); reload(false); }); }
   else if (m.type === "change") { preset = m.preset; rev = m.rev; if (!pending) whenSilent(() => reload()); } // the engine keeps running. Several changes in a row need one reload
-  else if (m.type === "quality") { quality = m.quality; autoQuality = 0; whenSilent(() => reload()); }
+  else if (m.type === "quality") { quality = m.quality; down = 0; patience = 8; whenSilent(() => reload()); }
   else if (m.type === "control") set(m.key, m.value);
   else if (m.type === "settings") for (const k in m.values) set(k as CtrlKey, m.values[k as CtrlKey]!);
   else if (m.type === "under") { if (m.count !== under) react(m.count); }

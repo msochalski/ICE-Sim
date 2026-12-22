@@ -7,16 +7,17 @@ import { Rotary3D } from "./rotary3d.ts";
 import { TwoStroke3D } from "./twostroke3d.ts";
 import type { EngineModel, Housing, Pose } from "./model.ts";
 import type { EnginePreset } from "../presets/schema.ts";
-const MAX_BLUR = 8;
+import { Pacer } from "./pace.ts";
+import { lighten } from "./shapes.ts";
 export type Camera = "engine" | "front" | "exhaust" | "boost" | "tail";
 export class EngineView {
-  engine: EngineModel | null = null; blur = MAX_BLUR; fps = 60; /** pictures averaged in the last frame */ samples = 1;
+  engine: EngineModel | null = null; readonly pacer = new Pacer(matchMedia("(pointer: coarse)").matches ? 2 : 0); /* phones start with less and work their way up */ get fps() { return this.pacer.fps; } /** pictures averaged in the last frame */ samples = 1;
   /** false: nothing is drawn, for example while the picture is scrolled out of view */ visible = true; private skip = 1; private count = 0; private calmAt = 0;
   private r: T.WebGLRenderer; private scene = new T.Scene(); private cam = new T.PerspectiveCamera(30, 1, 0.05, 60); private orbit: OrbitControls; private canvas: HTMLCanvasElement;
   private one: T.WebGLRenderTarget; private sum: T.WebGLRenderTarget; private quad: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>; private out: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>; private flatCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); private flatScene = new T.Scene(); private outScene = new T.Scene();
-  private lastDeg = 0; private lastKey = ""; private dirty = true; private allowed = MAX_BLUR; private slowFor = 0; private fastFor = 0; private lastTime = 0; private ratio = 1; private housing: Housing = "cut"; private pipesOn = true; private ground = "";
+  private lastDeg = 0; private seen = new Float64Array(9); private key = new Float64Array(9); private groundAt = -1e9; private heavy = false; private madeAt = 0; private dirty = true; private lastTime = 0; private density = 1; private housing: Housing = "cut"; private pipesOn = true; private ground = "";
   constructor(canvas: HTMLCanvasElement) {
-    this.canvas = canvas; const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; this.ratio = Math.min(2, devicePixelRatio);
+    this.canvas = canvas; const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; this.density = Math.min(2, devicePixelRatio);
     const pm = new T.PMREMGenerator(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture; pm.dispose(); this.scene.environmentIntensity = 0.75;
     const key = new T.DirectionalLight(0xfff4ea, 2.0); key.position.set(2.5, 3, 2.5); const back = new T.DirectionalLight(0xdfe8ff, 0.9); back.position.set(-3, 1.5, -2); this.scene.add(key, back);
     const opt = { type: T.HalfFloatType, magFilter: T.NearestFilter, minFilter: T.NearestFilter }; this.one = new T.WebGLRenderTarget(1, 1, opt); this.sum = new T.WebGLRenderTarget(1, 1, { ...opt, depthBuffer: false });
@@ -29,7 +30,7 @@ export class EngineView {
   }
   setEngine(p: EnginePreset, keepCamera = false) {
     if (this.engine) { this.scene.remove(this.engine.root); this.engine.dispose(); }
-    const made = this.engine = p.kind === "wankel" ? new Rotary3D(p) : p.kind === "piston2" ? new TwoStroke3D(p) : new Engine3D(p); made.setHousing(this.housing); made.setPipes(this.pipesOn); this.scene.add(made.root); if (!keepCamera) this.look("engine"); this.dirty = true;
+    const made = this.engine = p.kind === "wankel" ? new Rotary3D(p) : p.kind === "piston2" ? new TwoStroke3D(p) : new Engine3D(p); this.heavy = keepCamera; /* while a size is being dragged the new engine has to appear quickly */ if (!keepCamera) lighten(made.root); made.setHousing(this.housing); made.setPipes(this.pipesOn); this.scene.add(made.root); if (!keepCamera) this.look("engine"); this.dirty = true; this.madeAt = performance.now();
   }
   setHousing(h: Housing) { this.housing = h; this.engine?.setHousing(h); this.dirty = true; }
   setPipes(on: boolean) { this.pipesOn = on; this.engine?.setPipes(on); this.dirty = true; }
@@ -45,28 +46,27 @@ export class EngineView {
   }
   zoom(f: number) { this.cam.position.sub(this.orbit.target).multiplyScalar(f).add(this.orbit.target); this.orbit.update(); this.dirty = true; }
   private size() {
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return; const W = Math.round(w * this.ratio), H = Math.round(h * this.ratio);
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return; const q = Math.max(Math.min(0.7, this.density), this.density * this.pacer.step.pixels), W = Math.round(w * q), H = Math.round(h * q);
     if (this.canvas.width !== W || this.canvas.height !== H) { this.r.setPixelRatio(1); this.r.setSize(W, H, false); this.one.setSize(W, H); this.sum.setSize(W, H); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.dirty = true; }
   }
-  private background() { const c = getComputedStyle(this.canvas).backgroundColor; if (c !== this.ground) { this.ground = c; const b = new T.Color().setStyle(c || "#e9e6e4"); this.scene.background = b; this.out.material.uniforms.bg.value = b; this.dirty = true; } }
-  /** Slower than 40 pictures a second for a while: fewer blur samples first, then fewer pixels. The sound always goes first. */
-  private pace(now: number, work: boolean) {
-    const dt = now - this.lastTime; this.lastTime = now; if (!work || dt > 1000 || dt <= 0) return; this.fps += (1000 / dt - this.fps) * 0.05;
-    if (dt > 25) { this.fastFor = 0; if ((this.slowFor += dt) > 500) { this.slowFor = 0; if (this.allowed > 1) this.allowed = this.allowed >> 1; else if (this.ratio > 0.7) this.ratio *= 0.8; } }
-    else { this.slowFor = Math.max(0, this.slowFor - dt); if ((this.fastFor += dt) > 4000 && this.allowed < this.blur) { this.fastFor = -8000; this.allowed *= 2; } }
+  /** The page colour behind the engine. Asking the browser for it is slow, so only twice a second. */
+  private background(now: number) { if (now - this.groundAt < 500) return; this.groundAt = now; const c = getComputedStyle(this.canvas).backgroundColor; if (c !== this.ground) { this.ground = c; const b = new T.Color().setStyle(c || "#e9e6e4"); this.scene.background = b; this.out.material.uniforms.bg.value = b; this.dirty = true; } }
+  /** True when nothing on screen would change. Compares numbers, so nothing is allocated. */
+  private same(o: Pose) {
+    const k = this.key, s = this.seen; k[0] = o.deg; k[1] = o.cam; k[2] = Math.round(o.plate * 1000); k[3] = +o.cranking; k[4] = +o.running; k[5] = Math.round(o.shafts[0] * 10); k[6] = Math.round(o.metal / 8); k[7] = o.flames[0] + o.flames[1] + o.vapour > 0.01 ? o.time : 0; k[8] = +!!o.table;
+    let same = true; for (let i = 0; i < k.length; i++) if (k[i] !== s[i]) { same = false; s[i] = k[i]; } return same;
   }
   /** The sound had a gap: draw less at once. Picture quality comes back after ten quiet seconds. */
-  relieve(now: number) { this.calmAt = now; this.allowed = 1; if (this.ratio > 0.7) this.ratio *= 0.8; else this.skip = Math.min(6, this.skip + 1); }
+  relieve(now: number) { this.calmAt = now; const last = this.pacer.at; this.pacer.relieve(); if (this.pacer.at === last) this.skip = Math.min(6, this.skip + 1); }
   /** Draws one frame. blurred: average several crank positions between the last frame and this one. */
   draw(pose: Pose, now: number, blurred: boolean) {
-    const e = this.engine; if (!e || !this.visible || !this.canvas.clientWidth) return; if (this.skip > 1) { if (now - this.calmAt > 10000) { this.calmAt = now; this.skip--; } if (this.count++ % this.skip) return; } this.size(); this.background();
-    const key = `${pose.deg}|${pose.cam}|${pose.plate.toFixed(3)}|${pose.cranking}|${pose.running}|${pose.shafts[0].toFixed(1)}|${Math.round(pose.metal / 8)}|${pose.flames[0] + pose.flames[1] + pose.vapour > 0.01 ? pose.time : 0}`, still = key === this.lastKey && !this.dirty; if (still && !pose.table) { this.lastTime = now; return; }
-    if (still && Math.abs(pose.rpm) < 1) { this.lastTime = now; return; }
-    this.pace(now, true); const from = this.lastDeg, step = pose.deg - from, n = blurred && Math.abs(step) < 2000 && step !== 0 ? Math.min(this.allowed, Math.max(1, Math.ceil(Math.abs(step) / 3))) : 1; this.samples = n; const { r, cam } = this;
+    const e = this.engine; if (!e || !this.visible || !this.canvas.clientWidth) return; if (this.skip > 1) { if (now - this.calmAt > 10000) { this.calmAt = now; this.skip--; } if (this.count++ % this.skip) return; } if (this.heavy && now - this.madeAt > 1000) { this.heavy = false; lighten(e.root); } this.size(); this.background(now);
+    const still = this.same(pose) && !this.dirty; if (still && (!pose.table || Math.abs(pose.rpm) < 1)) { this.lastTime = now; return; }
+    this.pacer.frame(now - this.lastTime); this.lastTime = now; const from = this.lastDeg, step = pose.deg - from, n = blurred && Math.abs(step) < 2000 && step !== 0 ? Math.min(this.pacer.step.samples, Math.max(1, Math.ceil(Math.abs(step) / 3))) : 1; this.samples = n; const { r, cam } = this;
     if (n < 2) { e.pose(pose); r.setRenderTarget(null); r.render(this.scene, cam); }
     else { const W = this.canvas.width, H = this.canvas.height, end = pose.deg, back = this.scene.background; this.scene.background = null; r.setRenderTarget(this.sum); r.setClearColor(0, 0); r.clear(); this.quad.material.uniforms.w.value = 1 / n;
-      for (let i = 0; i < n; i++) { pose.deg = from + step * (i + 1) / n; e.pose(pose); cam.setViewOffset(W, H, (i * 0.618) % 1 - 0.5, (i + 0.5) / n - 0.5, W, H); r.setRenderTarget(this.one); r.render(this.scene, cam); r.autoClear = false; r.setRenderTarget(this.sum); r.render(this.flatScene, this.flatCam); r.autoClear = true; }
+      for (let i = 0; i < n; i++) { pose.deg = from + step * (i + 1) / n; pose.between = i < n - 1; e.pose(pose); cam.setViewOffset(W, H, (i * 0.618) % 1 - 0.5, (i + 0.5) / n - 0.5, W, H); r.setRenderTarget(this.one); r.render(this.scene, cam); r.autoClear = false; r.setRenderTarget(this.sum); r.render(this.flatScene, this.flatCam); r.autoClear = true; }
       cam.clearViewOffset(); this.scene.background = back; pose.deg = end; r.setRenderTarget(null); r.render(this.outScene, this.flatCam); }
-    this.lastDeg = pose.deg; this.lastKey = key; this.dirty = false;
+    this.lastDeg = pose.deg; this.dirty = false;
   }
 }

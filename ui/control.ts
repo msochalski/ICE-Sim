@@ -40,12 +40,13 @@ export class ControlPanel {
     this.showing = on; this.button(); if (!reset) return; $<HTMLSelectElement>("fuel").value = on ? "ron80" : fuelOf(this.p).id; $("advance").value = on ? "8" : "0"; $("guard").checked = !on; this.send();
     if (on) { this.drive.ignite(); this.drive.dyno(Math.round(Math.max(2000, 0.45 * this.p.limits.redline) / 100) * 100); this.drive.pedal(100); } else { this.drive.pedal(0); this.drive.free(); }
   }
+  private shown = -1;
   frame(now: number) {
     const v = this.sim.get.bind(this.sim), t = v("time"), on = v("cycleRpm") > 0; if (t < this.clock - 0.5) this.clear();
     if (t !== this.clock) { this.clock = t; const i = this.at++ % N; this.t[i] = t; this.y[0][i] = on ? Math.min(2, v("knockIndex")) : 0; this.y[1][i] = on ? v("knockRetard") : 0; this.n = Math.min(N, this.n + 1);
       this.marks.push([t, v("knocks")]); while (this.marks.length > 2 && t - this.marks[0][0] > 1) this.marks.shift(); const a = this.marks[0], span = t - a[0]; this.rate = span > 0.2 ? Math.max(0, (v("knocks") - a[1]) / span) : 0;
       if (t - this.slowAt >= 0.5) { this.slowAt = t; this.slow.push([t, v("coolant") - C0, v("oil") - C0, v("metal") - C0]); if (this.slow.length > SLOW) this.slow.shift(); } }
-    if (now - this.drawn > 100) { this.drawn = now; this.draw(); this.lamp(); }
+    if (now - this.drawn > (t === this.shown ? 400 : 100)) { this.drawn = now; this.shown = t; if (this.temps.visible || this.metal.visible || this.index.visible || this.taken.visible) this.draw(); this.lamp(); }
   }
   private lamp() {
     const e = $<HTMLElement>("knockLamp"), v = this.sim.get.bind(this.sim), run = this.sim.state === "Running", ret = v("knockRetard"), r = this.rate; if (this.diesel) return; const bad = run && r > ($("guard").checked ? 1.5 : 0.5), held = run && !bad && ret > 0.7;

@@ -11,7 +11,8 @@
 static Engine E;static Sound S;static Cfg C;
 static double cfgBuf[1024];static float lay[NLAY][MAXBLOCK];
 static double hist[NLAY][2*HB],hb[HB];static int hpos;
-static int over=1,taps=31,ready,still;static double fade,fadeTo,outFs=48000;
+static int over=1,up=1,phase,taps=31,   /* steps per sample, or samples per step */
+  ready,still;static double fade,fadeTo,outFs=48000;
 
 enum{SN_RPM,SN_CYCRPM,SN_TORQUE,SN_POWER,SN_IMEP,SN_PMEP,SN_FMEP,SN_BMEP,SN_VE,SN_PMAX,SN_TEXH,SN_BSFC,SN_BTE,SN_MAP,SN_FUEL,SN_RESID,SN_LAMBDA,
   SN_ANGLE,SN_STATE,SN_LOAD,SN_CA50,SN_BOOST,SN_TIME,SN_CUT,
@@ -63,15 +64,16 @@ void EXPORT(average)(void){engine_stats(&E,&marked,&E.tot,&E.s);}
 void EXPORT(fill_plenum)(void){double p=PATM*(1+(E.k.fixedBoost||C.nstage?cfg_boost(&C,engine_rpm(&E)):0));E.v[0].m=p*C.Vpl/RG/C.Tint;E.v[0].E=p*C.Vpl/(E.v[0].g-1);E.v[0].Y=0;
   if(!E.k.fixedBoost)air_prime(&E);}
 
-/* n = numbers in cfg_buffer. quality -1: 48 kHz and 85 mm cells for slow devices, 0: 48 kHz and 50 mm, 1: 96 kHz and 25 mm. Two-strokes: 144 kHz and 17 mm, on slow devices 96 kHz and 25 mm. Keeps the controls.
+/* n = numbers in cfg_buffer. quality -1: 24 kHz and 85 mm cells for slow devices, 0: 48 kHz and 50 mm, 1: 96 kHz and 25 mm. Two-strokes: 144 kHz and 17 mm, on slow devices 96 kHz and 25 mm. Keeps the controls.
  * keep = 1 also keeps the crank speed and the ECU state, for a change of quality while the engine runs. */
 int EXPORT(load)(int n,double sampleRate,int quality,int keep){
   static Cfg before;before=C;int err=cfg_parse(&C,cfgBuf,n);if(err)return err;
-  Controls k=E.k;Ecu u=E.u;double w=E.w;int had=ready;over=quality>0?2:1;outFs=sampleRate;
+  Controls k=E.k;Ecu u=E.u;double w=E.w;int had=ready;over=quality>0?2:1;up=1;phase=0;outFs=sampleRate;
   double cell=quality>0?0.025:(quality<0?0.085:0.05)*48000/sampleRate;
   if(C.kind==KIND_TWO){over=quality<0?2:3;cell=0.05/over*48000/sampleRate;}   /* a tuned pipe needs a fine grid, and one cylinder is cheap */
+  else if(quality<0)up=2;
   taps=over>2?47:31;
-  Heat h=E.h;Vol pl=E.v[0];Air air=E.a;engine_init(&E,&C,sampleRate*over,cell);
+  Heat h=E.h;Vol pl=E.v[0];Air air=E.a;engine_init(&E,&C,sampleRate*over/up,cell);
   if(had&&keep){if(w>0)engine_carry(&E,&before,&pl,&air);E.w=w;E.u=u;E.h=h;E.h.Q0=E.h.W0=E.h.t=E.h.burning=0;}if(had)E.k=k;else E.k=(Controls){.managed=1,.variation=1,.mode=MODE_FREE,.target=3000,.knock=KNOCK_GUARD,.warmRate=1};
   if(!keep)heat_set(&E,T_WARM,T_START);heat_walls(&E);
   /* A real engine has stood still for a while. Here cylinders, volumes and pipes start at different temperatures and need about a second
@@ -80,9 +82,9 @@ int EXPORT(load)(int n,double sampleRate,int quality,int keep){
     fade=0;}still=!keep||w==0;
   tabRow=0;turned=0;__builtin_memset(cycTab,0,sizeof cycTab);__builtin_memset(pipeTab,0,sizeof pipeTab);__builtin_memset(volTab,0,sizeof volTab);
   sound_init(&S,&E);__builtin_memset(hist,0,sizeof hist);
-  double sum=0;hpos=0;for(int i=0;i<taps;i++){int j=i-taps/2;double w=0.42+0.5*m_cos(2*PI*j/(taps+1))+0.08*m_cos(4*PI*j/(taps+1));   /* windowed sinc */
-    hb[i]=(j==0?1.0/over:j%over?m_sin(PI*j/over)/(PI*j):0)*w;sum+=hb[i];}
-  for(int i=0;i<taps;i++)hb[i]/=sum;
+  double sum=0;hpos=0;for(int i=0;i<taps;i++){int j=i-taps/2;double w=0.42+0.5*m_cos(2*PI*j/(taps+1))+0.08*m_cos(4*PI*j/(taps+1));const int q=over*up;   /* windowed sinc */
+    hb[i]=(j==0?1.0/q:j%q?m_sin(PI*j/q)/(PI*j):0)*w;sum+=hb[i];}
+  for(int i=0;i<taps;i++)hb[i]*=up/sum;
   ready=1;return 0;}
 /* spin the engine to a speed at once, for tests and for joining a dyno run */
 void EXPORT(set_speed)(double rpm){E.w=rpm*PI/30;}
@@ -106,7 +108,10 @@ void EXPORT(render)(int n){
   for(int i=0;i<n;i++){
     double st=1/(FADE_S*outFs);if(E.w!=0)still=0;if(!still)fade=fadeTo>fade?dmin(fade+st,fadeTo):dmax(fade-st,fadeTo);
     double g=fade*fade*(3-2*fade);
-    if(over==1){engine_step(&E);record();sound_step(&S,&E,x);for(int l=0;l<NLAY;l++)lay[l][i]=(float)(g*x[l]);}
+    if(up>1){                                                  /* one step for two samples: the filter fills in the one between */
+      if(!phase){engine_step(&E);record();sound_step(&S,&E,x);hpos=hpos==0?taps-1:hpos-1;for(int l=0;l<NLAY;l++)hist[l][hpos]=hist[l][hpos+taps]=x[l];}
+      for(int l=0;l<NLAY;l++){double y=0;for(int j=0;2*j+phase<taps;j++)y+=hb[2*j+phase]*hist[l][hpos+j];lay[l][i]=(float)(g*y);}phase^=1;}
+    else if(over==1){engine_step(&E);record();sound_step(&S,&E,x);for(int l=0;l<NLAY;l++)lay[l][i]=(float)(g*x[l]);}
     else{for(int o=0;o<over;o++){engine_step(&E);record();sound_step(&S,&E,x);hpos=hpos==0?taps-1:hpos-1;for(int l=0;l<NLAY;l++)hist[l][hpos]=hist[l][hpos+taps]=x[l];}
       for(int l=0;l<NLAY;l++){double y=0;for(int j=0;j<taps;j++)y+=hb[j]*hist[l][hpos+j];lay[l][i]=(float)(g*y);}}}
   const Stats*s=&E.s;int moving=E.w!=0;

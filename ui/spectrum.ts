@@ -1,16 +1,18 @@
 // Live spectrum of what comes out of the speakers, with the engine orders marked. One series, so no legend.
 const F0 = 20, F1 = 12000, TOP = -10, BOTTOM = -100, PAD = { l: 54, r: 8, t: 22, b: 24 };
 export class Spectrum {
-  private c: HTMLCanvasElement; private g: CanvasRenderingContext2D; private data = new Float32Array(0); private mouse = -1; private read: HTMLElement;
+  private c: HTMLCanvasElement; private g: CanvasRenderingContext2D; private data = new Float32Array(0); private mouse = -1; private read: HTMLElement; private visible = true; private drawn = 0; private night = matchMedia("(prefers-color-scheme: dark)");
   constructor(c: HTMLCanvasElement, read: HTMLElement) {
-    this.c = c; this.read = read; this.g = c.getContext("2d")!;
+    this.c = c; this.read = read; this.g = c.getContext("2d")!; new IntersectionObserver(q => { this.visible = q[q.length - 1].isIntersecting; }, { rootMargin: "80px" }).observe(c);
     c.addEventListener("pointermove", e => { this.mouse = e.offsetX; }); c.addEventListener("pointerleave", () => { this.mouse = -1; this.read.textContent = "\u00a0"; });
   }
-  draw(an: AnalyserNode | null, rpm: number, cyl: number) {
+  /** Thirty times a second, and only while it can be seen. */
+  draw(an: AnalyserNode | null, rpm: number, cyl: number, now: number) {
+    if (!this.visible || now - this.drawn < 30) return; this.drawn = now;
     const { c, g } = this, dpr = Math.min(2, devicePixelRatio), W = c.clientWidth, H = c.clientHeight;
     if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-    const dark = matchMedia("(prefers-color-scheme: dark)").matches && document.documentElement.dataset.theme !== "light" || document.documentElement.dataset.theme === "dark";
+    const dark = this.night.matches && document.documentElement.dataset.theme !== "light" || document.documentElement.dataset.theme === "dark";
     const ink = dark ? "#b3a6a2" : "#5d5350", line = dark ? "#3a3230" : "#e3dddb", main = dark ? "#f2ecea" : "#191413", red = dark ? "#ff6a55" : "#b8231a";
     const w = W - PAD.l - PAD.r, h = H - PAD.t - PAD.b, X = (f: number) => PAD.l + w * Math.log(f / F0) / Math.log(F1 / F0), Y = (d: number) => PAD.t + h * Math.min(1, Math.max(0, (TOP - d) / (TOP - BOTTOM)));
     g.font = "13px system-ui, sans-serif"; g.lineWidth = 1; g.fillStyle = ink; g.strokeStyle = line; g.textAlign = "center";

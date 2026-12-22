@@ -16,10 +16,10 @@ typedef struct{int s,n;double L,D,A,dx,g,Ae[2];double f[2][5];}Pipe;   /* s = fi
 typedef struct{
   int np,nc;double dt;Pipe p[MAXPIPE];
   real r[MAXCELL],m[MAXCELL],E[MAXCELL],Y[MAXCELL],X[MAXCELL];          /* conserved: rho, rho*u, energy, rho*burned, rho*unburned fuel */
-  real g[MAXCELL],k[MAXCELL],on[MAXCELL];                      /* gamma, dt/dx (0 in gap cells), 1 inside a pipe / 0 at its end cells */
+  real g[MAXCELL],gm[MAXCELL],gi[MAXCELL],k[MAXCELL],on[MAXCELL];   /* gamma, gamma-1, 1/(gamma-1), dt/dx (0 in gap cells), 1 inside a pipe / 0 at its end cells */
   real kf[MAXCELL],kh[MAXCELL],Tw[MAXCELL];                    /* friction, heat and wall temperature constants */
   real ca[MAXCELL],al[MAXCELL],ar[MAXCELL];int tapered;        /* cones: cell area m2, area of its left and right face relative to that. 1 and 1 in a straight pipe */
-  real W[5][MAXCELL],L[4][MAXCELL],R[4][MAXCELL],F[5][MAXCELL+1];
+  real W[MAXCELL],V[MAXCELL],F[5][MAXCELL];                    /* work space: unburned share, pressure, fluxes at the left face of every cell */
 int hasX;   /* hasX: there is unburned fuel somewhere */ }PipeNet;
 
 void net_init(PipeNet*N,double dt);
@@ -44,5 +44,7 @@ void vol_init(Vol*v,double V,double g,double T,double y,double p);
 INL double vol_p(const Vol*v){return (v->g-1)*v->E/v->V;}
 INL double vol_T(const Vol*v){return (v->g-1)*v->E/(v->m*RG);}
 void vol_step(Vol*v,double dt);
-void pipe_volume(PipeNet*N,int ip,int end,Vol*v);
+/* All pipe ends that open into a volume, four at a time. A pipe end is fed by the volume or feeds it */
+typedef struct{short pipe,end,vol;}VolEnd;
+void pipe_volumes(PipeNet*N,int n,const VolEnd*q,Vol*v);
 #endif

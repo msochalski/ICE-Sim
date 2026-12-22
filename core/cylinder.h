@@ -6,7 +6,6 @@
 #include "knock.h"
 #define MISFIRE_RICH 0.6      /* -  lambda, spec 3.4: outside these limits a petrol mixture does not catch fire */
 #define MISFIRE_LEAN 1.6
-#define KNOCK_EVERY  4        /* steps between two looks at the knock integral, 0.08 ms. A power of two */
 #define MISFIRE_RESID 0.75    /* -  nor does it with this much burned gas in it. Engines with wide cams idle above one half [T] */
 #define LEAN_SLOW 1.6         /* -  longer burn per unit of lambda outside 0.82 to 1.03 [T] */
 #define WALL_COOL 1.0         /* K/K  cylinder walls follow the coolant */
@@ -36,8 +35,8 @@ INL void burn_plan(Engine*e,Cyl*y,double rpm,int fuel,int burn){
 INL void end_gas(Engine*e,Cyl*y,int i,double th,double dt){
   const Cfg*c=&e->c;Totals*t=&e->tot;
   /* the flame has not reached this part yet: does it ignite by itself? */
-  if(!c->diesel&&!((e->steps+i)&(KNOCK_EVERY-1))&&y->mf>0&&y->burn&&!y->knock&&!y->out&&(th>c->cycDeg-90||th<140)&&y->xb<KNOCK_XB){
-    double lp=m_log(y->p/PATM),Tu=y->Tu0*m_exp(KNOCK_G*(lp-y->lp0));y->kn+=KNOCK_EVERY*dt*knock_rate(e->knScale,lp,Tu);
+  if(!c->diesel&&!((e->steps+i)&(e->each-1))&&y->mf>0&&y->burn&&!y->knock&&!y->out&&(th>c->cycDeg-90||th<140)&&y->xb<KNOCK_XB){
+    double lp=m_log(y->p/PATM),Tu=y->Tu0*m_exp(KNOCK_G*(lp-y->lp0));y->kn+=e->each*dt*knock_rate(e->knScale,lp,Tu);
     if(y->kn>=1&&e->k.knock!=KNOCK_OFF){y->knock=1;double rest=1-y->xb;
       double f=knock_freq(c->B,y->T)*dt,q=m_exp(-PI*f/KNOCK_Q),dp=0.3*rest*y->mf*c->LHV*EFF_SI/y->V;   /* pressure rise if the rest burned at once */
       y->ringA=2*q*m_cos(2*PI*f);y->ringB=-q*q;y->ring=0;y->ringV=-KNOCK_RING*dp*m_sin(2*PI*f)/q;
@@ -68,11 +67,10 @@ INL double heat_release(Engine*e,Cyl*y,double thc,double dth,double dt){
       y->xb=xb;dQ=d*y->mf*c->LHV*ec;double my=c->diesel?d*y->mf*c->AFRstoich:d*y->air;
       y->Y=dmin(y->m,y->Y+my);y->m+=d*y->mf;t->massFuel+=d*y->mf;}}
   return dQ;}
-/* heat to the walls [W]. Sp = mean piston speed, or what stands for it in a rotary */
-INL double wall_heat(Engine*e,const Cyl*y,int open,double Sp,double thc){
-  const Cfg*c=&e->c;const Geo*g=&e->g;
-  double C1=open?6.18:2.28,C2=thc>y->th0&&thc<140&&y->mf>0?3.24e-3:0,pm=0;
-  if(C2>0)pm=y->pr*m_pow(y->Vr/y->V,1.33);
-  double wg=C1*Sp+C2*g->Vd*y->Tr/(y->pr*y->Vr)*dmax(0,y->p-pm),h=c->heatK*woschni(e->B02,y->p,y->T,wg);
-  double As=g->rotary?2*g->Ap+2*y->V/c->rotW:2*g->Ap*1.1+PI*c->B*(y->V-g->Vc)/g->Ap;return e->noHeat?0:h*As*(y->T-c->Tw-WALL_COOL*(e->h.Tc-T_WARM));}
+/* heat to the walls [W]. Sp = mean piston speed, or what stands for it in a rotary. The coefficient is worked out every few steps and follows the pressure in between */
+INL double wall_heat(Engine*e,Cyl*y,int i,int open,double Sp,double thc){
+  const Cfg*c=&e->c;const Geo*g=&e->g;if(e->noHeat)return 0;
+  if(!((e->steps+i)&(e->each-1))){double C1=open?6.18:2.28,C2=thc>y->th0&&thc<140&&y->mf>0?3.24e-3:0,pm=0;if(C2>0)pm=y->pr*m_pow(y->Vr/y->V,1.33);
+    double wg=C1*Sp+C2*g->Vd*y->Tr/(y->pr*y->Vr)*dmax(0,y->p-pm);y->hWall=c->heatK*woschni(e->B02,y->p,y->T,wg);y->pWall=1/y->p;}
+  double h=y->hWall*(0.2+0.8*y->p*y->pWall),As=g->rotary?2*g->Ap+2*y->V/c->rotW:2*g->Ap*1.1+PI*c->B*(y->V-g->Vc)/g->Ap;return h*As*(y->T-c->Tw-WALL_COOL*(e->h.Tc-T_WARM));}
 #endif
