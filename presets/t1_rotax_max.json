@@ -6,52 +6,52 @@
  "ignition": "si",
  "twoStroke": {
   "exhaust": {
-   "opens": 87.09,
+   "opens": 89.28,
    "opensLow": 97,
    "switchRpm": 7900,
-   "width": 0.0357
+   "width": 0.02622
   },
   "transfer": {
    "opens": 118,
-   "width": 0.07365
+   "width": 0.07747
   },
-  "crankcaseCompression": 1.392,
+  "crankcaseCompression": 1.432,
   "reed": {
-   "area": 0.0008998,
-   "frequency": 330.8,
-   "fullAt": 6448
+   "area": 0.0008846,
+   "frequency": 323.1,
+   "fullAt": 8270
   },
   "scavenging": 3.5,
   "pipe": [
    {
-    "length": 0.2348,
+    "length": 0.2542,
     "from": 0.038,
     "to": 0.041
    },
    {
     "length": 0.2,
     "from": 0.041,
-    "to": 0.05259
+    "to": 0.05998
    },
    {
     "length": 0.29,
-    "from": 0.05259,
-    "to": 0.1032
+    "from": 0.05998,
+    "to": 0.1155
    },
    {
     "length": 0.13,
-    "from": 0.1032,
-    "to": 0.1032
+    "from": 0.1155,
+    "to": 0.1155
    },
    {
     "length": 0.23,
-    "from": 0.1032,
-    "to": 0.02023
+    "from": 0.1155,
+    "to": 0.02155
    },
    {
     "length": 0.2,
-    "from": 0.02023,
-    "to": 0.02023
+    "from": 0.02155,
+    "to": 0.02155
    }
   ]
  },
@@ -96,7 +96,7 @@
   "floatRpm": 16800
  },
  "intake": {
-  "runnerLength": 0.1409,
+  "runnerLength": 0.1019,
   "runnerDiameter": 0.034,
   "plenumVolume": 0.0004,
   "throttleDiameter": 0.034,
@@ -152,7 +152,7 @@
   "ca50": 9,
   "burnBase": 36,
   "burnPerKrpm": 1,
-  "holdOut": 1.34, "variation": 1
+  "holdOut": 1.97, "variation": 1
  },
  "limits": {
   "idle": 1900,

@@ -13,7 +13,7 @@ if (!process.argv[2] || process.argv[2] === "2jz") { // two equal turbos: one al
   writeFileSync(file(p.id), JSON.stringify(p, null, 1) + "\n"); console.log(p.id, "area", area, "wheel", rc); show(p, [2000, 2500, 3000, 3500, 4000, 4800, 5600, 6500]);
 }
 if (!process.argv[2] || process.argv[2] === "diesel") { // one turbo with adjustable vanes instead of a wastegate
-  const p = read("i4_diesel"), a = airPerKW(p.fuel.stoichAFR * p.fuel.lambdaFull, 215), set = turboSet({ kW: 110, litres: 2, airPerKW: a, full: [1750, 340, 1.2], boostAtMax: 1.2, collectors: 1, turbos: 1, gasTemp: 900, vgt: true }); delete set.induction.relief; const st = set.induction.stages![0]; st.wheelRadius = r(st.wheelRadius! * 1.25); st.turbineRadius = r(st.wheelRadius * 0.9); st.inertia = +(2.6e-5 * (st.wheelRadius / 0.028) ** 4.5).toPrecision(3); // no throttle plate, no need for one
+  const p = read("i4_diesel"), a = airPerKW(p.fuel.stoichAFR * p.fuel.lambdaFull, 215), set = turboSet({ kW: 110, litres: 2, airPerKW: a, full: [1750, 340, 1.2], boostAtMax: 1.2, collectors: 1, turbos: 1, gasTemp: 900, vgt: true }); delete set.induction.relief;  // no throttle plate, no need for one
   const lo = turbineArea(340 * 1500 / 9549 * a, 1.2, 880) * 0.85; Object.assign(p.exhaust.find(e => e.type === "turbine")!, { stage: "turbo0", area: r(lo * 4.2), minArea: r(lo), wastegateArea: undefined });
   p.induction = { type: "turbo", chargeTemp: p.induction.chargeTemp, boostCurve: p.induction.boostCurve, ...set.induction }; writeFileSync(file(p.id), JSON.stringify(p, null, 1) + "\n"); console.log(p.id, "area", lo * 4.2, lo, "wheel", set.induction.stages![0].wheelRadius); show(p, [1250, 1500, 1750, 2500, 3000, 3500, 4200]);
 }

@@ -7,7 +7,7 @@ export function betweenOrders(x: Float32Array, rpm: number): { all: number; high
   for (let i = 8; i < P.length; i++) { const d = Math.abs(i / h - Math.round(i / h)) * h; if (d <= 4) on += P[i]; else { off += P[i]; if (i * df > 1000) offHigh += P[i]; } }
   const s = on + off; return { all: 10 * Math.log10(off / s), high: 10 * Math.log10(offHigh / s) };
 }
-for (const [id, rpm] of [["i4_f20c", 8713], ["v8_cross_ls3", 6431], ["v8_flat_voodoo", 7919], ["i4_f20c", 4327], ["r2_renesis", 7879], ["t1_rotax_max", 13007] /* at many lower speeds its cycles alternate, as in a real two-stroke, so it is not periodic there */] as const)
+for (const [id, rpm] of [["i4_f20c", 8713], ["v8_cross_ls3", 6431], ["v8_flat_voodoo", 7919], ["i4_f20c", 4327], ["r2_renesis", 7879], ["t1_rotax_max", 12011] /* at some speeds its cycles alternate, as in a real two-stroke, so it is not periodic there */] as const)
   test(`${id} at ${rpm} rpm: nothing between the orders`, async t => {
     const c = await steady(id, rpm, 1, { warm: 2 }); for (const i of [1, 5, 11, 25]) c.tune(i, 0); // jet noise, throttle hiss, chain noise, reed chatter
     const x = renderLayers(c, 2.8), L = new Float32Array(x[0].length), R = new Float32Array(x[0].length), m = new Mixer(); m.set({ ...DEFAULT_MIX, surroundings: "open" }); m.process(x, L, R);

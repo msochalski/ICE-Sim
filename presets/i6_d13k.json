@@ -195,23 +195,23 @@
   "boostCurve": [
    [
     700,
-    1.999
+    1.927
    ],
    [
     980,
-    1.999
+    1.927
    ],
    [
     1270,
-    2.179
+    1.96
    ],
    [
     1530,
-    2.068
+    1.779
    ],
    [
     1800,
-    1.67
+    1.414
    ]
   ],
   "charge": [
@@ -226,12 +226,12 @@
     "type": "turbo",
     "from": "air",
     "to": "charge",
-    "inertia": 0.0000524,
+    "inertia": 0.000143,
     "efficiency": 0.75,
-    "wheelRadius": 0.0327,
+    "wheelRadius": 0.0409,
     "ductArea": 0.00494,
     "ductLength": 1.2,
-    "turbineRadius": 0.0295,
+    "turbineRadius": 0.0368,
     "turbineEfficiency": 0.7,
     "intercooler": {
      "effectiveness": 0.75,

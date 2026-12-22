@@ -188,11 +188,14 @@ static int scavenge(void){int f=0;load_cfg("t1_rotax_max",&C);double fresh[2];fo
     for(int s=0;s<144000*.05&&lam<2.5;s++){engine_step(&E);y->th=180;lam+=y->flowI/144000/y->m;double eta=1-y->Y/y->m;if(!k&&s%16==0)worst=fmax(worst,fabs(eta-(1-exp(-lam))));if(lam<1)fresh[k]=eta;}
     if(!k)f|=check(worst<.02&&lam>2,"11 perfect mixing: fresh share follows 1 - exp(-delivery) up to a delivery of %.1f, largest difference %.3f",lam,worst);}
   return f|check(fresh[1]>fresh[0]+.1&&fresh[1]<1,"11 at a delivery ratio of 1 perfect mixing leaves %.2f fresh gas in the cylinder, these ports %.2f",fresh[0],fresh[1]);}
-static int tunedPipe(void){int f=0;double t[3],p6[2];load_cfg("t1_rotax_max",&C);Stats s=bench(&E,&C,144000,.05/3,9000,1,10);t[0]=s.torque;double ref=PATM/RG/TATM*E.g.Vd;f|=check(s.ve*1.02>.7&&E.cs[0].del/ref<1.6,"11 at 9000 rpm %.2f cylinder fillings are pumped over and %.2f stay",E.cs[0].del/ref,s.ve);
+static int tunedPipe(void){int f=0;double t[3];load_cfg("t1_rotax_max",&C);Stats s=bench(&E,&C,144000,.05/3,9000,1,10);t[0]=s.torque;double ref=PATM/RG/TATM*E.g.Vd;f|=check(s.ve*1.02>.7&&E.cs[0].del/ref<1.6,"11 at 9000 rpm %.2f cylinder fillings are pumped over and %.2f stay",E.cs[0].del/ref,s.ve);
   for(int i=0;i<C.nsec;i++)C.secD0[i]=C.secD1[i]=.05;t[1]=bench(&E,&C,144000,.05/3,9000,1,10).torque;
   f|=check(t[1]<.8*t[0],"11 a plain tube instead of the expansion chamber: %.1f instead of %.1f Nm",t[1],t[0]);
-  for(int k=0;k<2;k++){load_cfg("t1_rotax_max",&C);C.switchRpm=k?99999:1;p6[k]=bench(&E,&C,144000,.05/3,6500,1,10).torque;}
-  return f|check(p6[1]>p6[0]*1.03,"11 exhaust valve at 6500 rpm: lowered %.1f Nm, raised %.1f Nm",p6[1],p6[0]);}
+  return f;}
+/* the exhaust valve must pay off below the speed at which it opens. A single speed says little, because the waves in the pipe help one port height or the other from speed to speed */
+static int exhaustValve(void){const double R[4]={4000,5000,6500,7500};double g=0;char b[120];int n=0;
+  for(int i=0;i<4;i++){double t[2];for(int k=0;k<2;k++){load_cfg("t1_rotax_max",&C);C.switchRpm=k?99999:1;t[k]=bench(&E,&C,144000,.05/3,R[i],1,10).torque;}g+=(t[1]/t[0]-1)/4;n+=snprintf(b+n,sizeof b-n,"%s%.0f rpm %+.1f%%",i?", ":"",R[i],100*(t[1]/t[0]-1));}
+  return check(g>.03,"11 a lowered exhaust valve gives %+.1f%% torque: %s",100*g,b);}
 /* 12: pressure rise and ignition delay of the injection model */
 static int pilot(const char*id,double rpm){int f=0;double rise[3],delay[3],lam[3];for(int k=0;k<3;k++){load_cfg(id,&C);engine_init(&E,&C,48000,.05);E.k=(Controls){.ignition=1,.mode=MODE_FIXED,.pedal=.25,.target=rpm,.managed=1,.quick=1,.warmRate=0,.noPilot=k>0};E.w=rpm*PI/30;air_prime(&E);if(k==2)heat_set(&E,263,263);
     long n=(long)(48000*2.5);for(long i=0;i<n;i++)engine_step(&E);double dp=0,l=E.cy[0].p,d=0;int was=E.cy[0].lit,nd=0;
@@ -201,7 +204,7 @@ static int pilot(const char*id,double rpm){int f=0;double rise[3],delay[3],lam[3
   f|=check(lam[0]>=9&&rise[1]>1.3*rise[0],"12 %-12s pressure rises by %.1f bar per degree, without pilot injection by %.1f. That jump is the clatter",id,rise[0],rise[1]);
   return f|check(delay[2]>1.2*delay[1]&&delay[1]>.1&&delay[1]<2,"12 %-12s ignition delay %.2f ms warm, %.2f ms with metal at -10 C",id,delay[1],delay[2]);}
 int main(int n,char**a){setvbuf(stdout,0,_IOLBF,0);const char*c=n>1?a[1]:"list";
-  if(!strcmp(c,"list")){puts("rotary\nscavenge\ntunedpipe\npilot i4_diesel 1500\npilot i6_d13k 1100\nhalving r2_renesis 5500 48000 .05\nhalving t1_rotax_max 9000 144000 .0166667\nhalving t1_rotax_max 11500 144000 .0166667\ngeometry\nmotoring\npulse\nresonance\nopenend");
+  if(!strcmp(c,"list")){puts("rotary\nscavenge\ntunedpipe\nexhaustvalve\npilot i4_diesel 1500\npilot i6_d13k 1100\nhalving r2_renesis 5500 48000 .05\nhalving t1_rotax_max 9000 144000 .0166667\nhalving t1_rotax_max 11500 144000 .0166667\ngeometry\nmotoring\npulse\nresonance\nopenend");
     for(int i=0;i<NROW;i++)printf("table %d\n",i);for(int i=0;i<NROW;i++)printf("fidelity %d\n",i);
     puts("halving i4_f20c 7500 96000 .025\nhalving i4_f20c 7500 48000 .05\nhalving v8_cross_ls3 4600 48000 .05\nhalving v8_flat_voodoo 7500 48000 .05\nhalving i6_turbo_2jz 5600 48000 .05\nhalving i4_diesel 1750 48000 .05");
     puts("shaft i4_b48_30i 3000\nshaft i4_diesel 1750\nshaft flat4_ej257 5000\nlag i4_b48_30i 2000 .7 3\nlag i4_b48_30i 4000 .15 1\nlag i6_turbo_2jz 4500 .15 1.5\nlag i4_diesel 1750 .2 2.5\nlag flat4_ej257 3500 .4 3.5\nlag i4_tsi_twin 2000 .05 1.5\nlag i4_tsi_twin 4500 .1 1.5\nsurge i4_b48_30i 3500\nsurge i5_audi_tfsi 4000\nsequential\ncharger v8_hellcat 4800\ncharger v8_lt4 6000\ncharger i4_ninja_h2 10500\nsquare");
@@ -209,7 +212,7 @@ int main(int n,char**a){setvbuf(stdout,0,_IOLBF,0);const char*c=n>1?a[1]:"list";
     for(int i=0;i<NID;i++)printf("cold %s\n",IDS[i]);
     for(int i=0;i<NID;i++)printf("mass %s\nidle %s\nsteps %s\nstop %s\n",IDS[i],IDS[i],IDS[i],IDS[i]);return 0;}
   if(!strcmp(c,"geometry"))return geometry();if(!strcmp(c,"motoring"))return t1();if(!strcmp(c,"pulse"))return t3();if(!strcmp(c,"resonance"))return t4();if(!strcmp(c,"openend"))return t5();
-  if(!strcmp(c,"rotary"))return rotary();if(!strcmp(c,"scavenge"))return scavenge();if(!strcmp(c,"tunedpipe"))return tunedPipe();
+  if(!strcmp(c,"rotary"))return rotary();if(!strcmp(c,"scavenge"))return scavenge();if(!strcmp(c,"tunedpipe"))return tunedPipe();if(!strcmp(c,"exhaustvalve"))return exhaustValve();
   if(!strcmp(c,"sequential"))return sequential();if(!strcmp(c,"square"))return square();
   if(!strcmp(c,"knockformula"))return knockFormula();
   if(n>3){double r=atof(a[3]);if(!strcmp(c,"pilot"))return pilot(a[2],r);if(!strcmp(c,"knock"))return knockEngine(a[2],r);if(!strcmp(c,"shaft"))return shaftBalance(a[2],r);if(!strcmp(c,"lag"))return lag(a[2],r,atof(a[4]),atof(a[5]));if(!strcmp(c,"surge"))return surge(a[2],r);if(!strcmp(c,"charger"))return charger(a[2],r);}

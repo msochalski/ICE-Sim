@@ -34,6 +34,7 @@ type Exports = {
   cyl_volume(deg: number): number; lift(deg: number, exhaust: number, cam: number): number; mark(): void; average(): void; fill_plenum(): void;
   set_fade(to: number, now: number): void; get_fade(): number; render(n: number): void;
 };
+const BENCH_METAL = 850; // K, exhaust of an engine at full load for a while, T_METAL in core/heat.h
 export class Core {
   /** One view per sound layer, valid for the first n samples after render(n). Pascal at 1 m. */
   readonly layers: Float32Array[]; readonly snapshot: Float64Array;
@@ -71,7 +72,8 @@ export class Core {
   lift(deg: number, exhaust: boolean, cam = 0) { return this.x.lift(deg, +exhaust, cam); }
   /** Steady full load average like the reference bench: load(), then bench(). Ends with the result in the snapshot. */
   bench(rpm: number, pedal: number, rate: number, cycles = 8, fixedBoost = false, knock = 0) { // fixedBoost: like engine_ref.c, the boost is set from outside. knock 0 = the reference bench knows no knock, 2 = with knock control
-    this.control("knock", knock);     this.control("fixedBoost", +fixedBoost); this.control("quick", 1); this.control("managed", 0); this.control("variation", 0); this.control("mode", 2); this.control("target", rpm); this.control("pedal", pedal); this.control("ignition", 1); this.setSpeed(rpm); this.x.fill_plenum(); this.fadeTo(1, true);
+    this.control("knock", knock);     this.control("fixedBoost", +fixedBoost); this.control("quick", 1); this.control("managed", +this.two); if (this.two) { // the reference takes the fuel as a set value, but in a two-stroke part of it escapes unburned
+      this.control("warmRate", 0); this.control("metal", BENCH_METAL); } this.control("variation", 0); this.control("mode", 2); this.control("target", rpm); this.control("pedal", pedal); this.control("ignition", 1); this.setSpeed(rpm); this.x.fill_plenum(); this.fadeTo(1, true);
     const run = (s: number) => { for (let n = Math.round(s * rate); n > 0; n -= MAX_BLOCK) this.render(Math.min(n, MAX_BLOCK)); };
     run(Math.max(30, rpm / 60 * 1.2) * 120 / rpm);
     for (let i = 0, w = this.get("shaft"); i < 12 && !fixedBoost && w > 0; i++) { run(960 / rpm); const v = this.get("shaft"); if (Math.abs(v / w - 1) < 0.003) break; w = v; } // a turbo at low engine speed needs longer to settle

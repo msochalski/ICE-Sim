@@ -1,4 +1,6 @@
 #include "sound.h"
+#define STEEP_U  0.00194       /* s/m (gamma+1)/2/c at 600 m/s: length/(c+u) instead of its straight-line approximation, which exaggerates fast gas */
+#define PIPE_T   0.0020        /* s   travel time of a weak pulse through these 1.2 m of pipe at 600 m/s */
 #define WARP_S   0.0025        /* s   most that a part of a pulse can be moved forward or back by its own speed */
 #define ROUND_HZ 9000.0        /* Hz  friction at the pipe wall rounds the front of a pulse, also a shock [T] */
 #define PHI_TORN 0.036        /* -  surge line, as in turbo.c */
@@ -101,9 +103,9 @@ void sound_step(Sound*s,const Engine*e,double*out){
     double q=s->rho[o]*A*v,pe=rad*(q-s->q[o])*fs;s->q[o]=q;
     /* pulses that pass straight through the muffler, steepened on their way down the long pipe */
     if(s->mid[o]>=0){const Pipe*mp=&e->N.p[s->mid[o]];double m=mid_flow(s,e,o);s->mean[o]+=(m-s->mean[o])*(8/fs);
-      double u=(m-s->mean[o])/(0.55*mp->Ae[1]),lim=WARP_S*fs,want=clampd(K.steepen*u*fs,-lim,lim),d=clampd(want-s->adv[o],-0.6,0.6);  /* the slope limit stands for a formed shock */
+      double u=(m-s->mean[o])/(0.55*mp->Ae[1]),lim=WARP_S*fs,want=clampd(K.steepen*u/dmax(1+STEEP_U*u,0.5)*fs,-lim,lim),d=clampd(want-s->adv[o],-0.6,0.6);  /* the slope limit stands for a formed shock */
       s->adv[o]+=d;s->buf[o][s->wi]=m;
-      double pos=lim+10-s->adv[o];int k=(int)pos;double f=pos-k;
+      double pos=dmax(2,PIPE_T*fs-s->adv[o]);int k=(int)pos;double f=pos-k;
 #define B(j) s->buf[o][(s->wi-k-(j))&(WARP-1)]
       double y0=B(-1),y1=B(0),y2=B(1),y3=B(2),y=y1+0.5*f*(y2-y0+f*(2*y0-5*y1+4*y2-y3+f*(3*(y1-y2)+y3-y0)));
       {double k=1-m_exp(-2*PI*ROUND_HZ/fs);s->sm[o][0]+=(y-s->sm[o][0])*k;y=s->sm[o][1]+=(s->sm[o][0]-s->sm[o][1])*k;}
