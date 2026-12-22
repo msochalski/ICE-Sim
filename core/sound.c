@@ -1,4 +1,5 @@
 #include "sound.h"
+#define PHI_TORN 0.036        /* -  surge line, as in turbo.c */
 /* All values here are starting points for tuning by ear [T]. Levels are pascal at 1 m. */
 static struct{
   double steepen;      /* s2/m   how much earlier fast gas arrives: length*(gamma+1)/2/c^2, here for 1.2 m of pipe at 600 m/s */
@@ -9,8 +10,17 @@ static struct{
   double through;      /* -  share of the pulses in front of the muffler that passes straight through it */
   double rhoHz;        /* Hz  corner of the density low-pass at the tailpipe mouth */
   double combSqueeze,combGain;  /* -  0 keeps the full level range of the combustion noise, 1 removes it; - */
+  double whistle;      /* Pa   shaft tone of a turbo at 150,000 rpm, grows with the cube of its speed */
+  double rush;         /* Pa per N of air momentum at the impeller: broadband noise of the compressor */
+  double flutter;      /* -    share of the flow swings at the air filter that is heard. Surge goes through here by itself */
+  double chuff;        /* Pa per N of the torn flow while the compressor surges */
+  double vent;         /* Pa per N of relief valve jet, vented to the open. Fed back into the intake it is muffled */
+  double whine;        /* Pa per bar of pressure step at the rotor lobes of a supercharger */
 }K={.steepen=4.0e-6,.jet=0.05,.jetLP=1000,.jetHP=200,.shell=6e-7,.inJet=0.02,.inLP=3500,
-    .valve=0.22,.injector=0.10,.slap=4.0e-8,.comb=9.0e-12,.chain=0.025,.starter=0.12,.through=0.05,.rhoHz=250,.combSqueeze=0.4,.combGain=150};
+    .valve=0.22,.injector=0.10,.slap=4.0e-8,.comb=9.0e-12,.chain=0.025,.starter=0.12,.through=0.05,.rhoHz=250,.combSqueeze=0.4,.combGain=150,
+    .whistle=0.06,.rush=0.010,.flutter=0.8,.chuff=0.05,.vent=0.055,.whine=0.5};
+/* harmonics of the rotor lobe tone: a pocket opens onto the higher pressure with a small shock, so there are many. Screw rotors compress inside and are smoother */
+static const double LOBE_ROOTS[4]={1,.6,.35,.2},LOBE_SCREW[4]={1,.38,.16,.07};
 /* modes: Hz, Q, relative strength */
 static const double SHELL_M[NSHELL][3]={{330,8,.25},{560,12,.45},{890,16,.7},{1310,20,.9},{1870,22,1},{2590,24,1},{3510,24,.9},{4730,22,.7}};
 static const double VALVE_M[NVALVE][3]={{2150,9,.7},{3370,11,1},{4980,13,.8},{7200,14,.5}};
@@ -46,6 +56,29 @@ static void impulse(double*q,double frac,double a){
   q[0]+=a*(-(x-1)*(x-2)*(x-3)/6);q[1]+=a*(x*(x-2)*(x-3)/2);q[2]+=a*(-x*(x-1)*(x-3)/2);q[3]+=a*(x*(x-1)*(x-2)/6);}
 INL double fmod360(double x){return x-360*(double)(long)(x*(1/360.));}
 INL double shift(double*q){double x=q[0];q[0]=q[1];q[1]=q[2];q[2]=q[3];q[3]=0;return x;}
+
+/* turbos and superchargers. Every tone follows a rotor angle, the flutter of a surging compressor comes out of the flow itself */
+static double boost_sound(Sound*s,const Engine*e){
+  const Cfg*c=&e->c;const Air*a=&e->a;const double fs=s->fs;double y=0,sn,cs;
+  for(int i=0;i<c->nstage;i++){const StageCfg*g=&c->st[i];const Stage*q=&a->st[i];double n=q->w/(2*PI);   /* turns per second */
+    if(g->kind==ST_TURBO||g->kind==ST_CENTRIFUGAL){
+      double A=PI*g->rc*g->rc*0.45,v=q->m/(1.2*A),F=m_abs(q->m*v),u=q->w*(1/15708.);
+      if(n<0.45*fs){m_sincosd(360*q->ang,&sn,&cs);y+=K.whistle*u*u*u*(g->rc/0.027)*(sn+(2*n<0.45*fs?0.5*2*sn*cs:0));}
+      if(g->kind==ST_CENTRIFUGAL&&4*n<0.45*fs){double x=q->ang*4;m_sincosd(360*(x-(double)(long)x),&sn,&cs);y+=0.25*K.whine*dmax(0,q->pr-1)*sn;}   /* its planetary gears */
+      double r=rng_uni(&s->rng);s->tn1[i]+=(r-s->tn1[i])*0.45;s->tn2[i]+=(s->tn1[i]-s->tn2[i])*0.12;
+      /* below the surge line the flow tears off the blades: that is the hoarse part of the flutter */
+      double torn=q->w>3000?clampd((PHI_TORN-q->phi)/PHI_TORN,0,1.5):0;s->torn[i]+=(torn-s->torn[i])*(250/fs);
+      double U=q->w*g->rc;y+=(s->tn1[i]-s->tn2[i])*(K.rush*F+K.chuff*s->torn[i]*1.2*A*U*U*0.02);
+    }else{const double*h=g->kind==ST_ROOTS?LOBE_ROOTS:LOBE_SCREW;double f=n*g->lobes,step=m_abs(q->pr-1)*(c->thrFrom<=0?clampd(vol_p(&a->ch[0])/PATM,0.1,1):1)+0.04*n/200,sum=0,ang=q->ang*g->lobes;ang-=(double)(long)ang;
+      s->whine[i]+=(step*q->on-s->whine[i])*(60/fs);
+      for(int k=1;k<=4;k++)if(k*f<0.45*fs){double x=ang*k;x-=(double)(long)x;m_sincosd(360*x,&sn,&cs);sum+=h[k-1]*sn;}
+      double r=rng_uni(&s->rng);s->tn1[i]+=(r-s->tn1[i])*0.3;s->tn2[i]+=(s->tn1[i]-s->tn2[i])*0.05;
+      y+=K.whine*s->whine[i]*dmin(1,n/40)*(sum+0.25*(s->tn1[i]-s->tn2[i]))*m_sqrt(g->Vs*1000);}}
+  if(c->thrFrom>0){double m=a->mdotMouth;if(!s->airOn){s->airOn=1;s->mouth=m;}   /* the open end behind the air filter breathes like any pipe mouth */
+    double p=-2/(4*PI)*(m-s->mouth)*fs*K.flutter;s->mouth=m;s->mouthLp+=(p-s->mouthLp)*dmin(1,2*PI*1800/fs);y+=s->mouthLp*(c->intakeGain<0.1?0.5:1);}
+  double r=rng_uni(&s->rng);s->rv1+=(r-s->rv1)*0.55;s->rv2+=(s->rv1-s->rv2)*0.1;
+  s->ventF+=((c->relief==RV_VENT?1:0.12)*a->jetRelief-s->ventF)*(400/fs);y+=K.vent*s->ventF*(s->rv1-s->rv2);
+  return y;}
 
 void sound_step(Sound*s,const Engine*e,double*out){
   const Cfg*c=&e->c;const double fs=s->fs,rad=2/(4*PI);        /* breathing source over hard ground */
@@ -105,6 +138,7 @@ void sound_step(Sound*s,const Engine*e,double*out){
     m_sincosd(fmod360(e->th*c->ringTeeth),&sn,&cs);m_sincosd(fmod360(e->th*c->ringTeeth*2.5),&a,&b);
     mech+=K.starter*s->stLevel*(0.35*sn+0.3*2*sn*cs+0.35*a+0.25*s->chn)*(0.4+e->Tstart/c->stT);}
   out[LAY_MECH]=mech;
+  if(c->nstage&&!e->k.fixedBoost)out[LAY_TURBO]=boost_sound(s,e);
   /* the structure compresses the very wide range between idle and full load */
   cb*=K.comb;s->env+=(cb*cb-s->env)*(4/fs);out[LAY_COMB]=cb*K.combGain*dmin(1,rpm/150)*m_exp(-K.combSqueeze*0.5*m_log((s->env+1e-9)/(2e-5*2e-5)));
 }

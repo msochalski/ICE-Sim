@@ -14,9 +14,15 @@ int cfg_parse(Cfg*c,const double*x,int n){
   c->nvol=NI;if(c->nvol>MAXVOL-1)return 4;for(int i=0;i<c->nvol;i++){VolCfg*v=&c->vol[i];v->V=NX;v->g=NX;v->T0=NX;v->y0=NX;}
   c->npipe=NI;if(c->npipe>MAXEXP)return 5;
   for(int i=0;i<c->npipe;i++){ExPipeCfg*p=&c->pipe[i];p->from=NI;p->fromIx=NI;p->to=NI;p->toIx=NI;p->L=NX;p->D=NX;p->g=NX;p->Tw=NX;p->T0=NX;p->y0=NX;p->cell=NX;}
-  c->nori=NI;if(c->nori>MAXORI)return 6;for(int i=0;i<c->nori;i++){OrificeCfg*o=&c->ori[i];o->a=NI;o->b=NI;o->CdA=NX;o->Tratio=NX;}
+  c->nori=NI;if(c->nori>MAXORI)return 6;for(int i=0;i<c->nori;i++){OrificeCfg*o=&c->ori[i];o->a=NI;o->b=NI;o->CdA=NX;o->Tratio=NX;o->stage=NI;o->area=NX;o->areaMin=NX;o->gate=NX;}
   c->nout=NI;if(c->nout>MAXOUT)return 7;
-  c->boost=NX;c->Tint=NX;c->boostLo=NX;c->boostHi=NX;c->nboost=NI;if(c->nboost>MAXBOOST)return 11;for(int i=0;i<c->nboost;i++){c->boostRpm[i]=NX;c->boostBar[i]=NX;}c->AFR=NX;c->AFRstoich=NX;c->LHV=NX;c->Tw=NX;
+  c->boost=NX;c->Tint=NX;c->nboost=NI;if(c->nboost>MAXBOOST)return 11;for(int i=0;i<c->nboost;i++){c->boostRpm[i]=NX;c->boostBar[i]=NX;}
+  c->nch=NI;if(c->nch>MAXCH)return 12;for(int i=0;i<c->nch;i++)c->Vch[i]=NX;c->thrFrom=NI;c->thrTo=NI;
+  c->nstage=NI;if(c->nstage>MAXSTAGE)return 13;
+  for(int i=0;i<c->nstage;i++){StageCfg*s=&c->st[i];s->kind=NI;s->from=NI;s->to=NI;s->J=NX;s->etaC=NX;s->rc=NX;s->ductA=NX;s->ductL=NX;s->icEps=NX;s->icLoss=NX;
+    s->rt=NX;s->etaT=NX;s->ratio=NX;s->Vs=NX;s->lobes=NX;s->leak=NX;s->bypass=NX;s->motor=NX;s->onRpm=NX;s->offRpm=NX;}
+  c->relief=NI;c->reliefA=NX;c->reliefDp=NX;
+  c->AFR=NX;c->AFRstoich=NX;c->LHV=NX;c->Tw=NX;
   c->ca50=NX;c->dur0=NX;c->durN=NX;c->var=NX;c->fm=NX;c->J=NX;c->mrec=NX;c->idle=NX;c->redline=NX;c->limiter=NX;c->spark=NI;
   c->stT=NX;c->stRpm=NX;c->di=NI;c->ringTeeth=NX;c->chainTeeth=NX;c->leak=NX;c->endCorr=NX;
   if(NX!=CFG_MAGIC)return 8;                                   /* writer and reader disagree about the order */

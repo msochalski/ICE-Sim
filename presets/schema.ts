@@ -3,7 +3,8 @@ export type Ends = { from: string; to: string };
 export type ExhaustNode =
   | { id: string; type: "volume" | "catalyst"; volume: number /* m3 */; gamma: number; initTemp: number /* K */ }
   | ({ id: string; type: "pipe"; length: number; diameter: number; gamma: number; wallTemp: number; initTemp: number } & Ends)
-  | ({ id: string; type: "turbine"; effectiveArea: number /* m2, Cd included */; tempRatio: number } & Ends)
+  | ({ id: string; type: "turbine"; effectiveArea: number /* m2, Cd included. Turbine and wastegate as one nozzle, only for the bench with fixed boost */; tempRatio: number;
+       stage?: string /* the turbo it drives */; area?: number /* m2, the turbine as a nozzle */; minArea?: number /* m2, with closed vanes (VGT) */; wastegateArea?: number /* m2, fully open */ } & Ends)
   | { id: string; type: "outlet"; position: Vec3 };
 /** Car axes: x right, y forward, z up, metres from the middle of the car at ground level. */
 export type Vec3 = [number, number, number];
@@ -12,6 +13,25 @@ export interface CamProfile { // seat-to-seat timing in crank degrees, lift in m
   name: string; intakeOpenBTDC: number; intakeCloseABDC: number; exhaustOpenBBDC: number; exhaustCloseATDC: number;
   intakeLift: number; exhaustLift: number;
 }
+/** One compressor between two places on the intake side: "air", a charge volume or "plenum". */
+export interface Stage {
+  id: string; type: "turbo" | "roots" | "screw" | "centrifugal"; from: string; to: string;
+  inertia: number /* kg m2 */; efficiency: number /* best value of the compressor */;
+  wheelRadius?: number /* m, impeller tip, turbo and centrifugal */; ductArea?: number /* m2 */; ductLength?: number /* m */;
+  turbineRadius?: number /* m */; turbineEfficiency?: number;
+  ratio?: number /* rotor turns per crank turn */; displacement?: number /* m3 per rotor turn, Roots and screw */; lobes?: number; leakArea?: number /* m2 */; bypassArea?: number /* m2 */;
+  intercooler?: { effectiveness: number; loss: number /* Pa per (kg/s)^2 */ };
+  assist?: number /* W, electric motor on a turbo shaft */; onRpm?: number; offRpm?: number /* engine speeds between which it works */;
+}
+export interface Induction {
+  type: "na" | "turbo" | "roots" | "screw" | "centrifugal" | "twincharged";
+  chargeTemp: number /* K, only for the bench with fixed boost, and the inlet of a naturally aspirated engine */;
+  boost?: number /* bar above ambient, the same at every speed */;
+  boostCurve?: [number, number][] /* what the boost control aims for: rpm and bar above ambient at full load, up to 8 points */;
+  charge?: { id: string; volume: number /* m3 */ }[]; stages?: Stage[]; throttle?: { from: string; to: string };
+  relief?: { type: "none" | "recirculate" | "vent"; area: number /* m2 */; openAt: number /* Pa across the throttle */ };
+}
+
 export interface EnginePreset {
   id: string; name: string; description?: string;
   kind: "piston4" | "piston2" | "wankel" | "opposed";
@@ -26,9 +46,7 @@ export interface EnginePreset {
   intake: { runnerLength: number; runnerDiameter: number; plenumVolume: number; throttleDiameter: number;
             noiseShare: number /* part of the intake sound pressure that leaves the airbox */; position: Vec3 };
   exhaust: ExhaustNode[];
-  induction: { type: "na" | "turbo" | "roots" | "screw" | "centrifugal"; chargeTemp: number;
-               boost?: number /* bar above ambient */; rampRpm?: [number, number];
-               boostCurve?: [number, number][] /* rpm and bar above ambient at full load, up to 8 points. Replaces boost and rampRpm */ };
+  induction: Induction;
   fuel: { type: string; lhv: number; stoichAFR: number; lambdaFull: number; injection: "port" | "direct" };
   combustion: { ca50?: number /* deg ATDC, spark ignition */; startOfCombustion?: number /* deg ATDC, diesel */;
                 burnBase: number /* deg */; burnPerKrpm: number /* deg per 1000 rpm */; variation: number /* 1 = normal */ };
@@ -70,6 +88,17 @@ export function validatePreset(p: EnginePreset): { errors: string[]; warnings: s
   if (p.ignition === "si" ? p.combustion.ca50 === undefined : p.combustion.startOfCombustion === undefined) errors.push("combustion timing is missing");
   if (!(p.limits.idle < p.limits.redline && p.limits.redline <= p.limits.limiterRpm)) errors.push("limits must rise from idle to redline to limiter");
   const bc = p.induction.boostCurve; if (bc && (bc.length > 8 || bc.length < 2 || bc.some((q, i) => !(q[0] > 0 && q[1] >= 0 && q[1] < 6) || (i > 0 && q[0] <= bc[i - 1][0])))) errors.push("the boost curve needs 2 to 8 points with rising rpm");
+  const ind = p.induction, ch = ind.charge ?? [], st = ind.stages ?? [], places = new Set(["air", "plenum", ...ch.map(q => q.id)]);
+  if (ch.length > 2 || st.length > 3) errors.push("at most 2 charge volumes and 3 compressors are supported");
+  for (const q of ch) pos(q.volume, "charge volume");
+  for (const e of [...st, ...(ind.throttle ? [ind.throttle] : [])]) if (!places.has(e.from) || !places.has(e.to) || e.from === e.to) errors.push(`the air path "${e.from}" to "${e.to}" does not exist`);
+  for (const q of st) { pos(q.inertia, "rotor inertia"); pos(q.efficiency, "compressor efficiency");
+    if (q.type === "turbo" || q.type === "centrifugal") { pos(q.wheelRadius ?? 0, "impeller radius"); pos(q.ductArea ?? 0, "duct area"); pos(q.ductLength ?? 0, "duct length"); }
+    if (q.type === "roots" || q.type === "screw") pos(q.displacement ?? 0, "supercharger displacement");
+    if (q.type !== "turbo") pos(q.ratio ?? 0, "supercharger drive ratio");
+    else { pos(q.turbineRadius ?? 0, "turbine radius"); if (!p.exhaust.some(e => e.type === "turbine" && e.stage === q.id)) errors.push(`turbo "${q.id}" has no turbine`); } }
+  for (const e of p.exhaust) if (e.type === "turbine" && st.some(q => q.type === "turbo")) { if (!st.some(q => q.id === e.stage)) errors.push(`${e.id} drives no turbo`); pos(e.area ?? 0, "turbine area"); }
+  if (st.length && !ind.throttle) errors.push("the place of the throttle is missing");
   const sp = 2 * g.stroke * p.limits.redline / 60;
   if (sp > 27) warnings.push(`mean piston speed at the redline is ${sp.toFixed(1)} m/s, above the usual 27 m/s limit`);
   return { errors: [...new Set(errors)], warnings };

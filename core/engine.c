@@ -3,8 +3,7 @@
 #include "combustion.h"
 #define THROTTLE_CD 0.85      /* -  discharge coefficient of the throttle bore */
 #define CRANKCASE_T 340.0     /* K */
-#define DYNO_BW     6.0       /* rad/s  bandwidth of the dyno speed controller, slow enough to leave the firing pulses alone */
-#define BOOST_LAG   0.35      /* s  interim boost lag, replaced by a real turbo shaft in milestone 8 */
+#define DYNO_BW     25.0      /* rad/s  bandwidth of the dyno speed controller: stiff enough for 900 Nm at once, still too slow to touch the firing pulses */
 #define STARTER_J   0.0012    /* kg m2 per Nm of stall torque: the starter armature seen through its gears. It carries the engine over compression */
 #define GAMMA_IN    1.4       /* -  intake pipes and plenum */
 #define GAMMA_EX    1.33      /* -  exhaust pipes */
@@ -25,7 +24,7 @@ void engine_init(Engine*e,const Cfg*cfg,double fs,double dx){
     net_add(&e->N,L,p->D,dx*p->cell,p->g,p->Tw,p->T0,p->y0);}
   vol_init(&e->v[0],c->Vpl,GAMMA_IN,c->Tint,0,PATM);
   for(int i=0;i<c->nvol;i++){const VolCfg*v=&c->vol[i];vol_init(&e->v[i+1],v->V,v->g,v->T0,v->y0,PATM);}
-  e->psrc=PATM;e->Je=c->J;
+  air_init(&e->a,c);e->psrc=PATM;e->Je=c->J;
   for(int i=0;i<c->ncyl;i++){Cyl*y=&e->cy[i];double a,b;y->th=wrap720(-c->fire[i]);geo_eval(&e->g,y->th,&y->V,&y->dV,&a,&b);
     y->T=400;y->p=PATM;y->m=PATM*y->V/RG/400;y->E=y->m*emix(400,0);y->pr=PATM;y->Vr=e->g.Vd+e->g.Vc;y->Tr=330;y->dur=40;y->xb=1;y->afr=c->AFR;
     y->cam=c->switchRpm>0;}
@@ -100,17 +99,14 @@ void engine_step(Engine*e){
   ecu_step(&e->u,c,&e->k,e->w,dt);
   if(e->k.mode==MODE_FIXED)e->w=e->k.target*PI/30;
   const double dth=e->dth=e->w*dt/DEG;
-  /* air supply. Interim boost: a set pressure that follows speed and load until the turbo shaft exists (milestone 8) */
-  if(c->boost>0){
-    if(!e->k.managed)e->boost=cfg_boost(c,engine_rpm(e));
-    else{double x=clampd((engine_rpm(e)-c->boostLo)/(c->boostHi-c->boostLo),0,1),l=c->diesel?dmin(1,e->u.load*1.15):clampd(e->k.pedal*1.15,0,1);
-      e->boost+=dt/(dt+BOOST_LAG)*((c->nboost?cfg_boost(c,engine_rpm(e)):c->boost*x*x*(3-2*x))*l*(e->u.fuel?1:0)-e->boost);}}
-  e->psrc=PATM*(1+e->boost);
-  Vol*pl=&e->v[0];double pp=vol_p(pl),Tp=vol_T(pl);
-  double Ath=PI/4*c->Dthr*c->Dthr*THROTTLE_CD*e->u.area;if(c->diesel)Ath=PI/4*c->Dthr*c->Dthr*THROTTLE_CD;
-  double Ts=e->boost>0?TATM+(c->Tint-TATM)*dmin(1,e->boost/c->boost):(c->boost>0?TATM:c->Tint);
-  double mt=flow(Ath,e->psrc,Ts,pp,Tp,1.4);
-  pl->dm+=mt;pl->dE+=mt*1004.5*(mt>0?Ts:Tp);pl->dY+=mt>0?0:mt*pl->Y/pl->m;e->mdotIn=mt;t->massIn+=mt*dt;
+  /* air supply */
+  Vol*pl=&e->v[0];const int shaft=c->nstage>0&&!e->k.fixedBoost;
+  double Ath=PI/4*c->Dthr*c->Dthr*THROTTLE_CD*(c->diesel?1:e->u.area),demand=(c->diesel?dmin(1,e->u.load*1.15):clampd(e->k.pedal*1.15,0,1))*(e->u.fuel?1:0);
+  if(shaft)air_step(e,Ath,demand);
+  else{                                                        /* no compressor, or a set pressure in front of the throttle like engine_ref.c */
+    e->boost=c->boost>0?cfg_boost(c,engine_rpm(e)):0;e->psrc=PATM*(1+e->boost);
+    double pp=vol_p(pl),Tp=vol_T(pl),mt=flow(Ath,e->psrc,c->Tint,pp,Tp,1.4);
+    pl->dm+=mt;pl->dE+=mt*1004.5*(mt>0?c->Tint:Tp);pl->dY+=mt>0?0:mt*pl->Y/pl->m;e->mdotIn=mt;t->massIn+=mt*dt;}
   /* pipe ends at volumes and in the open */
   for(int i=0;i<e->nc;i++){pipe_volume(N,2*i,0,pl);pipe_volume(N,2*i+1,1,&e->v[c->col[i]+1]);}
   for(int o=0;o<c->nout;o++)e->mdotOut[o]=e->jet[o]=0;
@@ -120,13 +116,14 @@ void engine_step(Engine*e){
       else if(k==END_OUTLET){e->velOut[ix]=pipe_reservoir(N,ip,end,PATM,TATM,0);const Pipe*q=&N->p[ip];double s=(end?1:-1)*q->A,o=s*q->f[end][0],w[4];
         pipe_prim(N,end_cell(q,end),w);e->mdotOut[ix]+=o;e->jet[ix]+=w[0]*w[1]*w[1]*q->A;t->massOut+=o*dt;}
       else pipe_massflow(N,ip,end,0,300,0);}}
-  for(int i=0;i<c->nori;i++){const OrificeCfg*o=&c->ori[i];Vol*a=&e->v[o->a+1],*b=&e->v[o->b+1];double Ta=vol_T(a),Tb=vol_T(b);
+  for(int i=0;i<c->nori;i++){const OrificeCfg*o=&c->ori[i];Vol*a=&e->v[o->a+1],*b=&e->v[o->b+1];
+    if(shaft&&o->stage>=0){turbine_step(e,o,a,b);continue;}double Ta=vol_T(a),Tb=vol_T(b);
     double f=flow(o->CdA,vol_p(a),Ta,vol_p(b),Tb,a->g),T=f>0?Ta*o->Tratio:Tb,y=f>0?a->Y/a->m:b->Y/b->m,h=f*a->g*RG/(a->g-1)*T;
     a->dm-=f;a->dE-=h;a->dY-=f*y;b->dm+=f;b->dE+=h;b->dY+=f*y;}
   /* cylinders */
-  e->Tgas=0;e->Je=c->J;double pm=0,T1,T2;
+  e->Tgas=0;e->Je=c->J+e->a.J;double pm=0,T1,T2;
   for(int i=0;i<e->nc;i++){cylinder(e,i,dth,dt,&T1,&T2);pm+=e->cy[i].pmaxLast;}
-  net_step(N);for(int i=0;i<=c->nvol;i++)vol_step(&e->v[i],dt);
+  net_step(N);for(int i=0;i<=c->nvol;i++)vol_step(&e->v[i],dt);if(shaft)air_finish(e);
   /* crank */
   double w=e->w,Vt=e->g.Vd*e->nc;
   e->fmep=fmep_bar(c->fm,pm/e->nc/1e5,2*c->S*m_abs(w)/(2*PI));
@@ -136,8 +133,8 @@ void engine_step(Engine*e){
   /* the dyno takes hold once the engine runs and lets go when it is switched off */
   if(e->k.mode==MODE_DYNO&&(!e->k.managed||(e->k.ignition&&!e->u.autoStart&&w>0))){double er=w-e->k.target*PI/30;e->dynoI+=c->J*DYNO_BW*DYNO_BW*er*dt;e->Tload=2*c->J*DYNO_BW*er+e->dynoI;}
   else{e->Tload=0;e->dynoI=0;}
-  if(e->k.mode!=MODE_FIXED)e->w=crank_step(w,e->Tgas+e->Tstart-e->Tload,Tf,e->Je,dt);
-  t->Wfric+=Tf*m_abs(w)*dt;t->t+=dt;t->deg+=m_abs(dth);e->steps++;
+  if(e->k.mode!=MODE_FIXED)e->w=crank_step(w,e->Tgas+e->Tstart-e->Tload-e->a.Tq,Tf,e->Je,dt);
+  t->Wfric+=Tf*m_abs(w)*dt;t->Wsc+=e->a.Tq*w*dt;t->t+=dt;t->deg+=m_abs(dth);e->steps++;
   double th=e->th+dth;if(th>=720){th-=720;engine_stats(e,&e->last,t,&e->s);e->last=*t;}
   e->th=th<0?th+720:th;
 }
@@ -146,7 +143,7 @@ void engine_stats(const Engine*e,const Totals*a,const Totals*b,Stats*s){
   const Cfg*c=&e->c;double cyc=(b->deg-a->deg)/720,T=b->t-a->t,Vt=e->g.Vd*e->nc;if(cyc<=0||T<=0)return;
   double fuel=b->fuel-a->fuel,n=b->npmax-a->npmax;
   s->rpm=cyc*120/T;s->imep=(b->W-a->W)/cyc/Vt/1e5;s->pmep=(b->Wpump-a->Wpump)/cyc/Vt/1e5;
-  s->pmax=n>0?(b->pmax-a->pmax)/n/1e5:0;s->fmep=(b->Wfric-a->Wfric)/cyc/Vt/1e5;s->bmep=s->imep-s->fmep;
+  s->pmax=n>0?(b->pmax-a->pmax)/n/1e5:0;s->fmep=(b->Wfric-a->Wfric)/cyc/Vt/1e5;s->drive=(b->Wsc-a->Wsc)/T;s->bmep=s->imep-s->fmep-(b->Wsc-a->Wsc)/cyc/Vt/1e5;
   s->torque=s->bmep*1e5*Vt/(4*PI);s->power=s->torque*s->rpm*PI/30;s->ve=(b->air-a->air)/cyc/(PATM/RG/TATM*Vt);
   s->texh=(b->Tex-a->Tex)/dmax(b->mex-a->mex,1e-9);s->fuelRate=fuel/T;
   s->bsfc=s->power>100&&fuel>0?fuel/T*3.6e9/s->power:0;s->bte=s->power>0&&fuel>0?100*s->power/(fuel/T*c->LHV):0;
@@ -155,4 +152,4 @@ void engine_stats(const Engine*e,const Totals*a,const Totals*b,Stats*s){
 }
 
 double engine_mass(const Engine*e){double M=net_mass(&e->N);
-  for(int i=0;i<=e->c.nvol;i++)M+=e->v[i].m;for(int i=0;i<e->nc;i++)M+=e->cy[i].m;return M;}
+  for(int i=0;i<=e->c.nvol;i++)M+=e->v[i].m;for(int i=0;i<e->nc;i++)M+=e->cy[i].m;for(int i=0;i<e->c.nch;i++)M+=e->a.ch[i].m;return M;}

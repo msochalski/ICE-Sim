@@ -12,7 +12,8 @@ static int over=1,ready,still;static double fade,fadeTo,outFs=48000;
 
 enum{SN_RPM,SN_CYCRPM,SN_TORQUE,SN_POWER,SN_IMEP,SN_PMEP,SN_FMEP,SN_BMEP,SN_VE,SN_PMAX,SN_TEXH,SN_BSFC,SN_BTE,SN_MAP,SN_FUEL,SN_RESID,SN_LAMBDA,
   SN_ANGLE,SN_STATE,SN_LOAD,SN_CA50,SN_BOOST,SN_TIME,SN_CUT,
-  SN_DEG,SN_HEAT,SN_SPARK,SN_BURN,SN_CAM,SN_PLATE,SN_CYLP,SN_COUNT=SN_CYLP+MAXCYL};
+  SN_DEG,SN_HEAT,SN_SPARK,SN_BURN,SN_CAM,SN_PLATE,
+  SN_TARGET,SN_GATE,SN_SHAFT,SN_SHAFT2,SN_CEFF,SN_CFLOW,SN_PRATIO,SN_RELIEF,SN_DRIVE,SN_BYPASS,SN_ON2,SN_CYLP,SN_COUNT=SN_CYLP+MAXCYL};
 static double snap[SN_COUNT];
 /* The last full cycle by crank angle, for slow motion and graphs. The current instant would not match a slowed-down crank (spec 8.2). */
 #define TAB_DEG   720          /* rows for the cylinders, 1 degree each */
@@ -53,7 +54,8 @@ static Totals marked;
 void EXPORT(mark)(void){marked=E.tot;}
 void EXPORT(average)(void){engine_stats(&E,&marked,&E.tot,&E.s);}
 /* fill the plenum with boost pressure, as the reference bench does */
-void EXPORT(fill_plenum)(void){double p=PATM*(1+cfg_boost(&C,engine_rpm(&E)));E.v[0].m=p*C.Vpl/RG/C.Tint;E.v[0].E=p*C.Vpl/(E.v[0].g-1);E.v[0].Y=0;}
+void EXPORT(fill_plenum)(void){double p=PATM*(1+(E.k.fixedBoost||C.nstage?cfg_boost(&C,engine_rpm(&E)):0));E.v[0].m=p*C.Vpl/RG/C.Tint;E.v[0].E=p*C.Vpl/(E.v[0].g-1);E.v[0].Y=0;
+  if(!E.k.fixedBoost)air_prime(&E);}
 
 /* n = numbers in cfg_buffer. quality -1: 48 kHz and 85 mm cells for slow devices, 0: 48 kHz and 50 mm, 1: 96 kHz and 25 mm. Keeps the controls.
  * keep = 1 also keeps the crank speed and the ECU state, for a change of quality while the engine runs. */
@@ -74,10 +76,10 @@ int EXPORT(load)(int n,double sampleRate,int quality,int keep){
   ready=1;return 0;}
 /* spin the engine to a speed at once, for tests and for joining a dyno run */
 void EXPORT(set_speed)(double rpm){E.w=rpm*PI/30;}
-/* id: 0 ignition, 1 starter, 2 mode, 3 variation, 4 pedal, 5 target rpm, 6 managed */
+/* id: 0 ignition, 1 starter, 2 mode, 3 variation, 4 pedal, 5 target rpm, 6 managed, 7 relief valve type, 8 fixed boost, 9 light rotors */
 void EXPORT(control)(int id,double x){switch(id){
   case 0:E.k.ignition=x!=0;break;case 1:if(x!=0)E.u.autoStart=1;else E.u.autoStart=0;break;
-  case 2:if(E.k.mode!=(int)x)E.dynoI=0;E.k.mode=(int)x;break;case 3:E.k.variation=x!=0;break;case 4:E.k.pedal=x;break;case 5:E.k.target=x;break;case 6:E.k.managed=x!=0;break;}}
+  case 2:if(E.k.mode!=(int)x)E.dynoI=0;E.k.mode=(int)x;break;case 3:E.k.variation=x!=0;break;case 4:E.k.pedal=x;break;case 5:E.k.target=x;break;case 6:E.k.managed=x!=0;break;case 7:E.c.relief=C.relief=(int)x;break;case 8:E.k.fixedBoost=x!=0;break;case 9:E.k.quick=x!=0;break;}}
 void EXPORT(tune)(int i,double v){sound_tune(i,v);}
 double EXPORT(tuned)(int i){return sound_tuned(i);}
 void EXPORT(set_fade)(double to,int now){fadeTo=to;if(now)fade=to;}
@@ -97,8 +99,12 @@ void EXPORT(render)(int n){
   snap[SN_FMEP]=s->fmep;snap[SN_BMEP]=s->bmep;snap[SN_VE]=s->ve;snap[SN_PMAX]=s->pmax;snap[SN_TEXH]=s->texh;snap[SN_BSFC]=s->bsfc;snap[SN_BTE]=s->bte;
   snap[SN_MAP]=vol_p(&E.v[0]);snap[SN_FUEL]=E.u.fuel?s->fuelRate:0;snap[SN_RESID]=s->resid;snap[SN_LAMBDA]=s->afr/C.AFRstoich;snap[SN_ANGLE]=E.th;
   snap[SN_STATE]=!E.k.ignition?(moving?1:0):E.u.autoStart?2:(moving?3:4);   /* 0 off, 1 running down, 2 cranking, 3 running, 4 stalled */
-  snap[SN_LOAD]=E.u.load;snap[SN_CA50]=C.ca50+E.u.dca50;snap[SN_BOOST]=E.boost;snap[SN_TIME]=E.tot.t;snap[SN_CUT]=E.u.cut?1:E.u.dfco?2:0;
+  snap[SN_LOAD]=E.u.load;snap[SN_CA50]=C.ca50+E.u.dca50;snap[SN_BOOST]=C.nstage&&!E.k.fixedBoost?E.a.pf:E.boost;snap[SN_TIME]=E.tot.t;snap[SN_CUT]=E.u.cut?1:E.u.dfco?2:0;
   snap[SN_DEG]=turned;snap[SN_HEAT]=s->heat;snap[SN_SPARK]=-E.cy[0].th0;snap[SN_BURN]=E.cy[0].dur;snap[SN_CAM]=E.cy[0].cam;snap[SN_PLATE]=E.u.plate;
+  {const Air*a=&E.a;int nt=C.nstage;snap[SN_TARGET]=a->target>9?0:a->target;snap[SN_GATE]=a->gate;snap[SN_SHAFT]=nt?a->st[0].w*30/PI:0;snap[SN_SHAFT2]=nt>1?a->st[1].w*30/PI:0;
+    /* the page shows calm numbers: flow and efficiency are averaged over about 60 ms, a surging compressor still shows */
+    static double ce,cf;double k=dmin(1,n/(0.06*outFs)),ef=0;if(nt)ef=a->st[0].eta;ce+=k*(ef-ce);cf+=k*((nt?a->st[0].m:0)-cf);
+    snap[SN_CEFF]=ce;snap[SN_CFLOW]=cf;snap[SN_PRATIO]=nt?a->st[0].pr:1;snap[SN_RELIEF]=a->relief;snap[SN_DRIVE]=s->drive;snap[SN_BYPASS]=nt?a->st[0].bypass:0;snap[SN_ON2]=nt>1?a->st[1].on:0;}
   for(int i=0;i<MAXCYL;i++)snap[SN_CYLP+i]=i<E.nc?E.cy[i].p:0;}
 
 /* freestanding build: the compiler may still ask for these */

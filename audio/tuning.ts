@@ -1,6 +1,6 @@
 // What can be tuned by ear. Every value is a factor on the constant in core/sound.c, so 1 is the starting sound.
 // index = position in the table K of core/sound.c, -1 = handled by the mixer.
-export type TuneKey = "bass" | "rasp" | "edge" | "crisp" | "hiss" | "hissTone" | "ring" | "intakeHiss" | "intakeTone" | "knock" | "valves" | "slap" | "injectors" | "chain" | "starter";
+export type TuneKey = "bass" | "rasp" | "edge" | "crisp" | "hiss" | "hissTone" | "ring" | "intakeHiss" | "intakeTone" | "knock" | "valves" | "slap" | "injectors" | "chain" | "starter" | "whistle" | "rush" | "flutter" | "vent" | "whine";
 export type Tuning = Partial<Record<TuneKey, number>>;
 export interface Knob { key: TuneKey; index: number; label: string; hint: string; off: boolean } // off = the lowest position is silence
 export const KNOBS: [string, Knob[]][] = [
@@ -16,6 +16,13 @@ export const KNOBS: [string, Knob[]][] = [
   ["Intake", [
     { key: "intakeHiss", index: 5, label: "Air hiss", hint: "Air rushing past the throttle", off: true },
     { key: "intakeTone", index: 6, label: "Tone", hint: "Dull to bright", off: false },
+  ]],
+  ["Turbo and supercharger", [
+    { key: "whistle", index: 17, label: "Whistle", hint: "The tone of the turbo shaft. Rises as it spins up", off: true },
+    { key: "rush", index: 18, label: "Air rush", hint: "Noise of the air in the compressor wheel", off: true },
+    { key: "flutter", index: 19, label: "Flutter", hint: "Needs the turbo to flutter: leave out the relief valve", off: true },
+    { key: "vent", index: 21, label: "Blow-off", hint: "Hiss of the relief valve when you let go", off: true },
+    { key: "whine", index: 22, label: "Supercharger whine", hint: "Tone of the rotor lobes or drive gears", off: true },
   ]],
   ["Engine block", [
     { key: "knock", index: 16, label: "Combustion knock", hint: "The main sound of a diesel", off: true },

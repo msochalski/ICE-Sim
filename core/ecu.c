@@ -7,6 +7,7 @@ const EcuCfg ECU={
   .airMin=0.4,.airMax=3.5, /* -  range of the learned factor on that first guess */
   .kp=0.8,             /* -    idle air, proportional: share of idle air per share of speed error */
   .ki=0.25,            /* 1/s  idle air, integral */
+  .calm=80,            /* rpm/s  far from the idle speed the integral only learns while the speed is steady, not while the engine falls or flares */
   .dashpot=0.9,        /* -    extra idle air while the engine falls back to idle, so the plenum is not empty when it arrives */
   .kspark=0.13,        /* deg/rpm    fast idle correction through timing */
   .dspark=0.018,       /* deg/(rpm/s) damping through timing */
@@ -49,13 +50,14 @@ void ecu_step(Ecu*u,const Cfg*c,Controls*k,double w,double dt){
     u->area=1;u->afr=c->AFR;u->dca50=0;
   }else{
     double Vt=PI/4*c->B*c->B*c->S*c->ncyl,ff=ECU.idleAir*Vt*c->idle/(c->Dthr*c->Dthr),rel=(c->idle-u->rpmSlow)/c->idle;
-    if(idling&&m_abs(rel)<0.25)u->idleI=clampd(u->idleI+ECU.ki*rel*dt,ECU.airMin,ECU.airMax);
+    if(idling&&(m_abs(rel)<0.25||m_abs(u->accel)<ECU.calm))u->idleI=clampd(u->idleI+ECU.ki*rel*dt,ECU.airMin,ECU.airMax);
     double add=u->idleI*(1+(run?clampd(ECU.kp*rel,-0.4,0.8):0));
     if(rel<0)add+=ECU.dashpot*clampd(-rel-0.05,0,1);
     if(k->starter)add=dmax(add,ECU.startAir);
     u->air+=dt/(dt+ECU.airT)*(add*ff-u->air);
     double al=ECU.closedDeg+x*(90-ECU.closedDeg),plate=1-m_cos(al*DEG)/m_cos(ECU.closedDeg*DEG);  /* butterfly law */
-    u->area=clampd(ECU.bypass+u->air+plate,0,1);u->load=1;
+    u->area=clampd(dmin(ECU.bypass,0.75*ff)+u->air+plate,0,1);   /* a throttle body is made so that it leaks less than the engine needs at idle */
+    u->load=1;
     double t=clampd((x-ECU.leanPedal)/(ECU.richPedal-ECU.leanPedal),0,1);u->afr=c->AFRstoich+(c->AFR-c->AFRstoich)*t;
     double tgt=idling?clampd(ECU.retard+ECU.kspark*(u->rpmFast-c->idle)+ECU.dspark*u->accel,-3,38):0;
     u->dca50+=dt/(dt+0.02)*(tgt-u->dca50);

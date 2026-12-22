@@ -1,0 +1,334 @@
+{
+ "id": "v8_lt4",
+ "name": "Chevrolet LT4 6.2 V8 supercharged",
+ "description": "The Corvette Z06 engine with a small, fast Roots supercharger in the V",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.10325000000000001,
+  "stroke": 0.092,
+  "rod": 0.1549,
+  "compression": 10,
+  "pinOffset": 0,
+  "boreSpacing": 0.1118
+ },
+ "cylinders": [
+  {
+   "bankAngle": 45,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.56,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -45,
+   "firingAngle": 270,
+   "bankIndex": 1,
+   "axial": 0,
+   "headerLength": 0.56,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 45,
+   "firingAngle": 630,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.56,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -45,
+   "firingAngle": 540,
+   "bankIndex": 1,
+   "axial": 1,
+   "headerLength": 0.56,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 45,
+   "firingAngle": 450,
+   "bankIndex": 0,
+   "axial": 2,
+   "headerLength": 0.56,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -45,
+   "firingAngle": 360,
+   "bankIndex": 1,
+   "axial": 2,
+   "headerLength": 0.56,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 45,
+   "firingAngle": 180,
+   "bankIndex": 0,
+   "axial": 3,
+   "headerLength": 0.56,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -45,
+   "firingAngle": 90,
+   "bankIndex": 1,
+   "axial": 3,
+   "headerLength": 0.56,
+   "collector": "col1"
+  }
+ ],
+ "headerDiameter": 0.0449,
+ "valvetrain": "ohv",
+ "valves": {
+  "intake": {
+   "count": 1,
+   "diameter": 0.054
+  },
+  "exhaust": {
+   "count": 1,
+   "diameter": 0.0404
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 10,
+    "intakeCloseABDC": 61.6,
+    "exhaustOpenBBDC": 69.1,
+    "exhaustCloseATDC": 14,
+    "intakeLift": 0.0127,
+    "exhaustLift": 0.0123
+   },
+   {
+    "name": "idle",
+    "intakeOpenBTDC": 6,
+    "intakeCloseABDC": 65.6,
+    "exhaustOpenBBDC": 73.1,
+    "exhaustCloseATDC": 10,
+    "intakeLift": 0.0127,
+    "exhaustLift": 0.0123
+   }
+  ],
+  "switchRpm": 1500,
+  "floatRpm": 7000
+ },
+ "intake": {
+  "runnerLength": 0.2474,
+  "runnerDiameter": 0.0492,
+  "plenumVolume": 0.004,
+  "throttleDiameter": 0.087,
+  "noiseShare": 0.15,
+  "position": [
+   0.35,
+   1.75,
+   0.7
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "col1",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "col0",
+   "to": "muffA0",
+   "length": 2.4,
+   "diameter": 0.07319,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.07319,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.06441,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    -0.6,
+    -2.2,
+    0.3
+   ]
+  },
+  {
+   "id": "muffA1",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB1",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid1",
+   "type": "pipe",
+   "from": "col1",
+   "to": "muffA1",
+   "length": 2.4,
+   "diameter": 0.07319,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link1",
+   "type": "pipe",
+   "from": "muffA1",
+   "to": "muffB1",
+   "length": 0.25,
+   "diameter": 0.07319,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail1",
+   "type": "pipe",
+   "from": "muffB1",
+   "to": "out1",
+   "length": 0.5,
+   "diameter": 0.06441,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out1",
+   "type": "outlet",
+   "position": [
+    0.6,
+    -2.2,
+    0.3
+   ]
+  }
+ ],
+ "induction": {
+  "type": "roots",
+  "chargeTemp": 330,
+  "boost": 0.65,
+  "charge": [
+   {
+    "id": "inlet",
+    "volume": 0.002
+   }
+  ],
+  "stages": [
+   {
+    "id": "charger",
+    "type": "roots",
+    "from": "inlet",
+    "to": "plenum",
+    "inertia": 0.0012,
+    "efficiency": 0.86,
+    "ratio": 3.1,
+    "displacement": 0.00174,
+    "lobes": 4,
+    "leakArea": 0.00002315,
+    "bypassArea": 0.0009395,
+    "intercooler": {
+     "effectiveness": 0.8,
+     "loss": 16740
+    }
+   }
+  ],
+  "throttle": {
+   "from": "air",
+   "to": "inlet"
+  }
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.82,
+  "injection": "direct"
+ },
+ "combustion": {
+  "burnBase": 42,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 15
+ },
+ "limits": {
+  "idle": 750,
+  "redline": 6500,
+  "limiterRpm": 6600,
+  "limiter": "fuel"
+ },
+ "inertia": 0.3273,
+ "reciprocatingMass": 0.8297,
+ "frictionScale": 0.65,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-7,
+ "starter": {
+  "stallTorque": 332,
+  "freeRpm": 260,
+  "ringGearTeeth": 168
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [
+    3600,
+    881
+   ]
+  ],
+  "power": [
+   [
+    6400,
+    485
+   ]
+  ],
+  "source": "GM Powered Solutions and Chevrolet Performance: 650 hp at 6400 rpm, 650 lb-ft at 3600 rpm, 10.0:1, 103.25 x 92 mm; EngineLabs: Eaton R1740, drive ratio 3.10, 9.4 psi, up to 20,000 rpm. [K]: valves, throttle, rod"
+ }
+}

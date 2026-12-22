@@ -5,7 +5,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { Engine3D, type Housing, type Pose } from "./engine3d.ts";
 import type { EnginePreset } from "../presets/schema.ts";
 const MAX_BLUR = 8;
-export type Camera = "engine" | "front" | "exhaust";
+export type Camera = "engine" | "front" | "exhaust" | "boost";
 export class EngineView {
   engine: Engine3D | null = null; blur = MAX_BLUR; fps = 60; /** pictures averaged in the last frame */ samples = 1;
   /** false: nothing is drawn, for example while the picture is scrolled out of view */ visible = true; private skip = 1; private count = 0; private calmAt = 0;
@@ -31,11 +31,11 @@ export class EngineView {
   setHousing(h: Housing) { this.housing = h; this.engine?.setHousing(h); this.dirty = true; }
   setPipes(on: boolean) { this.pipesOn = on; this.engine?.setPipes(on); this.dirty = true; }
   look(which: Camera) {
-    const e = this.engine; if (!e) return; const box = which === "exhaust" ? e.bounds.far : e.bounds.near, c = box.getCenter(new T.Vector3()), s = box.getSize(new T.Vector3()), flat = e.k.flat, vee = e.k.banks.length > 1 && !flat;
-    const dir = which === "front" ? new T.Vector3(0.12, 0.12, 1) : which === "exhaust" ? new T.Vector3(1.3, 0.8, 0.55) : flat ? new T.Vector3(0.45, 1.15, 0.9) : vee ? new T.Vector3(1, 0.2, 0.62) : new T.Vector3(1, 0.34, 0.62); dir.normalize();
+    const e = this.engine; if (!e) return; const close = which === "boost" ? e.boostBox() : null; if (which === "boost" && !close) return; const box = close?.box ?? (which === "exhaust" ? e.bounds.far : e.bounds.near), c = box.getCenter(new T.Vector3()), s = box.getSize(new T.Vector3()), flat = e.k.flat, vee = e.k.banks.length > 1 && !flat;
+    const dir = close ? close.dir : which === "front" ? new T.Vector3(0.12, 0.12, 1) : which === "exhaust" ? new T.Vector3(1.3, 0.8, 0.55) : flat ? new T.Vector3(0.45, 1.15, 0.9) : vee ? new T.Vector3(1, 0.2, 0.62) : new T.Vector3(1, 0.34, 0.62); dir.normalize();
     this.size(); const h = Math.tan(this.cam.fov * Math.PI / 360), right = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), dir).normalize(), up = new T.Vector3().crossVectors(dir, right), at = c.clone(), v = new T.Vector3(); let d = s.length();
     // move until the engine's real outline fills the picture between a small margin above and the cylinder cards below
-    const pts = e.outline(which === "exhaust"), hi = 0.9, lo = -0.72, side = 0.94;
+    const pts = close ? close.points : e.outline(which === "exhaust"), hi = 0.9, lo = -0.72, side = 0.94;
     for (let i = 0; i < 24; i++) { let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const p of pts) { v.copy(p).sub(at); const z = Math.max(0.05, d - v.dot(dir)), x = v.dot(right) / (z * h * this.cam.aspect), y = v.dot(up) / (z * h); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
       at.addScaledVector(right, (x0 + x1) / 2 * d * h * this.cam.aspect).addScaledVector(up, ((y0 + y1) / 2 - (hi + lo) / 2) * d * h); d *= Math.max((x1 - x0) / (2 * side), (y1 - y0) / (hi - lo)); }
     this.cam.position.copy(at).addScaledVector(dir, d); this.orbit.target.copy(at); this.orbit.update(); this.dirty = true;
@@ -57,7 +57,7 @@ export class EngineView {
   /** Draws one frame. blurred: average several crank positions between the last frame and this one. */
   draw(pose: Pose, now: number, blurred: boolean) {
     const e = this.engine; if (!e || !this.visible || !this.canvas.clientWidth) return; if (this.skip > 1) { if (now - this.calmAt > 10000) { this.calmAt = now; this.skip--; } if (this.count++ % this.skip) return; } this.size(); this.background();
-    const key = `${pose.deg}|${pose.cam}|${pose.plate.toFixed(3)}|${pose.cranking}|${pose.running}`, still = key === this.lastKey && !this.dirty; if (still && !pose.table) { this.lastTime = now; return; }
+    const key = `${pose.deg}|${pose.cam}|${pose.plate.toFixed(3)}|${pose.cranking}|${pose.running}|${pose.shafts[0].toFixed(1)}`, still = key === this.lastKey && !this.dirty; if (still && !pose.table) { this.lastTime = now; return; }
     if (still && Math.abs(pose.rpm) < 1) { this.lastTime = now; return; }
     this.pace(now, true); const from = this.lastDeg, step = pose.deg - from, n = blurred && Math.abs(step) < 2000 && step !== 0 ? Math.min(this.allowed, Math.max(1, Math.ceil(Math.abs(step) / 3))) : 1; this.samples = n; const { r, cam } = this;
     if (n < 2) { e.pose(pose); r.setRenderTarget(null); r.render(this.scene, cam); }

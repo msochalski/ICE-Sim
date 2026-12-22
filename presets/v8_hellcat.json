@@ -1,0 +1,334 @@
+{
+ "id": "v8_hellcat",
+ "name": "Dodge Hellcat 6.2 V8 supercharged",
+ "description": "Cross-plane V8 with a screw supercharger, 717 PS",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.1039,
+  "stroke": 0.09090000000000001,
+  "rod": 0.157,
+  "compression": 9.5,
+  "pinOffset": 0,
+  "boreSpacing": 0.1133
+ },
+ "cylinders": [
+  {
+   "bankAngle": 45,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.6,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -45,
+   "firingAngle": 270,
+   "bankIndex": 1,
+   "axial": 0,
+   "headerLength": 0.6,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 45,
+   "firingAngle": 630,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.6,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -45,
+   "firingAngle": 540,
+   "bankIndex": 1,
+   "axial": 1,
+   "headerLength": 0.6,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 45,
+   "firingAngle": 450,
+   "bankIndex": 0,
+   "axial": 2,
+   "headerLength": 0.6,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -45,
+   "firingAngle": 360,
+   "bankIndex": 1,
+   "axial": 2,
+   "headerLength": 0.6,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 45,
+   "firingAngle": 180,
+   "bankIndex": 0,
+   "axial": 3,
+   "headerLength": 0.6,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -45,
+   "firingAngle": 90,
+   "bankIndex": 1,
+   "axial": 3,
+   "headerLength": 0.6,
+   "collector": "col1"
+  }
+ ],
+ "headerDiameter": 0.045,
+ "valvetrain": "ohv",
+ "valves": {
+  "intake": {
+   "count": 1,
+   "diameter": 0.0543
+  },
+  "exhaust": {
+   "count": 1,
+   "diameter": 0.042
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 16,
+    "intakeCloseABDC": 73.9,
+    "exhaustOpenBBDC": 79.3,
+    "exhaustCloseATDC": 18,
+    "intakeLift": 0.014199999999999999,
+    "exhaustLift": 0.014
+   },
+   {
+    "name": "idle",
+    "intakeOpenBTDC": 7,
+    "intakeCloseABDC": 82.9,
+    "exhaustOpenBBDC": 88.3,
+    "exhaustCloseATDC": 9,
+    "intakeLift": 0.014199999999999999,
+    "exhaustLift": 0.014
+   }
+  ],
+  "switchRpm": 1500,
+  "floatRpm": 6800
+ },
+ "intake": {
+  "runnerLength": 0.1719,
+  "runnerDiameter": 0.0495,
+  "plenumVolume": 0.005,
+  "throttleDiameter": 0.092,
+  "noiseShare": 0.15,
+  "position": [
+   0.35,
+   1.75,
+   0.7
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "col1",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "col0",
+   "to": "muffA0",
+   "length": 2.4,
+   "diameter": 0.07629,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.07629,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.06714,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    -0.6,
+    -2.2,
+    0.3
+   ]
+  },
+  {
+   "id": "muffA1",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB1",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid1",
+   "type": "pipe",
+   "from": "col1",
+   "to": "muffA1",
+   "length": 2.4,
+   "diameter": 0.07629,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link1",
+   "type": "pipe",
+   "from": "muffA1",
+   "to": "muffB1",
+   "length": 0.25,
+   "diameter": 0.07629,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail1",
+   "type": "pipe",
+   "from": "muffB1",
+   "to": "out1",
+   "length": 0.5,
+   "diameter": 0.06714,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out1",
+   "type": "outlet",
+   "position": [
+    0.6,
+    -2.2,
+    0.3
+   ]
+  }
+ ],
+ "induction": {
+  "type": "screw",
+  "chargeTemp": 330,
+  "boost": 0.8,
+  "charge": [
+   {
+    "id": "inlet",
+    "volume": 0.0025
+   }
+  ],
+  "stages": [
+   {
+    "id": "charger",
+    "type": "screw",
+    "from": "inlet",
+    "to": "plenum",
+    "inertia": 0.0022,
+    "efficiency": 0.72,
+    "ratio": 2.36,
+    "displacement": 0.0023799999999999997,
+    "lobes": 4,
+    "leakArea": 0.00002852,
+    "bypassArea": 0.0009399,
+    "intercooler": {
+     "effectiveness": 0.8,
+     "loss": 14170
+    }
+   }
+  ],
+  "throttle": {
+   "from": "air",
+   "to": "inlet"
+  }
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.82,
+  "injection": "port"
+ },
+ "combustion": {
+  "burnBase": 42,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 15
+ },
+ "limits": {
+  "idle": 750,
+  "redline": 6200,
+  "limiterRpm": 6400,
+  "limiter": "fuel"
+ },
+ "inertia": 0.3275,
+ "reciprocatingMass": 0.83,
+ "frictionScale": 0.857,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-7,
+ "starter": {
+  "stallTorque": 332,
+  "freeRpm": 260,
+  "ringGearTeeth": 168
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [
+    4800,
+    881
+   ]
+  ],
+  "power": [
+   [
+    6000,
+    527
+   ]
+  ],
+  "source": "Stellantis North America, 2015 Challenger SRT by the numbers: 707 hp, 650 lb-ft, 11.6 psi, screw rotors up to 14,600 rpm; bore and stroke 103.9 x 90.9 mm. [K]: 2380 cc, ratio 2.36, valves, throttle, rod"
+ }
+}

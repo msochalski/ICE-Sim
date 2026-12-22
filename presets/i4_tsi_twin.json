@@ -1,0 +1,309 @@
+{
+ "id": "i4_tsi_twin",
+ "name": "VW 1.4 TSI twincharged",
+ "description": "Roots supercharger for low speed, turbo for high speed",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.0765,
+  "stroke": 0.0756,
+  "rod": 0.14400000000000002,
+  "compression": 10,
+  "pinOffset": 0,
+  "boreSpacing": 0.082
+ },
+ "cylinders": [
+  {
+   "bankAngle": 0,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.14,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 540,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.14,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 180,
+   "bankIndex": 0,
+   "axial": 2,
+   "headerLength": 0.14,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 360,
+   "bankIndex": 0,
+   "axial": 3,
+   "headerLength": 0.14,
+   "collector": "col0"
+  }
+ ],
+ "headerDiameter": 0.0342,
+ "valvetrain": "dohc",
+ "valves": {
+  "intake": {
+   "count": 2,
+   "diameter": 0.029500000000000002
+  },
+  "exhaust": {
+   "count": 2,
+   "diameter": 0.026000000000000002
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 10,
+    "intakeCloseABDC": 42,
+    "exhaustOpenBBDC": 46,
+    "exhaustCloseATDC": 12,
+    "intakeLift": 0.008,
+    "exhaustLift": 0.008
+   },
+   {
+    "name": "idle",
+    "intakeOpenBTDC": 7,
+    "intakeCloseABDC": 45,
+    "exhaustOpenBBDC": 49,
+    "exhaustCloseATDC": 9,
+    "intakeLift": 0.008,
+    "exhaustLift": 0.008
+   }
+  ],
+  "switchRpm": 1500,
+  "floatRpm": 7400
+ },
+ "intake": {
+  "runnerLength": 0.3,
+  "runnerDiameter": 0.03755,
+  "plenumVolume": 0.001946,
+  "throttleDiameter": 0.0574,
+  "noiseShare": 0.04,
+  "position": [
+   0.35,
+   1.75,
+   0.7
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "cat0",
+   "type": "catalyst",
+   "volume": 0.0015,
+   "gamma": 1.33,
+   "initTemp": 800
+  },
+  {
+   "id": "turbine0",
+   "type": "turbine",
+   "from": "col0",
+   "to": "cat0",
+   "effectiveArea": 0.0005492,
+   "tempRatio": 0.93,
+   "stage": "turbo0",
+   "area": 0.0001922,
+   "wastegateArea": 0.000331
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "cat0",
+   "to": "muffA0",
+   "length": 2.4,
+   "diameter": 0.05255,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.05255,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.04624,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    0.45,
+    -2.2,
+    0.3
+   ]
+  }
+ ],
+ "induction": {
+  "type": "twincharged",
+  "chargeTemp": 315,
+  "boostCurve": [
+   [
+    1050,
+    0.928
+   ],
+   [
+    1750,
+    0.928
+   ],
+   [
+    3000,
+    0.891
+   ],
+   [
+    4500,
+    0.983
+   ],
+   [
+    6000,
+    0.682
+   ]
+  ],
+  "charge": [
+   {
+    "id": "between",
+    "volume": 0.0015
+   },
+   {
+    "id": "charge",
+    "volume": 0.00508
+   }
+  ],
+  "stages": [
+   {
+    "id": "turbo0",
+    "type": "turbo",
+    "from": "between",
+    "to": "charge",
+    "inertia": 0.00000654,
+    "efficiency": 0.75,
+    "wheelRadius": 0.0206,
+    "ductArea": 0.0013,
+    "ductLength": 1.2,
+    "turbineRadius": 0.0185,
+    "turbineEfficiency": 0.7,
+    "intercooler": {
+     "effectiveness": 0.75,
+     "loss": 315000
+    }
+   },
+   {
+    "id": "charger",
+    "type": "roots",
+    "from": "air",
+    "to": "between",
+    "inertia": 0.00015,
+    "efficiency": 0.8,
+    "ratio": 5,
+    "displacement": 0.00021999999999999998,
+    "lobes": 3,
+    "leakArea": 0.000005831,
+    "bypassArea": 0.0014,
+    "offRpm": 3500
+   }
+  ],
+  "throttle": {
+   "from": "charge",
+   "to": "plenum"
+  },
+  "relief": {
+   "type": "recirculate",
+   "area": 0.000332,
+   "openAt": 40000
+  }
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.9,
+  "injection": "direct"
+ },
+ "combustion": {
+  "burnBase": 42,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 14
+ },
+ "limits": {
+  "idle": 750,
+  "redline": 6800,
+  "limiterRpm": 7000,
+  "limiter": "fuel"
+ },
+ "inertia": 0.1125,
+ "reciprocatingMass": 0.4567,
+ "frictionScale": 0.85,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-7,
+ "starter": {
+  "stallTorque": 160,
+  "freeRpm": 260,
+  "ringGearTeeth": 117
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [
+    1750,
+    240
+   ],
+   [
+    3000,
+    240
+   ],
+   [
+    4500,
+    240
+   ]
+  ],
+  "power": [
+   [
+    6000,
+    125
+   ]
+  ],
+  "source": "autohints.com, VW BLG engine: 125 kW at 6000 rpm, 240 Nm from 1500 to 4750 rpm. [K]: bore, stroke, 10:1, drive ratio 5, supercharger off above 3500 rpm (VW self-study programme 359)"
+ }
+}

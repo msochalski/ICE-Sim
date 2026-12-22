@@ -8,7 +8,7 @@ import { TAB, type CycleTable } from "../sim/core.ts";
 import type { EnginePreset } from "../presets/schema.ts";
 const RAD = Math.PI / 180, RED = 0xb8231a, wrap = (a: number, m: number) => ((a % m) + m) % m;
 export type Housing = "cut" | "glass" | "none";
-export interface Pose { deg: number /* crank angle, grows without limit */; table: CycleTable | null; running: boolean /* combustion is alive */; cam: number; plate: number; spark: number /* deg before top dead centre */; cranking: boolean; rpm: number }
+export interface Pose { deg: number /* crank angle, grows without limit */; table: CycleTable | null; running: boolean /* combustion is alive */; cam: number; plate: number; spark: number /* deg before top dead centre */; cranking: boolean; rpm: number; /** angle of every turbo shaft in degrees */ shafts: number[]; /** wastegate, 0 shut to 1 open */ gate: number; /** bar above the pressure outside, in the charge pipes */ boost: number }
 
 /** Many equal parts in one draw call. */
 class Copies {
@@ -22,7 +22,7 @@ export class Engine3D {
   private shaken = new T.Group(); private crank = new T.Group(); private bank: T.Matrix4[]; private rods: Copies; private pistons: [Copies, Copies]; private valvesIn: Copies; private valvesEx: Copies; private springs: Copies; private caps: Copies;
   private cams: { group: T.Group; profiles: T.Object3D[] }[] = []; private chains: { path: ReturnType<typeof beltPath>; copies: Copies; z: number; r: number }[] = []; private rockers: Copies | null = null; private pushrods: Copies | null = null; private lifters: Copies | null = null; private train: { top: T.Vector3; bottom: T.Vector3; tip: T.Vector3; lift: number; cyl: number; ex: boolean }[] = [];
   private sparks: T.Mesh[] = []; private sprays: T.Mesh[] = []; private pinion: T.Group; private belts: T.Group[] = []; private beltR: number[] = []; private housing: T.MeshStandardMaterial; private cutSide: number[]; private pose1 = { x: 0, y: 0, angle: 0 };
-  private m = new T.Matrix4(); private m2 = new T.Matrix4(); private q = new T.Quaternion(); private v = new T.Vector3(); private s = new T.Vector3(); private w = new T.Vector3(); private readonly xAxis = new T.Vector3(1, 0, 0); private turboAngle = 0; private lastDeg = 0;
+  private m = new T.Matrix4(); private m2 = new T.Matrix4(); private q = new T.Quaternion(); private v = new T.Vector3(); private s = new T.Vector3(); private w = new T.Vector3(); private readonly xAxis = new T.Vector3(1, 0, 0);
   readonly bounds: { near: T.Box3; far: T.Box3 };
 
   constructor(p: EnginePreset) {
@@ -51,7 +51,7 @@ export class Engine3D {
       g.add(nozzle); }
     this.buildTrain(); this.pinion = this.buildEnds();
     this.pipes = new Pipes(k, b => this.side(b), b => this.cutSide[k.cyl.findIndex(c => c.bank === b)]); this.shaken.add(this.pipes.group);
-    this.pose({ deg: 0, table: null, running: false, cam: 0, plate: 0, spark: 10, cranking: false, rpm: 0 });
+    this.pose({ deg: 0, table: null, running: false, cam: 0, plate: 0, spark: 10, cranking: false, rpm: 0, shafts: [0, 0, 0], gate: 0, boost: 0 });
     const far = this.pipes.far; this.pipes.group.remove(far); this.root.updateMatrixWorld(true); const near = new T.Box3().setFromObject(this.crank); for (const i of [0, 1]) { const top = D.deck + 1.6 * B; for (const c of k.cyl) near.expandByPoint(this.v.set(c.u[0] * top, c.u[1] * top, c.z)); void i; } near.union(new T.Box3().setFromObject(this.pipes.intake)); near.expandByPoint(this.v.set(0, this.pipes.throttle.position.y + 0.02, 0)); near.expandByPoint(this.v.set(0, -D.webR - 0.3 * B, 0)); this.pipes.group.add(far); this.bounds = { near, far: new T.Box3().setFromObject(this.pipes.group).union(near) };
   }
   /** Points on the surface of the engine, for framing the picture. far = with the whole exhaust, otherwise up to the headers. */
@@ -141,6 +141,12 @@ export class Engine3D {
   }
 
   setHousing(h: Housing) { this.block.visible = h !== "none"; const g = h === "glass", m = this.housing; m.transparent = g; m.opacity = g ? 0.16 : 1; m.depthWrite = !g; m.needsUpdate = true; this.block.renderOrder = 7; }
+  /** The turbos or the supercharger with a little room around them, and the side they are seen best from. */
+  boostBox() {
+    const t = this.pipes.turning; if (!t.length) return null; this.root.updateMatrixWorld(true); const box = new T.Box3(), points: T.Vector3[] = []; for (const q of t) box.expandByObject(q.group); const c = box.getCenter(new T.Vector3()); box.expandByScalar(0.07);
+    for (let i = 0; i < 8; i++) points.push(new T.Vector3(i & 1 ? box.min.x : box.max.x, i & 2 ? box.min.y : box.max.y, i & 4 ? box.min.z : box.max.z)); const s = Math.sign(Math.abs(c.x) < 0.02 ? 1 : c.x), turbo = t[0].axis === "x";
+    return { box, points, dir: turbo ? new T.Vector3(s, this.k.flat ? -0.3 : 0.35, -0.55).normalize() : t[0].group.position.y > this.k.dims.deck && t.length > 1 ? new T.Vector3(0.55, 1, 0.6).normalize() : new T.Vector3(s * 0.5, 0.25, 1).normalize() };
+  }
   setPipes(on: boolean) { this.pipes.group.visible = on; }
 
   /** Moves everything to one crank angle. No memory is allocated here. */
@@ -164,8 +170,8 @@ export class Engine3D {
     for (const c of this.chains) { const p = this.pose1, base = wrap(th * RAD * c.r, 2 * c.path.length / c.path.count); for (let i = 0; i < c.path.count; i++) { c.path.point(base + i * c.path.length / c.path.count, p); m.makeRotationZ(p.angle).setPosition(p.x, p.y, c.z); c.copies.set(i, m); } c.copies.done(); }
     this.belts.forEach((g, i) => { g.rotation.z = -wrap(th * this.beltR[i], 360) * RAD; }); this.pinion.rotation.z = wrap(th * k.p.starter.ringGearTeeth / 10, 360) * RAD; this.pinion.visible = true; this.pinion.position.z = crankEnds(k).rear - 0.15 * B + (o.cranking ? 0 : 0.026);
     for (const c of [this.rods, ...this.pistons, this.valvesIn, this.valvesEx, this.springs, this.caps, this.rockers, this.pushrods, this.lifters]) c?.done();
-    this.pipes.plateDisc.rotation.x = -(6 + 82 * o.plate) * RAD; if (this.pipes.hasTurbo) { const step = th - this.lastDeg; this.turboAngle += Math.max(-720, Math.min(720, step)) * 12 * RAD; this.pipes.turbine.rotation.x = this.turboAngle; } this.lastDeg = th;
-    if (o.table) this.pipes.update(o.table, deg); else this.pipes.neutral();
+    this.pipes.plateDisc.rotation.x = -(6 + 82 * o.plate) * RAD; for (const t of this.pipes.turning) { const a = t.ratio ? wrap(th * t.ratio, 720) * RAD * t.dir : o.shafts[t.stage] * RAD; if (t.axis === "x") t.group.rotation.x = a; else t.group.rotation.z = a; } for (const f of this.pipes.flaps) f.group.rotation.x = 1.1 * o.gate; 
+    if (o.table) this.pipes.update(o.table, deg, o.boost); else this.pipes.neutral();
     this.shakeTo(o, deg);
   }
   /** The engine moves on soft mounts: free forces of the pistons against the engine mass, shown five times larger. */

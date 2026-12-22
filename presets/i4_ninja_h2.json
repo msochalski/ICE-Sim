@@ -1,0 +1,227 @@
+{
+ "id": "i4_ninja_h2",
+ "name": "Kawasaki Ninja H2 1.0 supercharged",
+ "description": "Motorcycle engine with a gear driven centrifugal supercharger that turns 9.2 times as fast as the crank",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.076,
+  "stroke": 0.055,
+  "rod": 0.105,
+  "compression": 8.5,
+  "pinOffset": 0
+ },
+ "cylinders": [
+  {
+   "bankAngle": 0,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.42,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 540,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.42,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 180,
+   "bankIndex": 0,
+   "axial": 2,
+   "headerLength": 0.42,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 360,
+   "bankIndex": 0,
+   "axial": 3,
+   "headerLength": 0.42,
+   "collector": "col0"
+  }
+ ],
+ "headerDiameter": 0.0334,
+ "valvetrain": "dohc",
+ "valves": {
+  "intake": {
+   "count": 2,
+   "diameter": 0.031
+  },
+  "exhaust": {
+   "count": 2,
+   "diameter": 0.025500000000000002
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 24,
+    "intakeCloseABDC": 37.7,
+    "exhaustOpenBBDC": 43.8,
+    "exhaustCloseATDC": 24,
+    "intakeLift": 0.009000000000000001,
+    "exhaustLift": 0.0085
+   }
+  ],
+  "floatRpm": 12700
+ },
+ "intake": {
+  "runnerLength": 0.1436,
+  "runnerDiameter": 0.0388,
+  "plenumVolume": 0.0012,
+  "throttleDiameter": 0.1,
+  "noiseShare": 0.15,
+  "position": [
+   0,
+   0.1,
+   0.8
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.0016,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.0035,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "col0",
+   "to": "muffA0",
+   "length": 0.5,
+   "diameter": 0.05698,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.15,
+   "diameter": 0.05698,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.2,
+   "diameter": 0.05014,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    0.25,
+    -0.9,
+    0.4
+   ]
+  }
+ ],
+ "induction": {
+  "type": "centrifugal",
+  "chargeTemp": 370,
+  "charge": [
+   {
+    "id": "charge",
+    "volume": 0.006
+   }
+  ],
+  "stages": [
+   {
+    "id": "charger",
+    "type": "centrifugal",
+    "from": "air",
+    "to": "charge",
+    "inertia": 0.00004,
+    "efficiency": 0.76,
+    "ratio": 9.2,
+    "wheelRadius": 0.0345,
+    "ductArea": 0.001519,
+    "ductLength": 0.5
+   }
+  ],
+  "throttle": {
+   "from": "charge",
+   "to": "plenum"
+  },
+  "relief": {
+   "type": "vent",
+   "area": 0.0004,
+   "openAt": 40000
+  }
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.82,
+  "injection": "port"
+ },
+ "combustion": {
+  "burnBase": 42,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 15
+ },
+ "limits": {
+  "idle": 1200,
+  "redline": 11500,
+  "limiterRpm": 12000,
+  "limiter": "fuel"
+ },
+ "inertia": 0.09491,
+ "reciprocatingMass": 0.3562,
+ "frictionScale": 0.872,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-7,
+ "starter": {
+  "stallTorque": 87,
+  "freeRpm": 200,
+  "ringGearTeeth": 113
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [
+    10500,
+    133.5
+   ]
+  ],
+  "power": [
+   [
+    11000,
+    147
+   ]
+  ],
+  "source": "Kawasaki 2015 press kit: 76 x 55 mm, 8.5:1, 147 kW (200 PS), 69 mm impeller at 9.2 times crank speed, no intercooler; moto-data.net and RevZilla: 133.5 Nm, 10,500 rpm. [K]: valves, cams, throttles as one of the same area"
+ }
+}

@@ -19,6 +19,7 @@ typedef struct{
   double pend[4][4];                                           /* impulses waiting for the next samples: valve, injector, slap */
   Reso valve[NVALVE],inj[NINJ],slap[NSLAP],block[NBLOCK];
   double pc[MAXCYL],dp[MAXCYL],chn,stLevel,env;
+  double tn1[MAXSTAGE],tn2[MAXSTAGE],torn[MAXSTAGE],whine[MAXSTAGE],mouth,mouthLp,rv1,rv2,ventF;int airOn;   /* turbos and superchargers */
 }Sound;
 void sound_tune(int i,double v);                               /* change one constant of the table in sound.c, for the tuning tools */
 double sound_tuned(int i);

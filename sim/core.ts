@@ -8,14 +8,15 @@ export const MAX_BLOCK = 512;
 /** Order of the numbers in the snapshot, identical to the enum in core/api.c. SI units. */
 export const SNAP = ["rpm", "cycleRpm", "torque", "power", "imep", "pmep", "fmep", "bmep", "ve", "pmax", "texh", "bsfc", "bte", "map", "fuelRate",
   "resid", "lambda", "angle", "state", "load", "ca50", "boost", "time", "cut",
-  "deg", "heat", "spark", "burn", "cam", "plate", "cylP0"] as const;
+  "deg", "heat", "spark", "burn", "cam", "plate", // rpm of both compressors, efficiency, kg/s, pressure ratio of the first; drive in W; the rest 0..1, boost in bar
+  "boostTarget", "gate", "shaft", "shaft2", "compEff", "compFlow", "compPr", "relief", "drive", "bypass", "on2", "cylP0"] as const;
 export type SnapKey = typeof SNAP[number];
 export const SNAP_SIZE = SNAP.length - 1 + 16;
 /** Layout of the cycle table in core/api.c. Cylinder rows are 1 degree apart, pipe rows 8 degrees. */
 export const TAB = { fields: 6, p: 0, T: 1, burn: 2, burned: 3, flowIn: 4, flowEx: 5, pipeRows: 90, pipeDeg: 8, maxCells: 2048 } as const;
 /** cyl[(deg * nc + cylinder) * TAB.fields + field], pipe[row * cells + cell], vol[row * nv + volume] with volume 0 = plenum. Row = global crank angle. */
 export interface CycleTable { nc: number; cells: number; nv: number; cyl: Float32Array; pipe: Float32Array; vol: Float32Array; start: number[]; count: number[] }
-export const CTRL = { ignition: 0, starter: 1, mode: 2, variation: 3, pedal: 4, target: 5, managed: 6 } as const;
+export const CTRL = { ignition: 0, starter: 1, mode: 2, variation: 3, pedal: 4, target: 5, managed: 6, relief: 7, fixedBoost: 8, quick: 9 } as const;
 export type CtrlKey = keyof typeof CTRL;
 export const STATE = ["Off", "Running down", "Cranking", "Running", "Stalled"];
 
@@ -62,10 +63,12 @@ export class Core {
   volume(deg: number) { return this.x.cyl_volume(deg); }
   lift(deg: number, exhaust: boolean, cam = 0) { return this.x.lift(deg, +exhaust, cam); }
   /** Steady full load average like the reference bench: load(), then bench(). Ends with the result in the snapshot. */
-  bench(rpm: number, pedal: number, rate: number, cycles = 8) {
-    this.control("managed", 0); this.control("variation", 0); this.control("mode", 2); this.control("target", rpm); this.control("pedal", pedal); this.control("ignition", 1); this.setSpeed(rpm); this.x.fill_plenum(); this.fadeTo(1, true);
+  bench(rpm: number, pedal: number, rate: number, cycles = 8, fixedBoost = false) { // fixedBoost: like engine_ref.c, the boost is set from outside
+    this.control("fixedBoost", +fixedBoost); this.control("quick", 1); this.control("managed", 0); this.control("variation", 0); this.control("mode", 2); this.control("target", rpm); this.control("pedal", pedal); this.control("ignition", 1); this.setSpeed(rpm); this.x.fill_plenum(); this.fadeTo(1, true);
     const run = (s: number) => { for (let n = Math.round(s * rate); n > 0; n -= MAX_BLOCK) this.render(Math.min(n, MAX_BLOCK)); };
-    run(Math.max(30, rpm / 60 * 1.2) * 120 / rpm); this.x.mark(); run(cycles * 120 / rpm); this.x.average(); this.render(0);
+    run(Math.max(30, rpm / 60 * 1.2) * 120 / rpm);
+    for (let i = 0, w = this.get("shaft"); i < 12 && !fixedBoost && w > 0; i++) { run(960 / rpm); const v = this.get("shaft"); if (Math.abs(v / w - 1) < 0.003) break; w = v; } // a turbo at low engine speed needs longer to settle
+    this.control("quick", 0); this.x.mark(); run(cycles * 120 / rpm); this.x.average(); this.render(0);
   }
   fadeTo(v: 0 | 1, now = false) { this.x.set_fade(v, +now); }
   get fade() { return this.x.get_fade(); }

@@ -24,7 +24,7 @@ export class TuningPanel {
     $("toAll").onclick = () => { const t = this.all[this.id] ?? {}; for (const p of PRESETS) this.all[p.id] = { ...t }; this.compare(false); this.changed(); this.say("All engines now use these settings."); };
     $("copy").onclick = () => this.copy();
   }
-  engine(id: string, injectors: boolean) { this.id = id; this.rows.get("injectors")!.input.disabled = !injectors; this.compare(false); this.changed(); this.say(""); }
+  engine(id: string, injectors: boolean, boosted: boolean) { this.id = id; for (const [g, knobs] of KNOBS) if (g.startsWith("Turbo")) this.rows.get(knobs[0].key)!.label.closest("fieldset")!.hidden = !boosted; this.rows.get("injectors")!.input.disabled = !injectors; this.compare(false); this.changed(); this.say(""); }
   private say(s: string) { $("tuneNote").textContent = s; }
   private compare(on: boolean) { this.comparing = on; $("compare").setAttribute("aria-pressed", String(on)); $("compare").textContent = on ? "Back to my settings" : "Compare with the start"; $("knobs").classList.toggle("compare", on); }
   private send() { this.apply(this.comparing ? {} : { ...this.all[this.id] }); }

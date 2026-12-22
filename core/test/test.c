@@ -92,14 +92,45 @@ static int geometry(void){int f=0;Geo g;double off[2]={0,.002};for(int k=0;k<2;k
   for(double x=-720;x<720;x+=.1){double s,c;m_sincosd(x,&s,&c);e=fmax(e,fabs(s-sin(x*DEG)));e=fmax(e,fabs(c-cos(x*DEG)));}
   return f|check(e<5e-9,"g  small math functions: largest error %.1e",e);}
 
-static const char*IDS[]={"i4_f20c","v8_cross_ls3","v8_flat_voodoo","i6_turbo_2jz","i4_diesel","i3_ecoboost","i4_b48_20i","i4_b48_30i","i4_b48_35i","i5_audi_tfsi","v6_vq35","v10_s85","v10_lfa","i4_prius","v12_s70","flat4_ej257","flat6_gt3","i2_cp2","v2_twincam96"};
+/* turbochargers and superchargers. The reference kernel has none, so these checks compare with textbook relations and with what real ones do */
+static double hold(const char*id,double rpm,double T,int relief){load_cfg(id,&C);engine_init(&E,&C,48000,.05);if(relief>=0)E.c.relief=relief;E.k=(Controls){.ignition=1,.managed=1,.mode=MODE_FIXED,.pedal=1,.target=rpm};
+  E.w=rpm*PI/30;for(long s=0;s<48000*T;s++)engine_step(&E);return 1/48000.;}
+static int shaftBalance(const char*id,double rpm){const double dt=hold(id,rpm,4,-1);Stage*q=&E.a.st[0];const StageCfg*c=&C.st[0];double in=0,out=0,m=0,ideal=0,k0=.5*c->J*q->w*q->w;long n=(long)(48000*20*120/rpm);
+  for(long s=0;s<n;s++){double w=q->w;engine_step(&E);in+=q->tauT*w*dt;out+=q->tauC*w*dt;m+=q->m*dt;ideal+=q->m>0&&q->eta>0?q->m*1004.5*TATM*(pow((E.a.ch[C.thrFrom-1].E*.4/C.Vch[C.thrFrom-1])/PATM,.4/1.4)-1)/q->eta*dt:0;}
+  double k1=.5*c->J*q->w*q->w,t=n*dt;int f=check(out>.8*in&&out<.97*in&&fabs(k1-k0)<.03*in,"tb %-13s %4.0f rpm: turbine %.2f kW, compressor %.2f kW, bearings take the rest (%.0f%%), %.0f rpm",id,rpm,in/t/1e3,out/t/1e3,100*(1-out/in),q->w*30/PI);
+  return f|check(fabs(out/ideal-1)<.08,"tb %-13s compressor power against cp T1 (PR^0.286 - 1)/eta from the pressure in the charge pipe: %+.1f%% (limit 8%%)",id,100*(out/ideal-1));}
+/* full pedal from a light load at a held speed: the boost must arrive late, then settle at the target */
+static int lag(const char*id,double rpm,double lo,double hi){load_cfg(id,&C);engine_init(&E,&C,48000,.05);E.k=(Controls){.ignition=1,.managed=1,.mode=MODE_FIXED,.pedal=.1,.target=rpm};double t90=0,top=-1,sum=0,q2=0;long n=0;
+  for(long s=0;s<48000*2.5;s++)engine_step(&E);E.k.pedal=1;for(long s=0;s<48000*6;s++){engine_step(&E);double t=s/48000.,want=E.a.target;if(!t90&&E.a.pf>.9*want&&t>.05)t90=t;top=fmax(top,E.a.pf);if(t>5){sum+=E.a.pf-want;q2+=(E.a.pf-want)*(E.a.pf-want);n++;}}
+  double m=sum/n,sd=sqrt(q2/n-m*m);int f=check(t90>lo&&t90<hi,"tb %-13s %4.0f rpm: 90%% of the boost after %.2f s (expected %.1f to %.1f s)",id,rpm,t90,lo,hi);
+  return f|check(fabs(m)<.06&&sd<.06&&top-E.a.target<.2,"tb %-13s holds %.2f bar: mean error %+.3f, ripple %.3f, highest %.2f bar",id,E.a.target,m,sd,top);}
+/* throttle shut under boost. Without a relief valve the flow must turn back and swing, with one it must not */
+static int surge(const char*id,double rpm){int f=0;double freq[2]={0,0};int back[2]={0,0};for(int v=0;v<2;v++){hold(id,rpm,3,v?RV_RECIRC:RV_NONE);E.k.pedal=0;double last=0,first=0;int n=0,neg=E.a.st[0].m<0;
+    for(long s=0;s<48000*.6;s++){engine_step(&E);double m=E.a.st[0].m;if(m<-.004&&!neg){neg=1;double t=s/48000.;if(!n)first=t;last=t;n++;}if(m>.004)neg=0;}back[v]=n;if(n>1)freq[v]=(n-1)/(last-first);}
+  f|=check(back[0]>=3&&freq[0]>8&&freq[0]<40,"tb %-13s throttle shut at %4.0f rpm, no relief valve: the flow turns back %d times at %.1f Hz",id,rpm,back[0],freq[0]);
+  return f|check(back[1]<=1,"tb %-13s the same with a relief valve: %d times",id,back[1]);}
+static int sequential(void){hold("i6_turbo_2jz",3000,2.5,-1);double a=E.a.st[0].w,b=E.a.st[1].w,on=E.a.st[1].on,m1=E.a.st[1].m;hold("i6_turbo_2jz",4500,2.5,-1);
+  return check(on==0&&fabs(m1)<1e-3&&b>.2*a&&E.a.st[1].on==1&&fabs(E.a.st[0].w/E.a.st[1].w-1)<.02,"tb 2JZ: at 3000 rpm the second turbo idles along at %.0f%% speed without delivering, at 4500 rpm both share the work",100*b/a);}
+static int charger(const char*id,double rpm){int f=0;const double dt=hold(id,rpm,1.5,-1);Stage*q=&E.a.st[0];double P=0,ideal=0,W0=E.tot.Wsc;long n=(long)(48000*20*120/rpm);
+  for(long s=0;s<n;s++){engine_step(&E);double p1=C.st[0].from>0?E.a.ch[0].E*.4/C.Vch[0]:PATM,T1=C.st[0].from>0?vol_T(&E.a.ch[0]):TATM,p2=C.st[0].to>0?E.a.ch[0].E*.4/C.Vch[0]:vol_p(&E.v[0]);P+=q->power*dt;ideal+=dmax(q->m,0)*1004.5*T1*(pow(dmax(1,p2/p1),.4/1.4)-1)*dt;}
+  double eta=ideal/P,boost=E.a.pf,drive=(E.tot.Wsc-W0)/(n*dt);
+  f|=check(eta>.45&&eta<.85&&drive>P/(n*dt),"tb %-13s %5.0f rpm: %.2f bar, drive %.1f kW from the crank, efficiency %.2f, rotors %.0f rpm",id,rpm,boost,drive/1e3,eta,q->w*30/PI);
+  engine_init(&E,&C,48000,.05);E.k=(Controls){.ignition=1,.managed=1,.mode=MODE_FIXED,.pedal=.08,.target=rpm};for(long s=0;s<48000*1.5;s++)engine_step(&E);E.k.pedal=1;double t90=0;for(long s=0;s<48000&&!t90;s++){engine_step(&E);if(E.a.pf>.9*boost)t90=s/48000.;}
+  return f|check(t90>0&&t90<.45,"tb %-13s 90%% of its boost after %.2f s, no waiting for exhaust gas",id,t90);}
+static int square(void){double b[2];for(int i=0;i<2;i++){hold("i4_ninja_h2",i?10000:7000,1.2,-1);double s=0;for(int k=0;k<9600;k++){engine_step(&E);s+=E.a.pf/9600;}b[i]=s;}
+  double x=b[1]/b[0],e=log(x)/log(10000/7000.);return check(e>1.5&&e<2.7,"tb centrifugal boost from 7000 to 10000 rpm: %.2f to %.2f bar, grows with speed to the power %.2f (spec: about 2)",b[0],b[1],e);}
+
+static const char*IDS[]={"i4_f20c","v8_cross_ls3","v8_flat_voodoo","i6_turbo_2jz","i4_diesel","i3_ecoboost","i4_b48_20i","i4_b48_30i","i4_b48_35i","i5_audi_tfsi","v6_vq35","v10_s85","v10_lfa","i4_prius","v12_s70","flat4_ej257","flat6_gt3","i2_cp2","v2_twincam96","v8_hellcat","v8_lt4","i4_ninja_h2","i4_tsi_twin"};
 enum{NID=sizeof IDS/sizeof*IDS};
 int main(int n,char**a){setvbuf(stdout,0,_IOLBF,0);const char*c=n>1?a[1]:"list";
   if(!strcmp(c,"list")){puts("geometry\nmotoring\npulse\nresonance\nopenend");
     for(int i=0;i<NROW;i++)printf("table %d\n",i);for(int i=0;i<NROW;i++)printf("fidelity %d\n",i);
     puts("halving i4_f20c 7500 96000 .025\nhalving i4_f20c 7500 48000 .05\nhalving v8_cross_ls3 4600 48000 .05\nhalving v8_flat_voodoo 7500 48000 .05\nhalving i6_turbo_2jz 5600 48000 .05\nhalving i4_diesel 1750 48000 .05");
+    puts("shaft i4_b48_30i 3000\nshaft i4_diesel 1750\nshaft flat4_ej257 5000\nlag i4_b48_30i 2000 .7 3\nlag i4_b48_30i 4000 .15 1\nlag i6_turbo_2jz 4500 .15 1.5\nlag i4_diesel 1750 .2 2.5\nlag flat4_ej257 3500 .4 3.5\nlag i4_tsi_twin 2000 .05 1.5\nlag i4_tsi_twin 4500 .1 1.5\nsurge i4_b48_30i 3500\nsurge i5_audi_tfsi 4000\nsequential\ncharger v8_hellcat 4800\ncharger v8_lt4 6000\ncharger i4_ninja_h2 10500\nsquare");
     for(int i=0;i<NID;i++)printf("mass %s\nidle %s\nsteps %s\nstop %s\n",IDS[i],IDS[i],IDS[i],IDS[i]);return 0;}
   if(!strcmp(c,"geometry"))return geometry();if(!strcmp(c,"motoring"))return t1();if(!strcmp(c,"pulse"))return t3();if(!strcmp(c,"resonance"))return t4();if(!strcmp(c,"openend"))return t5();
+  if(!strcmp(c,"sequential"))return sequential();if(!strcmp(c,"square"))return square();
+  if(n>3){double r=atof(a[3]);if(!strcmp(c,"shaft"))return shaftBalance(a[2],r);if(!strcmp(c,"lag"))return lag(a[2],r,atof(a[4]),atof(a[5]));if(!strcmp(c,"surge"))return surge(a[2],r);if(!strcmp(c,"charger"))return charger(a[2],r);}
   if(n>2){if(!strcmp(c,"table"))return t6(atoi(a[2]));if(!strcmp(c,"fidelity"))return fidelity(atoi(a[2]));if(!strcmp(c,"mass"))return t2(a[2]);if(!strcmp(c,"idle"))return t8(a[2]);if(!strcmp(c,"steps"))return t9(a[2]);if(!strcmp(c,"stop"))return stop(a[2]);
     if(!strcmp(c,"halving"))return t7(a[2],atof(a[3]),atof(a[4]),atof(a[5]));
     if(!strcmp(c,"run")){load_cfg(a[2],&C);double fs=n>5?atof(a[5]):96000,dx=n>6?atof(a[6]):.025;clock_t t0=clock();Stats s=bench(&E,&C,fs,dx,atof(a[3]),atof(a[4]),8);print_stats(a[2],atof(a[4]),&s);

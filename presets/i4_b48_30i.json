@@ -103,7 +103,10 @@
    "from": "col0",
    "to": "cat0",
    "effectiveArea": 0.0008347,
-   "tempRatio": 0.93
+   "tempRatio": 0.93,
+   "stage": "turbo0",
+   "area": 0.0003607,
+   "wastegateArea": 0.000423
   },
   {
    "id": "muffA0",
@@ -168,29 +171,63 @@
   "boostCurve": [
    [
     950,
-    0.05
+    0.25
    ],
    [
     1550,
-    1.1
+    1.201
    ],
    [
     3000,
-    1.048
+    1.156
    ],
    [
     4400,
-    1.056
+    1.206
    ],
    [
     5000,
-    0.917
+    1.037
    ],
    [
     6500,
-    0.709
+    0.761
    ]
-  ]
+  ],
+  "charge": [
+   {
+    "id": "charge",
+    "volume": 0.006
+   }
+  ],
+  "stages": [
+   {
+    "id": "turbo0",
+    "type": "turbo",
+    "from": "air",
+    "to": "charge",
+    "inertia": 0.0000178,
+    "efficiency": 0.75,
+    "wheelRadius": 0.0258,
+    "ductArea": 0.00198,
+    "ductLength": 1.2,
+    "turbineRadius": 0.0232,
+    "turbineEfficiency": 0.7,
+    "intercooler": {
+     "effectiveness": 0.75,
+     "loss": 136000
+    }
+   }
+  ],
+  "throttle": {
+   "from": "charge",
+   "to": "plenum"
+  },
+  "relief": {
+   "type": "recirculate",
+   "area": 0.000504,
+   "openAt": 40000
+  }
  },
  "fuel": {
   "type": "petrol",

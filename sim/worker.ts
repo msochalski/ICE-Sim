@@ -16,7 +16,8 @@ const CALM = 60; // half seconds without trouble before the reserve shrinks by 5
 let core: Core, fs = 48000, preset: EnginePreset, quality = 0, autoQuality = 0, sh: Shared | null = null, port: MessagePort | null = null;
 let target = FILL.shared, produced = 0, played = 0, paused = false, pending: (() => void) | null = null, busy = 0, busyT0 = performance.now(), load = 0, under = 0, calm = 0, snapAt = 0, full = false, grownAt = 0;
 
-const reload = (keep = true) => { core.load(preset, fs, level(), keep); core.fadeTo(1); };
+let relief: number | null = null; // chosen on the page, lost when the core reads the preset again
+const reload = (keep = true) => { core.load(preset, fs, level(), keep); if (relief !== null) core.control("relief", relief); core.fadeTo(1); };
 const level = () => (autoQuality < 0 ? -1 : quality);
 /** Runs fn once the sound has faded out, so nothing clicks. */
 const whenSilent = (fn: () => void) => { pending = fn; core.fadeTo(0); };
@@ -86,9 +87,9 @@ self.onmessage = async (e: MessageEvent<ToWorker | { type: "under"; count: numbe
     else { port = m.port!; target = FILL.messages; port.onmessage = q => { played = q.data; pump(); }; pump(); }
     postMessage({ type: "ready" });
   } else if (!core) return;
-  else if (m.type === "preset") { preset = m.preset; autoQuality = 0; whenSilent(() => { core.control("ignition", 0); core.control("starter", 0); reload(false); postMessage({ type: "loaded", id: preset.id }); }); }
+  else if (m.type === "preset") { preset = m.preset; relief = null; autoQuality = 0; whenSilent(() => { core.control("ignition", 0); core.control("starter", 0); reload(false); postMessage({ type: "loaded", id: preset.id }); }); }
   else if (m.type === "quality") { quality = m.quality; autoQuality = 0; whenSilent(() => reload()); }
-  else if (m.type === "control") core.control(m.key, m.value);
+  else if (m.type === "control") { if (m.key === "relief") { relief = m.value; if (pending) return; } core.control(m.key, m.value); }
   else if (m.type === "under") { if (m.count !== under) react(m.count); }
   else if (m.type === "tune") for (const k of knobs) k.want = m.factors[k.key] ?? 1;
   else if (m.type === "watch") { watched = m.on; sentTable = 0; }

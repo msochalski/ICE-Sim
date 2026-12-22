@@ -2,7 +2,7 @@
 import type { EnginePreset } from "./schema.ts";
 import { validatePreset } from "./schema.ts";
 
-const MAGIC = 1129466181, VERSION = 2;
+const MAGIC = 1129466181, VERSION = 3;
 const PORT_CELLS = 1; // cell size of exhaust pipes relative to the engine's
 
 export function flattenPreset(p: EnginePreset): Float64Array {
@@ -25,11 +25,16 @@ export function flattenPreset(p: EnginePreset): Float64Array {
   x.push(i.runnerLength, i.runnerDiameter, i.plenumVolume, i.throttleDiameter, i.noiseShare);
   x.push(vols.length); for (const e of vols) x.push(e.volume, e.gamma, e.initTemp, 1);
   x.push(pipes.length); for (const e of pipes) x.push(...end(e.from), ...end(e.to), e.length, e.diameter, e.gamma, e.wallTemp, e.initTemp, 1, PORT_CELLS);
-  x.push(turbines.length); for (const e of turbines) x.push(vol(e.from), vol(e.to), e.effectiveArea, e.tempRatio);
+  x.push(turbines.length); for (const e of turbines) x.push(vol(e.from), vol(e.to), e.effectiveArea, e.tempRatio, (p.induction.stages ?? []).findIndex(q => q.id === e.stage), e.area ?? e.effectiveArea, e.minArea ?? e.area ?? e.effectiveArea, e.wastegateArea ?? 0);
   x.push(outs.length);
-  const b = p.induction, ramp = b.rampRpm ?? [0, 1];
-  const bc = b.boostCurve ?? [];
-  x.push(bc.length ? Math.max(...bc.map(q => q[1])) : b.boost ?? 0, b.chargeTemp, ...ramp, bc.length, ...bc.flat(), p.fuel.stoichAFR * p.fuel.lambdaFull, p.fuel.stoichAFR, p.fuel.lhv, p.wallTemp);
+  const b = p.induction, bc = b.boostCurve ?? [], ch = b.charge ?? [], st = b.stages ?? [];
+  const place = (id: string) => (id === "air" ? -1 : id === "plenum" ? 0 : 1 + ch.findIndex(q => q.id === id));
+  x.push(bc.length ? Math.max(...bc.map(q => q[1])) : b.boost ?? 0, b.chargeTemp, bc.length, ...bc.flat());
+  x.push(ch.length, ...ch.map(q => q.volume), place(b.throttle?.from ?? "air"), place(b.throttle?.to ?? "plenum"), st.length);
+  for (const q of st) x.push(["turbo", "centrifugal", "roots", "screw"].indexOf(q.type), place(q.from), place(q.to), q.inertia, q.efficiency, q.wheelRadius ?? 0, q.ductArea ?? 0, q.ductLength ?? 1, q.intercooler?.effectiveness ?? 0, q.intercooler?.loss ?? 0,
+    q.turbineRadius ?? 0, q.turbineEfficiency ?? 0.7, q.ratio ?? 0, q.displacement ?? 0, q.lobes ?? 0, q.leakArea ?? 0, q.bypassArea ?? 0, q.assist ?? 0, q.onRpm ?? 0, q.offRpm ?? 0);
+  x.push(["none", "recirculate", "vent"].indexOf(b.relief?.type ?? "none"), b.relief?.area ?? 0, b.relief?.openAt ?? 0);
+  x.push(p.fuel.stoichAFR * p.fuel.lambdaFull, p.fuel.stoichAFR, p.fuel.lhv, p.wallTemp);
   const c = p.combustion;
   x.push(ci ? c.startOfCombustion! : c.ca50!, c.burnBase, c.burnPerKrpm, c.variation, p.frictionScale, p.inertia, p.reciprocatingMass);
   x.push(p.limits.idle, p.limits.redline, p.limits.limiterRpm, +(p.limits.limiter === "spark"));

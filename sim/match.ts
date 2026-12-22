@@ -1,8 +1,8 @@
 // Finds the numbers makers do not publish, so that the simulated engine gives its published torque and power (spec 11.1 explains why this is needed).
-// Turbo: the boost at each speed. Naturally aspirated: valve timing, runner size and friction, held near their starting values.
+// Turbo: turbine size and the boost at each speed. Naturally aspirated: valve timing, runner size and friction, held near their starting values.
 import type { Core } from "./core.ts";
 import type { EnginePreset } from "../presets/schema.ts";
-import { idleCam } from "../presets/build.ts";
+import { idleCam } from "../presets/build.ts"; import { headFor } from "../presets/boost.ts";
 const RATE = 48000;
 export interface MatchResult { preset: EnginePreset; points: { rpm: number; want: number; got: number }[]; notes: string[] }
 /** Torque in Nm at full load, averaged over 8 cycles. */
@@ -10,17 +10,34 @@ export function torqueAt(c: Core, p: EnginePreset, rpm: number, quality = 0): nu
 /** All targets as torque. A power plateau is given as several points. */
 export const targets = (p: EnginePreset) => { const m = new Map<number, number>(); for (const [r, t] of p.reference.torque) m.set(r, t); for (const [r, kw] of p.reference.power) if (!m.has(r)) m.set(r, kw * 9549.3 / r); return [...m].sort((a, b) => a[0] - b[0]); };
 
-export function matchBoost(c: Core, p0: EnginePreset, progress: (x: number) => void = () => {}): MatchResult {
-  const p = structuredClone(p0), t = targets(p), first = p.induction.boostCurve?.[0] ?? [1000, 0.05], curve: [number, number][] = [], notes: string[] = [], points: MatchResult["points"] = [];
-  t.forEach(([rpm, want], i) => { // secant on the boost at this speed
-    const at = (b: number) => { p.induction = { ...p.induction, boostCurve: [[rpm * 0.9, b], [rpm * 1.1, b]] }; return torqueAt(c, p, rpm); };
-    let b0 = curve.length ? curve[curve.length - 1][1] : 0.7, t0 = at(b0), b1 = Math.max(0, (1 + b0) * want / t0 - 1), t1 = at(b1);
-    for (let k = 0; k < 4 && Math.abs(t1 / want - 1) > 0.004; k++) { const b2 = Math.min(3, Math.max(0, b1 + (want - t1) * (b1 - b0) / (t1 - t0 || 1e-9))); b0 = b1; t0 = t1; b1 = b2; t1 = at(b1); }
-    curve.push([rpm, +b1.toFixed(3)]); points.push({ rpm, want, got: t1 }); progress((i + 1) / t.length);
-    if (Math.abs(t1 / want - 1) > 0.02) notes.push(b1 <= 0 ? `At ${rpm} rpm the engine is stronger than the target even without boost.` : `At ${rpm} rpm the target is out of reach.`);
-  });
-  if (first[0] < curve[0][0] - 50) curve.unshift([first[0], 0.05]); while (curve.length > 8) curve.splice(Math.floor(curve.length / 2), 1); p.induction = { ...p.induction, boostCurve: curve }; delete p.induction.boost; delete p.induction.rampRpm; return { preset: p, points, notes };
+/** The highest boost at a speed that keeps the compressor off its surge line. Engine control units limit the boost there too. */
+function surgeLimit(p: EnginePreset, rpm: number): number {
+  const s = p.induction.stages!.filter(q => q.type === "turbo"), g = p.geometry, litres = Math.PI / 4 * g.bore ** 2 * g.stroke * p.cylinders.length; let b = 0;
+  for (let k = 1; k <= 60; k++) { const x = k * 0.05, m = 0.92 * litres * 1.13 * (1 + x) * rpm / 120 / s.filter(q => !q.onRpm).length, U = Math.sqrt(headFor(x) / 0.54); if (m / (1.18 * Math.PI * s[0].wheelRadius! ** 2 * U) < 0.036 * 1.2) break; b = x; } return b;
 }
+export function matchBoost(c: Core, p0: EnginePreset, progress: (x: number) => void = () => {}, keepCurve = false, spool?: [number, number] /* rpm and Nm the turbine must reach, if lower than the first published point */): MatchResult {
+  const p = structuredClone(p0), t = targets(p), curve: [number, number][] = [], notes: string[] = [], points: MatchResult["points"] = [], ind = p.induction;
+  const turbines = p.exhaust.filter(e => e.type === "turbine"), scale = (k: number, gate: number) => turbines.forEach((e, i) => { const q = p0.exhaust.filter(x => x.type === "turbine")[i]; e.area = +(q.area! * k).toPrecision(4); if (q.minArea) e.minArea = +(q.minArea * k).toPrecision(4); e.wastegateArea = +(q.wastegateArea! * gate).toPrecision(3); });
+  const g = p.geometry, litres = Math.PI / 4 * g.bore ** 2 * g.stroke * p.cylinders.length * 1000, guess = (nm: number) => Math.max(0.1, nm / litres / 95 * 1.08 - 1); // about 95 Nm per litre without boost
+  const flat = (rpm: number, b: number) => { ind.boostCurve = [[rpm * 0.9, b], [rpm * 1.1, b]]; return torqueAt(c, p, rpm); };
+  // 1. the turbine: just small enough to reach the torque at the lowest speed with full torque
+  const top = Math.max(...t.map(q => q[1])), [r0, want0] = spool ?? t.find(q => q[1] > 0.93 * top)!; let lo = 1, most = 0;
+  for (let k = 1.7, i = 0; k > 0.45 && most < want0 * 1.05; k *= 0.88, i++) { scale(k, 1); const q = flat(r0, (keepCurve ? cfgTop(p0) : guess(want0)) + 0.2); if (q > most) { most = q; lo = k; } progress(i / 10 * 0.4); } scale(lo, 1); // a turbine that is far too small chokes the engine, so stop at the first that is enough
+  if (most < want0 * 0.98) notes.push(`No turbine size reaches ${want0.toFixed(0)} Nm at ${r0} rpm, the best gives ${most.toFixed(0)}.`);
+  let gate = 1; const [r9, want9] = t[t.length - 1]; // the wastegate: wide enough to stay below the torque at the highest speed
+  while (flat(r9, 0.05) > want9 * 0.93 && gate < 6) { gate *= 1.35; scale(lo, gate); }
+  if (keepCurve) { ind.boostCurve = p0.induction.boostCurve; for (const [rpm, want] of t) points.push({ rpm, want, got: torqueAt(c, p, rpm) }); return { preset: p, points, notes }; }
+  // 2. the boost the control unit aims for at each speed. Coming from below, because far too much boost gives less torque again: the exhaust backs up
+  for (const [i, [rpm, want]] of t.entries()) {
+    let b0 = Math.max(0.02, guess(want) - 0.25), t0 = flat(rpm, b0); while (t0 > want && b0 > 0.02) { b0 = Math.max(0.02, b0 - 0.25); t0 = flat(rpm, b0); }
+    let b1 = b0 + 0.25, t1 = 0, best = [Math.min(b0, c.get("boost") + 0.05), t0]; t1 = flat(rpm, b1); while (t1 < want && t1 > t0 && b1 < 2.6) { b0 = b1; t0 = t1; b1 += 0.2; t1 = flat(rpm, b1); }
+    const keep = (b: number, q: number) => { if (Math.abs(q - want) < Math.abs(best[1] - want)) best = [Math.min(b, c.get("boost") + 0.05), q]; }; // no use asking for more than the turbo can give keep(b1, t1);
+    if (t1 >= want) for (let k = 0; k < 5 && Math.abs(best[1] / want - 1) > 0.004; k++) { const x = Math.min(0.9, Math.max(0.1, (want - t0) / (t1 - t0))), b = b0 + (b1 - b0) * x, q = flat(rpm, b); keep(b, q); if (q < want) { b0 = b; t0 = q; } else { b1 = b; t1 = q; } }
+    curve.push([rpm, +best[0].toFixed(3)]); points.push({ rpm, want, got: best[1] }); progress(0.4 + 0.6 * (i + 1) / t.length); if (Math.abs(best[1] / want - 1) > 0.02) notes.push(`At ${rpm} rpm the model gives ${best[1].toFixed(0)} of ${want.toFixed(0)} Nm.`);
+  }
+  const low = Math.max(700, Math.round(r0 * 0.6 / 50) * 50); if (low < curve[0][0] - 100) curve.unshift([low, +Math.min(curve[0][1], surgeLimit(p, low)).toFixed(3)]); while (curve.length > 8) curve.splice(Math.floor(curve.length / 2), 1); ind.boostCurve = curve; delete ind.boost; return { preset: p, points, notes };
+}
+const cfgTop = (p: EnginePreset) => Math.max(...p.induction.boostCurve!.map(q => q[1]));
 /** Downhill simplex, enough for a handful of parameters. */
 function simplex(f: (x: number[]) => number, n: number, step: number, evals: number) {
   const pts = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: n }, (_, j) => (i === j + 1 ? step : 0))), v = pts.map(f); let used = n + 1; const mix = (a: number[], b: number[], k: number) => a.map((x, i) => x + (b[i] - x) * k);
@@ -37,4 +54,4 @@ export function matchNA(c: Core, p0: EnginePreset, progress: (x: number) => void
   const x = simplex(q => { const p = apply(q); let e = 0; for (const [rpm, want] of t) e += (torqueAt(c, p, rpm) / want - 1) ** 2; progress(Math.min(1, ++n / evals)); return e + 1e-4 * q.reduce((s, v) => s + v * v, 0); }, 5, 0.7, evals);
   const preset = apply(x), points = t.map(([rpm, want]) => ({ rpm, want, got: torqueAt(c, preset, rpm) })), notes = points.filter(q => Math.abs(q.got / q.want - 1) > 0.03).map(q => `At ${q.rpm} rpm the model reaches ${q.got.toFixed(0)} of ${q.want.toFixed(0)} Nm. A real engine may use variable valve timing or intake pipes of changing length there.`); return { preset, points, notes };
 }
-export const match = (c: Core, p: EnginePreset, progress?: (x: number) => void) => (p.induction.type === "na" ? matchNA(c, p, progress) : matchBoost(c, p, progress));
+export const match = (c: Core, p: EnginePreset, progress?: (x: number) => void, spool?: [number, number]) => (p.induction.type !== "turbo" && p.induction.type !== "twincharged" ? matchNA(c, p, progress) : matchBoost(c, p, progress, false, spool));

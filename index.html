@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>ICE-Sim engine test bench</title>
-<meta name="claude:search" content="A real-time combustion engine simulator that runs in the browser. Pick one of 19 engines, from a Harley-Davidson V-twin and a BMW B48 to a V12, start it, press the throttle and listen: exhaust, intake and mechanical sound are computed live from the gas flow in the pipes. A 3D cutaway of the engine moves with the same simulation, in real time or slow motion.">
+<meta name="claude:search" content="A real-time combustion engine simulator that runs in the browser. Pick one of 23 engines, from a Harley-Davidson V-twin and a BMW B48 to a V12 and a supercharged Hellcat V8, start it, press the throttle and listen: exhaust, intake and mechanical sound are computed live from the gas flow in the pipes. A 3D cutaway of the engine moves with the same simulation, in real time or slow motion. Turbos spin up with real lag, whistle, and flutter when the blow-off valve is left out.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="./ui/style.css">
 </head>
@@ -19,7 +19,7 @@
       <div class="screen">
         <canvas id="engineView" aria-label="The engine in 3D, moving with the simulation. Drag to turn it."></canvas>
         <p id="noView" hidden>This browser cannot show 3D graphics. Sound and numbers still work.</p>
-        <div class="looks"><button type="button" data-look="engine">Engine</button><button type="button" data-look="front">Front</button><button type="button" data-look="exhaust">Whole exhaust</button><button type="button" id="closer" aria-label="Closer">+</button><button type="button" id="away" aria-label="Further away">&minus;</button></div>
+        <div class="looks"><button type="button" data-look="engine">Engine</button><button type="button" data-look="front">Front</button><button type="button" data-look="boost" id="lookBoost" hidden>Turbo</button><button type="button" data-look="exhaust">Whole exhaust</button><button type="button" id="closer" aria-label="Closer">+</button><button type="button" id="away" aria-label="Further away">&minus;</button></div>
         <div class="cards" id="cards" aria-label="What each cylinder does"></div>
       </div>
       <div class="timebar">
@@ -61,6 +61,22 @@
       <div id="balance" class="off" aria-hidden="true"></div>
       <ul id="balanceList"></ul>
     </div>
+  </section>
+
+  <section class="cycle boost" id="boostPanel" hidden>
+    <div class="head">
+      <h2 id="boostTitle">Turbo at work</h2>
+      <p id="boostText"></p>
+      <div class="tools">
+        <button id="lagTest" class="main" type="button">Measure the lag</button>
+        <label class="inline" for="lagRpm"><span>At</span><select id="lagRpm"><option>1500</option><option selected>2000</option><option>2500</option><option>3000</option><option>4000</option><option>5000</option></select><span>rpm</span></label>
+        <button id="holdGraph" type="button" aria-pressed="false">Hold the graphs</button>
+        <label class="inline" id="reliefBox" for="relief"><span>When you let go, the air goes</span><select id="relief"><option value="recirculate">back into the intake</option><option value="vent">into the open, with a hiss</option><option value="none">nowhere, the turbo flutters</option></select></label>
+      </div>
+      <p id="lagNote" aria-live="polite"></p>
+    </div>
+    <figure><figcaption>Boost</figcaption><canvas id="gBoost" aria-label="Boost over the last 12 seconds"></canvas><ul class="keylist" id="lgBoost"></ul></figure>
+    <figure><figcaption id="shaftTitle">Turbo speed</figcaption><canvas id="gShaft" aria-label="Shaft speed over the last 12 seconds"></canvas><ul class="keylist" id="lgShaft"></ul></figure>
   </section>
 
   <section class="cycle">
@@ -110,6 +126,7 @@
       <label for="exhaust"><span>Exhaust</span><input id="exhaust" type="range" min="0" max="150" value="100"></label>
       <label for="intake"><span>Intake</span><input id="intake" type="range" min="0" max="150" value="100"></label>
       <label for="mechanical"><span>Mechanical</span><input id="mechanical" type="range" min="0" max="150" value="100"></label>
+      <label for="turbo"><span>Turbo</span><input id="turbo" type="range" min="0" max="150" value="100"></label>
       <label for="listener"><span>Listen from</span><select id="listener"><option value="behind">Behind the car</option><option value="side">Beside the car</option><option value="front">In front of the car</option><option value="bay">Over the open engine bay</option><option value="cabin">Driver's seat</option></select></label>
       <label for="surroundings"><span>Surroundings</span><select id="surroundings"><option value="open">Open field</option><option value="street" selected>Street</option><option value="garage">Garage</option></select></label>
       <label for="quality"><span>Detail</span><select id="quality"><option value="0">Normal, 48 kHz</option><option value="1">High, 96 kHz (fast computer)</option><option value="-1">Light, for slow devices</option></select></label>

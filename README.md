@@ -44,7 +44,7 @@ After a change in `core/`, rebuild the core with `npm run wasm`. This needs clan
 | Command | What it checks | Spec tests |
 |---|---|---|
 | `npm run test:core` | Physics against theory and the reference, mass balance, idle, stop | 1 to 8 |
-| `npm run test:sound` | Engine orders, aliasing, limiter, clicks, moving parts, published torque and power of every engine | 11, 12, 13, 16, 17, 18 |
+| `npm run test:sound` | Engine orders, aliasing, limiter, clicks, turbo sounds, moving parts, published torque and power of every engine | 11, 12, 13, 16, 17, 18 |
 | `npm run build && TABLE=1 node tools/browser-check.ts` | The page in Chromium, picture against sound, and the table of spec 11.1 measured through the page | 6, 19 |
 | `npm run build && node tools/browser-check.ts 600` | Ten minutes in Chromium without sound gaps. Needs Playwright | 14 |
 
@@ -67,15 +67,29 @@ The page has a panel with one slider per sound source. 100 % is the constant in 
 - **Graphs of one cycle**: pressure over crank angle and over volume, valve lift, gas flow through the valves.
 - **Power curve**: a full throttle sweep in its own threads. Up to four engines stay on the chart, next to the published figures.
 
+- **Boost over time** for turbo and supercharged engines: the pressure against what the engine control wants, and the speed of the shaft. **Measure the lag** closes the throttle, opens it fully and reads the time to 90% of the boost.
+
+## Turbos and superchargers
+
+`core/turbo.c` computes the shaft of every turbo from the energy the exhaust gas gives the turbine and the compressor takes, so the lag comes out of the physics and is not a set delay. Three things follow from the same equations:
+
+- **The wastegate** (or the moving vanes of the diesel) holds the boost the engine control asks for.
+- **Flutter** when you let go of the throttle without a relief valve: the compressor cannot push against the closed throttle, and the air turns back about 10 to 20 times a second. You can choose where the air goes: back into the intake, into the open, or nowhere.
+- **Superchargers** (Roots, screw, centrifugal) hang on the crank. The power they take is subtracted there and shown.
+
+The five engines of the specification were measured there with a set boost pressure. Their comparison with the reference kernel still uses that, and the real turbos only run in the app and in the tests of this milestone.
+
+The 3D picture turns turbo wheels 1000 times slower than they really spin, otherwise you would see only a blur. The wheels, rotors and housings have the size the physics uses. Where they sit on the engine and how the pipes run is a drawing, not a copy of the real car.
+
 ## Engines
 
-19 engines, listed in `presets/index.ts`. Five come from the specification. The other 14 are described in `presets/specs.ts` with their published figures and where these come from:
+23 engines, listed in `presets/index.ts`. Five come from the specification. The other 18 are described in `presets/specs.ts` with their published figures and where these come from:
 
 ```bash
 node tools/make-presets.ts i4_b48_30i
 ```
 
-This writes `presets/i4_b48_30i.json`. It starts from usual values for an engine of that size and then fits what makers do not publish: the boost of turbo engines, or cam timing, runner size, header size and friction of the others. Published torque and power are met within 4%. So the figures at these points are fitted, not predicted. What the engine does away from them is the model's own result.
+This writes `presets/i4_b48_30i.json`. It starts from usual values for an engine of that size and then fits what makers do not publish: the turbine size and boost of turbo engines, or cam timing, runner size, header size and friction of the others. Published torque and power are met within 4%. So the figures at these points are fitted, not predicted. What the engine does away from them is the model's own result.
 
 `[K]` in a source means a typical value from general knowledge, without a source.
 
@@ -83,9 +97,8 @@ The table in section 6 of the specification has the odd cylinders of the GM-type
 
 ## Status
 
-Milestones 1 to 7 of 12 are built. Not there yet:
+Milestones 1 to 8 of 12 are built. Not there yet:
 
-- The turbo itself. Until milestone 8 the turbo engines follow a set boost curve with a fixed delay and make no turbo sound.
 - Knock, coolant and oil temperature, and the detailed engine control unit (milestone 9).
 - Rotary, two-stroke and a truck diesel (milestone 10), and building your own engine (milestone 11).
 - Quality settings that adapt to phones. If a device cannot keep up, the app only switches to coarser pipe cells.
@@ -93,6 +106,9 @@ Milestones 1 to 7 of 12 are built. Not there yet:
 Known limits:
 
 - Heat to the coolant is only what passes through the cylinder walls. The exhaust ports are left out, so its share reads low (about 10%, real engines are usually above 20%) and the exhaust gas reads hot.
+- The compressors follow one general map, scaled to the size of each wheel. Makers do not publish theirs, so lag times are the model's own result and have no measured figure to compare with.
+- With real turbos the 2JZ and the diesel make a few percent more than their published peak: 247 kW against 239 and 119 kW against 110. The reference model itself gives 116.5 kW for the diesel.
+- The Ninja H2 is drawn with one throttle and one plenum. The real one has four throttles.
 - Variable valve timing has two positions, one for idle and one for the rest. Valvetronic and twin-scroll turbines are not modelled.
 - The ten minute test without sound gaps has not passed yet. On the shared cloud machine used for development the processor sometimes runs the physics up to three times slower for about a second, and then the V8 falls behind. It still has to be run on a normal laptop.
 - Residual gas at idle is high on the V8 (55 to 69 %). The reference kernel behaves the same way, so it was left alone.

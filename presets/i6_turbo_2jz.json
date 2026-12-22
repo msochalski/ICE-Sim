@@ -1,7 +1,7 @@
 {
  "id": "i6_turbo_2jz",
  "name": "Toyota 2JZ-GTE 3.0 inline-6 turbo",
- "description": "Smooth straight-six. Boost follows a simple ramp until the turbo shaft is added",
+ "description": "Smooth straight-six with two turbos. The second one joins at 3700 rpm",
  "kind": "piston4",
  "ignition": "si",
  "geometry": {
@@ -116,8 +116,22 @@
    "type": "turbine",
    "from": "col0",
    "to": "cat0",
-   "effectiveArea": 0.00105,
-   "tempRatio": 0.93
+   "effectiveArea": 0.000525,
+   "tempRatio": 0.93,
+   "stage": "turbo0",
+   "area": 0.0005746,
+   "wastegateArea": 0.0008619
+  },
+  {
+   "id": "turbine1",
+   "type": "turbine",
+   "from": "col0",
+   "to": "cat0",
+   "effectiveArea": 0.000525,
+   "tempRatio": 0.93,
+   "stage": "turbo1",
+   "area": 0.0005746,
+   "wastegateArea": 0.0008619
   },
   {
    "id": "mid0",
@@ -182,7 +196,7 @@
   "boostCurve": [
    [
     1500,
-    0.0
+    0
    ],
    [
     2025,
@@ -200,11 +214,63 @@
     3600,
     0.75
    ]
-  ]
+  ],
+  "charge": [
+   {
+    "id": "charge",
+    "volume": 0.0075
+   }
+  ],
+  "stages": [
+   {
+    "id": "turbo0",
+    "type": "turbo",
+    "from": "air",
+    "to": "charge",
+    "inertia": 0.0000128,
+    "efficiency": 0.75,
+    "wheelRadius": 0.02392,
+    "ductArea": 0.00111,
+    "ductLength": 1.2,
+    "turbineRadius": 0.02153,
+    "turbineEfficiency": 0.7,
+    "intercooler": {
+     "effectiveness": 0.5,
+     "loss": 108000
+    }
+   },
+   {
+    "id": "turbo1",
+    "type": "turbo",
+    "from": "air",
+    "to": "charge",
+    "inertia": 0.0000128,
+    "efficiency": 0.75,
+    "wheelRadius": 0.02392,
+    "ductArea": 0.00111,
+    "ductLength": 1.2,
+    "turbineRadius": 0.02153,
+    "turbineEfficiency": 0.7,
+    "intercooler": {
+     "effectiveness": 0.5,
+     "loss": 108000
+    },
+    "onRpm": 3700
+   }
+  ],
+  "throttle": {
+   "from": "charge",
+   "to": "plenum"
+  },
+  "relief": {
+   "type": "recirculate",
+   "area": 0.000567,
+   "openAt": 40000
+  }
  },
  "fuel": {
   "type": "petrol",
-  "lhv": 42900000.0,
+  "lhv": 42900000,
   "stoichAFR": 14.6,
   "lambdaFull": 0.8082191780821919,
   "injection": "port"
@@ -223,9 +289,9 @@
  },
  "inertia": 0.25,
  "reciprocatingMass": 0.7,
- "frictionScale": 1.0,
+ "frictionScale": 1,
  "wallTemp": 450,
- "ringLeakArea": 1.5e-07,
+ "ringLeakArea": 1.5e-7,
  "starter": {
   "stallTorque": 230,
   "freeRpm": 260,
@@ -245,6 +311,6 @@
     239
    ]
   ],
-  "source": "Published figures of the Toyota 2JZ-GTE, US version, mvpmotorsports.com and motorreviewer.com. The boost follows a set curve until the turbo itself is simulated."
+  "source": "Published figures of the Toyota 2JZ-GTE, US version, mvpmotorsports.com and motorreviewer.com. The boost the control asks for is the curve of the specification. Turbo sizes are estimated from the power [K]."
  }
 }

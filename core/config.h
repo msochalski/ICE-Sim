@@ -9,14 +9,30 @@
 #define MAXORI  4
 #define MAXOUT  4
 #define MAXBOOST 8            /* points of the full load boost curve */
+#define MAXCH   2             /* volumes between the air filter and the plenum: charge pipes and intercooler */
+#define MAXSTAGE 3            /* compressors of any kind */
 #define CFG_MAGIC   1129466181.0
-#define CFG_VERSION 2.0
+#define CFG_VERSION 3.0
 
 typedef struct{double ivo,ivc,evo,evc,Li,Le;}CamCfg;           /* ivo BTDC, ivc ABDC, evo BBDC, evc ATDC, seat to seat [deg]; lifts [m] */
 enum{END_VOLUME=0,END_OUTLET=1,END_CLOSED=2};
 typedef struct{int from,fromIx,to,toIx;double L,D,g,Tw,T0,y0,cell;}ExPipeCfg;  /* cell = cell size relative to the engine's */
 typedef struct{double V,g,T0,y0;}VolCfg;
-typedef struct{int a,b;double CdA,Tratio;}OrificeCfg;          /* volume a -> volume b, Tratio = temperature drop across a turbine */
+/* A turbine between exhaust volumes a and b. CdA and Tratio are only for the bench with fixed boost, where turbine and open wastegate are one
+ * nozzle. area = the turbine as a nozzle, areaMin = with closed vanes (equal to area without vanes), gate = fully open wastegate [m2, Cd included] */
+typedef struct{int a,b;double CdA,Tratio;int stage;double area,areaMin,gate;}OrificeCfg;
+enum{NODE_AIR=-1,NODE_PLENUM=0};                               /* places on the intake side. 1, 2 = charge volumes */
+enum{ST_TURBO,ST_CENTRIFUGAL,ST_ROOTS,ST_SCREW};
+typedef struct{
+  int kind,from,to;                                            /* moves air from one place to the other */
+  double J,etaC;                                               /* rotor inertia kg m2, best compressor efficiency */
+  double rc,ductA,ductL;                                       /* turbo and centrifugal: impeller radius m, duct area m2 and length m (the air in it has inertia) */
+  double icEps,icLoss;                                         /* intercooler: effectiveness, pressure loss Pa per (kg/s)^2 */
+  double rt,etaT;                                              /* turbo: turbine radius m, best turbine efficiency */
+  double ratio,Vs,lobes,leak,bypass;                           /* driven by the crank: speed ratio, displacement m3 per rotor turn, lobes, leak area m2, bypass valve area m2 */
+  double motor,onRpm,offRpm;                                   /* electric assist W; engine speeds between which the stage works, 0 = no limit */
+}StageCfg;
+enum{RV_NONE,RV_RECIRC,RV_VENT};                               /* relief valve in front of the throttle */
 
 typedef struct{
   int ncyl,diesel;
@@ -26,8 +42,10 @@ typedef struct{
   int ni,ne;double Di,De;CamCfg cam[2];double switchRpm;       /* cam[1] is used below switchRpm (0 = single profile) */
   double Lin,Din,Vpl,Dthr,intakeGain;                          /* runner, plenum, throttle; intakeGain = share of intake noise that leaves the airbox */
   int nvol,npipe,nori,nout;VolCfg vol[MAXVOL];ExPipeCfg pipe[MAXEXP];OrificeCfg ori[MAXORI];
-  double boost,Tint,boostLo,boostHi;                           /* bar gauge/1, K, rpm range of the interim boost ramp (until milestone 8) */
-  int nboost;double boostRpm[MAXBOOST],boostBar[MAXBOOST];     /* full load boost over speed, straight lines between points. Without points: boost with the ramp above */
+  double boost,Tint;                                           /* highest boost, bar gauge/1; charge temperature K on the bench with fixed boost */
+  int nboost;double boostRpm[MAXBOOST],boostBar[MAXBOOST];     /* full load boost over speed, straight lines between points: what the boost control aims for */
+  int nch,nstage,thrFrom,thrTo;double Vch[MAXCH];StageCfg st[MAXSTAGE];
+  int relief;double reliefA,reliefDp;                          /* type, area m2, opening pressure across the throttle Pa */
   double AFR,AFRstoich,LHV,Tw;                                 /* full load AFR, J/kg, cylinder wall K */
   double ca50,dur0,durN,var;                                   /* deg ATDC (diesel: start of combustion), deg, deg per 1000 rpm, variation scale */
   double fm,J,mrec;                                            /* friction scale, kg m2, reciprocating mass per cylinder kg */
