@@ -1,0 +1,240 @@
+{
+ "id": "v2_twincam96",
+ "name": "Harley-Davidson Twin Cam 96 V2",
+ "description": "The 45 degree V-twin with one crank pin, pushrods and the uneven 315 and 405 degree beat",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.0953,
+  "stroke": 0.11109999999999999,
+  "rod": 0.19380000000000003,
+  "compression": 9.2,
+  "pinOffset": 0
+ },
+ "cylinders": [
+  {
+   "bankAngle": 22.5,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.6,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -22.5,
+   "firingAngle": 315,
+   "bankIndex": 1,
+   "axial": 0,
+   "headerLength": 0.6,
+   "collector": "col1"
+  }
+ ],
+ "headerDiameter": 0.0355,
+ "valvetrain": "ohv",
+ "valves": {
+  "intake": {
+   "count": 1,
+   "diameter": 0.046
+  },
+  "exhaust": {
+   "count": 1,
+   "diameter": 0.04
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 4,
+    "intakeCloseABDC": 53.9,
+    "exhaustOpenBBDC": 54.6,
+    "exhaustCloseATDC": 6,
+    "intakeLift": 0.012199999999999999,
+    "exhaustLift": 0.012199999999999999
+   }
+  ],
+  "floatRpm": 5850
+ },
+ "intake": {
+  "runnerLength": 0.1716,
+  "runnerDiameter": 0.0405,
+  "plenumVolume": 0.002219,
+  "throttleDiameter": 0.05,
+  "noiseShare": 0.3,
+  "position": [
+   0,
+   0.1,
+   0.8
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "col1",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.00128,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.0028,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "col0",
+   "to": "muffA0",
+   "length": 0.5,
+   "diameter": 0.038,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.15,
+   "diameter": 0.038,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.2,
+   "diameter": 0.03344,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    -0.25,
+    -0.9,
+    0.4
+   ]
+  },
+  {
+   "id": "muffA1",
+   "type": "volume",
+   "volume": 0.00128,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB1",
+   "type": "volume",
+   "volume": 0.0028,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid1",
+   "type": "pipe",
+   "from": "col1",
+   "to": "muffA1",
+   "length": 0.5,
+   "diameter": 0.038,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link1",
+   "type": "pipe",
+   "from": "muffA1",
+   "to": "muffB1",
+   "length": 0.15,
+   "diameter": 0.038,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail1",
+   "type": "pipe",
+   "from": "muffB1",
+   "to": "out1",
+   "length": 0.2,
+   "diameter": 0.03344,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out1",
+   "type": "outlet",
+   "position": [
+    0.25,
+    -0.9,
+    0.4
+   ]
+  }
+ ],
+ "induction": {
+  "type": "na",
+  "chargeTemp": 303
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.877,
+  "injection": "port"
+ },
+ "combustion": {
+  "burnBase": 42,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 9
+ },
+ "limits": {
+  "idle": 950,
+  "redline": 5300,
+  "limiterRpm": 5500,
+  "limiter": "fuel"
+ },
+ "inertia": 0.16,
+ "reciprocatingMass": 0.8476,
+ "frictionScale": 1.054,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-07,
+ "starter": {
+  "stallTorque": 191,
+  "freeRpm": 200,
+  "ringGearTeeth": 119
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [
+    3000,
+    126
+   ]
+  ],
+  "power": [],
+  "source": "Bore, stroke, compression: Harley-Davidson service data. Torque 93 lb-ft: Motorcyclist, first ride 2007. Rod, valves, lift, limiter [K]."
+ }
+}

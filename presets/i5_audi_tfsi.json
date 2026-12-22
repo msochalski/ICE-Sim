@@ -1,0 +1,252 @@
+{
+ "id": "i5_audi_tfsi",
+ "name": "Audi 2.5 TFSI inline-5 turbo",
+ "description": "The five-cylinder of the RS 3 and TT RS with 400 PS",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.0825,
+  "stroke": 0.0928,
+  "rod": 0.14400000000000002,
+  "compression": 10,
+  "pinOffset": 0,
+  "boreSpacing": 0.088
+ },
+ "cylinders": [
+  {
+   "bankAngle": 0,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.16,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 144,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.16,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 576,
+   "bankIndex": 0,
+   "axial": 2,
+   "headerLength": 0.16,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 288,
+   "bankIndex": 0,
+   "axial": 3,
+   "headerLength": 0.16,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 432,
+   "bankIndex": 0,
+   "axial": 4,
+   "headerLength": 0.16,
+   "collector": "col0"
+  }
+ ],
+ "headerDiameter": 0.03683,
+ "valvetrain": "dohc",
+ "valves": {
+  "intake": {
+   "count": 2,
+   "diameter": 0.0335
+  },
+  "exhaust": {
+   "count": 2,
+   "diameter": 0.028
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 8,
+    "intakeCloseABDC": 50,
+    "exhaustOpenBBDC": 48,
+    "exhaustCloseATDC": 8,
+    "intakeLift": 0.0107,
+    "exhaustLift": 0.01
+   }
+  ],
+  "floatRpm": 7650
+ },
+ "intake": {
+  "runnerLength": 0.28,
+  "runnerDiameter": 0.04264,
+  "plenumVolume": 0.003473,
+  "throttleDiameter": 0.06829,
+  "noiseShare": 0.04,
+  "position": [
+   0.35,
+   1.75,
+   0.7
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "cat0",
+   "type": "catalyst",
+   "volume": 0.0015,
+   "gamma": 1.33,
+   "initTemp": 800
+  },
+  {
+   "id": "turbine0",
+   "type": "turbine",
+   "from": "col0",
+   "to": "cat0",
+   "effectiveArea": 0.001292,
+   "tempRatio": 0.93
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "cat0",
+   "to": "muffA0",
+   "length": 2.4,
+   "diameter": 0.0806,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.0806,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.07093,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    0.45,
+    -2.2,
+    0.3
+   ]
+  }
+ ],
+ "induction": {
+  "type": "turbo",
+  "chargeTemp": 315,
+  "boostCurve": [
+   [
+    1000,
+    0.05
+   ],
+   [
+    1700,
+    1.002
+   ],
+   [
+    3500,
+    0.998
+   ],
+   [
+    5850,
+    1.054
+   ],
+   [
+    7000,
+    0.882
+   ]
+  ]
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.9,
+  "injection": "direct"
+ },
+ "combustion": {
+  "burnBase": 42,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 14
+ },
+ "limits": {
+  "idle": 750,
+  "redline": 7000,
+  "limiterRpm": 7200,
+  "limiter": "fuel"
+ },
+ "inertia": 0.2,
+ "reciprocatingMass": 0.5965,
+ "frictionScale": 0.85,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-7,
+ "starter": {
+  "stallTorque": 199,
+  "freeRpm": 260,
+  "ringGearTeeth": 129
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [
+    1700,
+    480
+   ],
+   [
+    3500,
+    480
+   ],
+   [
+    5850,
+    480
+   ]
+  ],
+  "power": [
+   [
+    7000,
+    294
+   ]
+  ],
+  "source": "Power, torque, bore, stroke, compression: Audi MediaCenter, RS 3. Rod 144 mm: rod makers. Valve sizes and lift [K]."
+ }
+}

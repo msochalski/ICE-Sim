@@ -1,0 +1,261 @@
+{
+ "id": "v6_vq35",
+ "name": "Nissan VQ35DE 3.5 V6",
+ "description": "The 60-degree V6 of the 350Z",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.0955,
+  "stroke": 0.08140000000000001,
+  "rod": 0.1442,
+  "compression": 10.3,
+  "pinOffset": 0,
+  "boreSpacing": 0.108
+ },
+ "cylinders": [
+  {
+   "bankAngle": -30,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.38,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 30,
+   "firingAngle": 120,
+   "bankIndex": 1,
+   "axial": 0,
+   "headerLength": 0.38,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": -30,
+   "firingAngle": 240,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.38,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 30,
+   "firingAngle": 360,
+   "bankIndex": 1,
+   "axial": 1,
+   "headerLength": 0.38,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": -30,
+   "firingAngle": 480,
+   "bankIndex": 0,
+   "axial": 2,
+   "headerLength": 0.38,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 30,
+   "firingAngle": 600,
+   "bankIndex": 1,
+   "axial": 2,
+   "headerLength": 0.38,
+   "collector": "col1"
+  }
+ ],
+ "headerDiameter": 0.0415,
+ "valvetrain": "dohc",
+ "valves": {
+  "intake": {
+   "count": 2,
+   "diameter": 0.037
+  },
+  "exhaust": {
+   "count": 2,
+   "diameter": 0.0312
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 16,
+    "intakeCloseABDC": 60.6,
+    "exhaustOpenBBDC": 53.7,
+    "exhaustCloseATDC": 16,
+    "intakeLift": 0.01,
+    "exhaustLift": 0.0096
+   },
+   {
+    "name": "idle",
+    "intakeOpenBTDC": 8,
+    "intakeCloseABDC": 68.6,
+    "exhaustOpenBBDC": 61.7,
+    "exhaustCloseATDC": 8,
+    "intakeLift": 0.01,
+    "exhaustLift": 0.0096
+   }
+  ],
+  "switchRpm": 1500,
+  "floatRpm": 7200
+ },
+ "intake": {
+  "runnerLength": 0.4887,
+  "runnerDiameter": 0.0447,
+  "plenumVolume": 0.004898,
+  "throttleDiameter": 0.07571,
+  "noiseShare": 0.3,
+  "position": [
+   0.35,
+   1.75,
+   0.7
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "col1",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "join",
+   "type": "volume",
+   "volume": 0.0012,
+   "gamma": 1.33,
+   "initTemp": 750
+  },
+  {
+   "id": "branch0",
+   "type": "pipe",
+   "from": "col0",
+   "to": "join",
+   "length": 0.7,
+   "diameter": 0.05363,
+   "gamma": 1.33,
+   "wallTemp": 650,
+   "initTemp": 800
+  },
+  {
+   "id": "branch1",
+   "type": "pipe",
+   "from": "col1",
+   "to": "join",
+   "length": 0.7,
+   "diameter": 0.05363,
+   "gamma": 1.33,
+   "wallTemp": 650,
+   "initTemp": 800
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "join",
+   "to": "muffA0",
+   "length": 2.4,
+   "diameter": 0.06876,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.06876,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.06051,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    0.45,
+    -2.2,
+    0.3
+   ]
+  }
+ ],
+ "induction": {
+  "type": "na",
+  "chargeTemp": 303
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.877,
+  "injection": "port"
+ },
+ "combustion": {
+  "burnBase": 42,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 9
+ },
+ "limits": {
+  "idle": 750,
+  "redline": 6600,
+  "limiterRpm": 6800,
+  "limiter": "fuel"
+ },
+ "inertia": 0.2074,
+ "reciprocatingMass": 0.6733,
+ "frictionScale": 0.678,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-7,
+ "starter": {
+  "stallTorque": 236,
+  "freeRpm": 260,
+  "ringGearTeeth": 140
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [
+    4800,
+    371
+   ]
+  ],
+  "power": [
+   [
+    6200,
+    214
+   ]
+  ],
+  "source": "Power and torque: 287 hp at 6200, 274 lb-ft at 4800 rpm (2003 350Z). Bore, stroke, rod, valves: Nissan VQ pages. Lift [K]."
+ }
+}

@@ -1,0 +1,320 @@
+{
+ "id": "v10_s85",
+ "name": "BMW S85 5.0 V10",
+ "description": "The M5 and M6 engine with uneven 90 and 54 degree firing, up to 8250 rpm",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.092,
+  "stroke": 0.0752,
+  "rod": 0.1407,
+  "compression": 12,
+  "pinOffset": 0,
+  "boreSpacing": 0.098
+ },
+ "cylinders": [
+  {
+   "bankAngle": -45,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.65,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -45,
+   "firingAngle": 288,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.65,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -45,
+   "firingAngle": 432,
+   "bankIndex": 0,
+   "axial": 2,
+   "headerLength": 0.65,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -45,
+   "firingAngle": 576,
+   "bankIndex": 0,
+   "axial": 3,
+   "headerLength": 0.65,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -45,
+   "firingAngle": 144,
+   "bankIndex": 0,
+   "axial": 4,
+   "headerLength": 0.65,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 45,
+   "firingAngle": 90,
+   "bankIndex": 1,
+   "axial": 0,
+   "headerLength": 0.65,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 45,
+   "firingAngle": 378,
+   "bankIndex": 1,
+   "axial": 1,
+   "headerLength": 0.65,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 45,
+   "firingAngle": 522,
+   "bankIndex": 1,
+   "axial": 2,
+   "headerLength": 0.65,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 45,
+   "firingAngle": 666,
+   "bankIndex": 1,
+   "axial": 3,
+   "headerLength": 0.65,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 45,
+   "firingAngle": 234,
+   "bankIndex": 1,
+   "axial": 4,
+   "headerLength": 0.65,
+   "collector": "col1"
+  }
+ ],
+ "headerDiameter": 0.0369,
+ "valvetrain": "dohc",
+ "valves": {
+  "intake": {
+   "count": 2,
+   "diameter": 0.035
+  },
+  "exhaust": {
+   "count": 2,
+   "diameter": 0.0305
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 26,
+    "intakeCloseABDC": 41.9,
+    "exhaustOpenBBDC": 46.6,
+    "exhaustCloseATDC": 26,
+    "intakeLift": 0.0117,
+    "exhaustLift": 0.0115
+   },
+   {
+    "name": "idle",
+    "intakeOpenBTDC": 8,
+    "intakeCloseABDC": 59.9,
+    "exhaustOpenBBDC": 64.6,
+    "exhaustCloseATDC": 8,
+    "intakeLift": 0.0117,
+    "exhaustLift": 0.0115
+   }
+  ],
+  "switchRpm": 1500,
+  "floatRpm": 8750
+ },
+ "intake": {
+  "runnerLength": 0.3185,
+  "runnerDiameter": 0.0443,
+  "plenumVolume": 0.009,
+  "throttleDiameter": 0.105,
+  "noiseShare": 0.3,
+  "position": [
+   0.35,
+   1.75,
+   0.7
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "col1",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "col0",
+   "to": "muffA0",
+   "length": 2.4,
+   "diameter": 0.06419,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.06419,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.05649,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    0.6,
+    -2.2,
+    0.3
+   ]
+  },
+  {
+   "id": "muffA1",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB1",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid1",
+   "type": "pipe",
+   "from": "col1",
+   "to": "muffA1",
+   "length": 2.4,
+   "diameter": 0.06419,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link1",
+   "type": "pipe",
+   "from": "muffA1",
+   "to": "muffB1",
+   "length": 0.25,
+   "diameter": 0.06419,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail1",
+   "type": "pipe",
+   "from": "muffB1",
+   "to": "out1",
+   "length": 0.5,
+   "diameter": 0.05649,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out1",
+   "type": "outlet",
+   "position": [
+    -0.6,
+    -2.2,
+    0.3
+   ]
+  }
+ ],
+ "induction": {
+  "type": "na",
+  "chargeTemp": 303
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.877,
+  "injection": "port"
+ },
+ "combustion": {
+  "burnBase": 42,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 9
+ },
+ "limits": {
+  "idle": 750,
+  "redline": 8100,
+  "limiterRpm": 8250,
+  "limiter": "fuel"
+ },
+ "inertia": 0.275,
+ "reciprocatingMass": 0.5999,
+ "frictionScale": 0.79,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-7,
+ "starter": {
+  "stallTorque": 290,
+  "freeRpm": 260,
+  "ringGearTeeth": 157
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [
+    6100,
+    520
+   ]
+  ],
+  "power": [
+   [
+    7750,
+    373
+   ]
+  ],
+  "source": "Power, torque, bore, stroke, compression, firing order, limiter: BMW S85 pages and E60 M5 data. Valves, rod: enginedna.com, rod makers. Ten single throttles are modelled as one of the same area at full load."
+ }
+}

@@ -34,15 +34,20 @@ export class Pipes {
     const L = p.intake.runnerLength, Dr = p.intake.runnerDiameter, span = Math.max(...zs) - zMin + Dr * 1.6, rPl = Math.min(0.59 * B, Math.max(Dr * 0.62, Math.min(Math.sqrt(p.intake.plenumVolume / (Math.PI * span)), Math.cbrt(p.intake.plenumVolume / (Math.PI * 3))))), top = deck + headH;
     const port = (i: number, ex: boolean): [T.Vector3, T.Vector3, T.Vector3] => { const s = side(k.cyl[i].bank) * (ex ? -1 : 1), v = k.valves.filter(q => q.exhaust === ex), q = Math.abs(v[0].p), z = v.reduce((a, w) => a + w.z, 0) / v.length, t = Math.abs(v[0].tilt) * Math.PI / 180;
       return [world(i, s * (q + 0.004 * Math.sin(t)), deck + roofH * 0.5 + 0.012, z), world(i, s * (q + (ex ? 0.13 : 0.09) * B), deck + roofH * 0.5 + (ex ? 0.18 : 0.24) * B, z), world(i, s * (wall + 0.03 * B), deck + (ex ? 0.24 : 0.52) * B, z)]; };
+    const lead = (s: number) => Math.max(...k.cyl.filter(c => Math.sign(c.u[0]) === s).map(c => c.z)), crossSide = two && lead(-1) > lead(1) ? -1 : 1;
     let centre: T.Vector3; const tall = k.throws.length && two && !k.flat ? Math.max(...k.cyl.map(c => c.u[1])) : 1;
     if (two) centre = k.flat ? V(0, 1.4 * B, zMid) : V(0, (deck + 0.55 * B) * tall + rPl, zMid);
     else { // one bank: the plenum moves out along a rising line until the runners have their length
       const s = side(0), a = port(0, false); let lo = 0, hi = 3 * L; const make = (q: number) => { const c = V(s * (wall + 0.03 * B) + s * q * 0.7, deck + 0.52 * B + q * 0.85, k.cyl[0].z); return [...a, V(a[2].x + (c.x - a[2].x) * 0.62, a[2].y + (c.y - a[2].y) * 0.3, c.z + a[2].z - k.cyl[0].z), V(c.x, c.y - rPl * 0.9, c.z)]; };
       for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (curve(make(m)).getLength() < L) lo = m; else hi = m; } centre = V(s * (wall + 0.03 * B) + s * lo * 0.7, deck + 0.52 * B + lo * 0.85, zMid); }
+    const pitch = Math.min(...k.cyl.flatMap(c => k.cyl.filter(d => d.bankIndex === c.bankIndex && d !== c).map(d => Math.abs(d.z - c.z))), 1), cross = (i: number) => k.cyl[i].z * 0.5 + 0.5 * k.cyl.reduce((b, d) => (d.bankIndex !== k.cyl[i].bankIndex && Math.abs(d.z - k.cyl[i].z) < Math.abs(b - k.cyl[i].z) ? d.z : b), 1e3) + (k.cyl[i].u[0] > 0 ? 1 : -1) * pitch / 4 * crossSide;
     for (let i = 0; i < n; i++) { const a = port(i, false), z = a[2].z; let c: T.Curve<T.Vector3>;
       if (!two) c = curve([...a, V(a[2].x + (centre.x - a[2].x) * 0.62, a[2].y + (centre.y - a[2].y) * 0.3, z), V(centre.x, centre.y - rPl * 0.9, k.cyl[i].z)]);
       else { const sx = Math.sign(a[2].x) || Math.sign(k.cyl[i].u[0]) || 1, end = V(sx * rPl * 0.8, centre.y + rPl * 0.3, k.cyl[i].z); // over the valley, with an arch as high as the length needs
-        c = fit(q => [...a, V(a[2].x + (end.x - a[2].x) * 0.25 + sx * q * 0.35, Math.max(a[2].y, end.y) * 0.55 + a[2].y * 0.45 + q, z), end], L, 0.5); }
+        const y0 = Math.max(a[2].y, end.y) * 0.55 + a[2].y * 0.45, near = (q: number) => [...a, V(a[2].x + (end.x - a[2].x) * 0.2 + sx * q * 0.3, y0 + q * 0.92, z), V(a[2].x + (end.x - a[2].x) * 0.75 + sx * q * 0.12, y0 + q, z * 0.5 + end.z * 0.5), end];
+        // long runners cross over the plenum and enter on its far side, the two banks interleaved
+        const zc = cross(i), over = (q: number) => { const r = rPl + Dr * 0.62 + 0.004 + q; return [...a, V(sx * r * 0.98, Math.max(centre.y, a[2].y + 0.2 * r), z * 0.4 + zc * 0.6), V(sx * r * 0.62, centre.y + r * 0.8, zc), V(-sx * r * 0.3, centre.y + r * 0.96, zc), V(-sx * r * 0.88, centre.y + r * 0.48, zc), V(-sx * rPl * 0.85, centre.y - rPl * 0.1, zc)]; };
+        c = !k.flat && pitch / 2 > Dr * 1.02 && curve(over(0)).getLength() < L ? fit(over, L, 0.5) : fit(near, L, 0.5); }
       const pts = c.getSpacedPoints(40).reverse(); tube(this.intake, `in${i}`, new T.CatmullRomCurve3(pts), Dr, L, open(i, false) ? -1 : 0); }
     const plen = Math.max(span, p.intake.plenumVolume / (Math.PI * rPl * rPl)); add(this.intake, new T.CapsuleGeometry(rPl, plen, 8, 28).rotateX(Math.PI / 2).translate(centre.x, centre.y, zMid), "plenum");
     const Dt = p.intake.throttleDiameter, zt = zMid + plen / 2 + rPl * 0.8; const bore = new T.Mesh(new T.CylinderGeometry(Dt / 2 + 0.003, Dt / 2 + 0.003, Dt * 0.9, 32, 1, true).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: 0xaeb2b4, metalness: 0.8, roughness: 0.4, side: T.DoubleSide }));

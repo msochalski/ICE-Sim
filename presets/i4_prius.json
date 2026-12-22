@@ -1,0 +1,199 @@
+{
+ "id": "i4_prius",
+ "name": "Toyota 2ZR-FXE 1.8 hybrid inline-4",
+ "description": "The Prius engine. Its intake valves close very late, so it compresses less than it expands and burns less fuel",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.0805,
+  "stroke": 0.0883,
+  "rod": 0.139,
+  "compression": 13,
+  "pinOffset": 0,
+  "boreSpacing": 0.08750000000000001
+ },
+ "cylinders": [
+  {
+   "bankAngle": 0,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.38,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 540,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.38,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 180,
+   "bankIndex": 0,
+   "axial": 2,
+   "headerLength": 0.38,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 360,
+   "bankIndex": 0,
+   "axial": 3,
+   "headerLength": 0.38,
+   "collector": "col0"
+  }
+ ],
+ "headerDiameter": 0.0369,
+ "valvetrain": "dohc",
+ "valves": {
+  "intake": {
+   "count": 2,
+   "diameter": 0.0315
+  },
+  "exhaust": {
+   "count": 2,
+   "diameter": 0.027
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 4,
+    "intakeCloseABDC": 84.1,
+    "exhaustOpenBBDC": 42.7,
+    "exhaustCloseATDC": 6,
+    "intakeLift": 0.0088,
+    "exhaustLift": 0.0085
+   }
+  ],
+  "floatRpm": 5850
+ },
+ "intake": {
+  "runnerLength": 0.1769,
+  "runnerDiameter": 0.0442,
+  "plenumVolume": 0.002517,
+  "throttleDiameter": 0.05,
+  "noiseShare": 0.3,
+  "position": [
+   0.35,
+   1.75,
+   0.7
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "col0",
+   "to": "muffA0",
+   "length": 2.4,
+   "diameter": 0.04016,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.04016,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.03534,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    0.45,
+    -2.2,
+    0.3
+   ]
+  }
+ ],
+ "induction": {
+  "type": "na",
+  "chargeTemp": 303
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 1,
+  "injection": "port"
+ },
+ "combustion": {
+  "burnBase": 42,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 11
+ },
+ "limits": {
+  "idle": 950,
+  "redline": 5200,
+  "limiterRpm": 5500,
+  "limiter": "fuel"
+ },
+ "inertia": 0.1309,
+ "reciprocatingMass": 0.5539,
+ "frictionScale": 0.751,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-7,
+ "starter": {
+  "stallTorque": 175,
+  "freeRpm": 260,
+  "ringGearTeeth": 122
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [
+    4000,
+    142
+   ]
+  ],
+  "power": [
+   [
+    5200,
+    73
+   ]
+  ],
+  "source": "Power, torque, bore, stroke, compression: Toyota ZR engine pages (torque speed 4000 rpm in most, 3600 in one). Late intake closing: same pages, without an angle, so the angle is fitted. Rod, valves, lift [K]. Not modelled: cooled exhaust gas recirculation."
+ }
+}

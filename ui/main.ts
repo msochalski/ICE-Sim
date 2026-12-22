@@ -1,4 +1,4 @@
-import { PRESETS } from "../presets/index.ts";
+import { GROUPS, PRESETS } from "../presets/index.ts";
 import { SimClient } from "../sim/client.ts";
 import type { MixSettings } from "../audio/mixer.ts";
 import { Dial } from "./dial.ts";
@@ -22,7 +22,7 @@ const ROWS: Row[] = [
 ];
 const cells = ROWS.map(([label, unit]) => { const d = document.createElement("div"), t = document.createElement("dt"), b = document.createElement("dd"), n = document.createTextNode("\u2013"), u = document.createElement("small"); t.textContent = label; u.textContent = unit; b.append(n, u); d.append(t, b); $<HTMLElement>("stats").append(d); return n; });
 
-for (const p of PRESETS) $<HTMLSelectElement>("engine").add(new Option(p.name, p.id));
+for (const g of GROUPS) { const o = document.createElement("optgroup"); o.label = g.name; o.append(...g.presets.map(p => new Option(p.name, p.id))); $("engine").append(o); }
 const stage = new Stage(sim);
 const tuning = new TuningPanel(f => sim.tune(f));
 function show() {

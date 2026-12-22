@@ -1,0 +1,228 @@
+{
+ "id": "flat4_ej257",
+ "name": "Subaru EJ257 2.5 flat-4 turbo",
+ "description": "The WRX STI boxer. Headers of unequal length give it its rumble",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.0995,
+  "stroke": 0.079,
+  "rod": 0.1305,
+  "compression": 8.2,
+  "pinOffset": 0,
+  "boreSpacing": 0.113
+ },
+ "cylinders": [
+  {
+   "bankAngle": -90,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.52,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 90,
+   "firingAngle": 360,
+   "bankIndex": 1,
+   "axial": 0,
+   "headerLength": 0.8200000000000001,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -90,
+   "firingAngle": 180,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.46,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 90,
+   "firingAngle": 540,
+   "bankIndex": 1,
+   "axial": 1,
+   "headerLength": 0.76,
+   "collector": "col0"
+  }
+ ],
+ "headerDiameter": 0.04209,
+ "valvetrain": "dohc",
+ "valves": {
+  "intake": {
+   "count": 2,
+   "diameter": 0.036000000000000004
+  },
+  "exhaust": {
+   "count": 2,
+   "diameter": 0.032
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 6,
+    "intakeCloseABDC": 54,
+    "exhaustOpenBBDC": 50,
+    "exhaustCloseATDC": 8,
+    "intakeLift": 0.009800000000000001,
+    "exhaustLift": 0.0094
+   }
+  ],
+  "floatRpm": 7550
+ },
+ "intake": {
+  "runnerLength": 0.3,
+  "runnerDiameter": 0.04582,
+  "plenumVolume": 0.00344,
+  "throttleDiameter": 0.0681,
+  "noiseShare": 0.04,
+  "position": [
+   0.35,
+   1.75,
+   0.7
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "cat0",
+   "type": "catalyst",
+   "volume": 0.0015,
+   "gamma": 1.33,
+   "initTemp": 800
+  },
+  {
+   "id": "turbine0",
+   "type": "turbine",
+   "from": "col0",
+   "to": "cat0",
+   "effectiveArea": 0.0009709,
+   "tempRatio": 0.93
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "cat0",
+   "to": "muffA0",
+   "length": 2.4,
+   "diameter": 0.06987,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.06987,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.06149,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    0.45,
+    -2.2,
+    0.3
+   ]
+  }
+ ],
+ "induction": {
+  "type": "turbo",
+  "chargeTemp": 320,
+  "boostCurve": [
+   [
+    1500,
+    0.05
+   ],
+   [
+    4000,
+    0.807
+   ],
+   [
+    6000,
+    0.706
+   ]
+  ]
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.82,
+  "injection": "port"
+ },
+ "combustion": {
+  "burnBase": 42,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 14
+ },
+ "limits": {
+  "idle": 750,
+  "redline": 6700,
+  "limiterRpm": 7100,
+  "limiter": "fuel"
+ },
+ "inertia": 0.18,
+ "reciprocatingMass": 0.7002,
+ "frictionScale": 0.85,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-7,
+ "starter": {
+  "stallTorque": 198,
+  "freeRpm": 260,
+  "ringGearTeeth": 129
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [
+    4000,
+    407
+   ]
+  ],
+  "power": [
+   [
+    6000,
+    221
+   ]
+  ],
+  "source": "Power, torque, bore, stroke, compression: australiancar.reviews, WRX STI (2014). Rod: Manley. Header lengths and valve sizes [K]."
+ }
+}

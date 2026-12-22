@@ -1,0 +1,320 @@
+{
+ "id": "v10_lfa",
+ "name": "Lexus LFA 4.8 V10",
+ "description": "Even-firing 72 degree V10 that revs to 9000 rpm",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.088,
+  "stroke": 0.079,
+  "rod": 0.138,
+  "compression": 12,
+  "pinOffset": 0,
+  "boreSpacing": 0.096
+ },
+ "cylinders": [
+  {
+   "bankAngle": -36,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.65,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -36,
+   "firingAngle": 288,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.65,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -36,
+   "firingAngle": 432,
+   "bankIndex": 0,
+   "axial": 2,
+   "headerLength": 0.65,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -36,
+   "firingAngle": 576,
+   "bankIndex": 0,
+   "axial": 3,
+   "headerLength": 0.65,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -36,
+   "firingAngle": 144,
+   "bankIndex": 0,
+   "axial": 4,
+   "headerLength": 0.65,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 36,
+   "firingAngle": 72,
+   "bankIndex": 1,
+   "axial": 0,
+   "headerLength": 0.65,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 36,
+   "firingAngle": 360,
+   "bankIndex": 1,
+   "axial": 1,
+   "headerLength": 0.65,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 36,
+   "firingAngle": 504,
+   "bankIndex": 1,
+   "axial": 2,
+   "headerLength": 0.65,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 36,
+   "firingAngle": 648,
+   "bankIndex": 1,
+   "axial": 3,
+   "headerLength": 0.65,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 36,
+   "firingAngle": 216,
+   "bankIndex": 1,
+   "axial": 4,
+   "headerLength": 0.65,
+   "collector": "col1"
+  }
+ ],
+ "headerDiameter": 0.0398,
+ "valvetrain": "dohc",
+ "valves": {
+  "intake": {
+   "count": 2,
+   "diameter": 0.035500000000000004
+  },
+  "exhaust": {
+   "count": 2,
+   "diameter": 0.03
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 30,
+    "intakeCloseABDC": 55.4,
+    "exhaustOpenBBDC": 55.6,
+    "exhaustCloseATDC": 30,
+    "intakeLift": 0.012,
+    "exhaustLift": 0.0115
+   },
+   {
+    "name": "idle",
+    "intakeOpenBTDC": 8,
+    "intakeCloseABDC": 77.4,
+    "exhaustOpenBBDC": 77.6,
+    "exhaustCloseATDC": 8,
+    "intakeLift": 0.012,
+    "exhaustLift": 0.0115
+   }
+  ],
+  "switchRpm": 1500,
+  "floatRpm": 9750
+ },
+ "intake": {
+  "runnerLength": 0.2543,
+  "runnerDiameter": 0.046,
+  "plenumVolume": 0.009,
+  "throttleDiameter": 0.105,
+  "noiseShare": 0.3,
+  "position": [
+   0.35,
+   1.75,
+   0.7
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "col1",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "col0",
+   "to": "muffA0",
+   "length": 2.4,
+   "diameter": 0.06746,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.06746,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.05936,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    0.6,
+    -2.2,
+    0.3
+   ]
+  },
+  {
+   "id": "muffA1",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB1",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid1",
+   "type": "pipe",
+   "from": "col1",
+   "to": "muffA1",
+   "length": 2.4,
+   "diameter": 0.06746,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link1",
+   "type": "pipe",
+   "from": "muffA1",
+   "to": "muffB1",
+   "length": 0.25,
+   "diameter": 0.06746,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail1",
+   "type": "pipe",
+   "from": "muffB1",
+   "to": "out1",
+   "length": 0.5,
+   "diameter": 0.05936,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out1",
+   "type": "outlet",
+   "position": [
+    -0.6,
+    -2.2,
+    0.3
+   ]
+  }
+ ],
+ "induction": {
+  "type": "na",
+  "chargeTemp": 303
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.877,
+  "injection": "port"
+ },
+ "combustion": {
+  "burnBase": 42,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 9
+ },
+ "limits": {
+  "idle": 850,
+  "redline": 9000,
+  "limiterRpm": 9200,
+  "limiter": "fuel"
+ },
+ "inertia": 0.12,
+ "reciprocatingMass": 0.5824,
+ "frictionScale": 0.665,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-7,
+ "starter": {
+  "stallTorque": 283,
+  "freeRpm": 260,
+  "ringGearTeeth": 155
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [
+    6800,
+    480
+   ]
+  ],
+  "power": [
+   [
+    8700,
+    412
+   ]
+  ],
+  "source": "Power, torque, bore, stroke, compression, redline: Lexus LFA technical data (carsales.com.au, pistonheads.com). Firing order from the spec's table. Rod, valves, lift [K]."
+ }
+}

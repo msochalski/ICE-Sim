@@ -1,0 +1,336 @@
+{
+ "id": "v12_s70",
+ "name": "BMW S70/2 6.1 V12",
+ "description": "The McLaren F1 engine, 627 PS without turbo",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.08600000000000001,
+  "stroke": 0.08700000000000001,
+  "rod": 0.14,
+  "compression": 11,
+  "pinOffset": 0,
+  "boreSpacing": 0.094
+ },
+ "cylinders": [
+  {
+   "bankAngle": -30,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.65,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -30,
+   "firingAngle": 480,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.65,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -30,
+   "firingAngle": 240,
+   "bankIndex": 0,
+   "axial": 2,
+   "headerLength": 0.65,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -30,
+   "firingAngle": 600,
+   "bankIndex": 0,
+   "axial": 3,
+   "headerLength": 0.65,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -30,
+   "firingAngle": 120,
+   "bankIndex": 0,
+   "axial": 4,
+   "headerLength": 0.65,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": -30,
+   "firingAngle": 360,
+   "bankIndex": 0,
+   "axial": 5,
+   "headerLength": 0.65,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 30,
+   "firingAngle": 60,
+   "bankIndex": 1,
+   "axial": 0,
+   "headerLength": 0.65,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 30,
+   "firingAngle": 540,
+   "bankIndex": 1,
+   "axial": 1,
+   "headerLength": 0.65,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 30,
+   "firingAngle": 300,
+   "bankIndex": 1,
+   "axial": 2,
+   "headerLength": 0.65,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 30,
+   "firingAngle": 660,
+   "bankIndex": 1,
+   "axial": 3,
+   "headerLength": 0.65,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 30,
+   "firingAngle": 180,
+   "bankIndex": 1,
+   "axial": 4,
+   "headerLength": 0.65,
+   "collector": "col1"
+  },
+  {
+   "bankAngle": 30,
+   "firingAngle": 420,
+   "bankIndex": 1,
+   "axial": 5,
+   "headerLength": 0.65,
+   "collector": "col1"
+  }
+ ],
+ "headerDiameter": 0.0317,
+ "valvetrain": "dohc",
+ "valves": {
+  "intake": {
+   "count": 2,
+   "diameter": 0.036000000000000004
+  },
+  "exhaust": {
+   "count": 2,
+   "diameter": 0.031
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 24,
+    "intakeCloseABDC": 47.1,
+    "exhaustOpenBBDC": 52.1,
+    "exhaustCloseATDC": 24,
+    "intakeLift": 0.0115,
+    "exhaustLift": 0.011
+   },
+   {
+    "name": "idle",
+    "intakeOpenBTDC": 8,
+    "intakeCloseABDC": 63.1,
+    "exhaustOpenBBDC": 68.1,
+    "exhaustCloseATDC": 8,
+    "intakeLift": 0.0115,
+    "exhaustLift": 0.011
+   }
+  ],
+  "switchRpm": 1500,
+  "floatRpm": 8050
+ },
+ "intake": {
+  "runnerLength": 0.3578,
+  "runnerDiameter": 0.0544,
+  "plenumVolume": 0.01,
+  "throttleDiameter": 0.11,
+  "noiseShare": 0.3,
+  "position": [
+   0.35,
+   1.75,
+   0.7
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "col1",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.0064,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.016,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "col0",
+   "to": "muffA0",
+   "length": 2.4,
+   "diameter": 0.07136,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.07136,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.0628,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    0.6,
+    -2.2,
+    0.3
+   ]
+  },
+  {
+   "id": "muffA1",
+   "type": "volume",
+   "volume": 0.0064,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB1",
+   "type": "volume",
+   "volume": 0.016,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid1",
+   "type": "pipe",
+   "from": "col1",
+   "to": "muffA1",
+   "length": 2.4,
+   "diameter": 0.07136,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link1",
+   "type": "pipe",
+   "from": "muffA1",
+   "to": "muffB1",
+   "length": 0.25,
+   "diameter": 0.07136,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail1",
+   "type": "pipe",
+   "from": "muffB1",
+   "to": "out1",
+   "length": 0.5,
+   "diameter": 0.0628,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out1",
+   "type": "outlet",
+   "position": [
+    -0.6,
+    -2.2,
+    0.3
+   ]
+  }
+ ],
+ "induction": {
+  "type": "na",
+  "chargeTemp": 303
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.877,
+  "injection": "port"
+ },
+ "combustion": {
+  "burnBase": 42,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 9
+ },
+ "limits": {
+  "idle": 800,
+  "redline": 7500,
+  "limiterRpm": 7600,
+  "limiter": "fuel"
+ },
+ "inertia": 0.3229,
+ "reciprocatingMass": 0.6048,
+ "frictionScale": 0.563,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-7,
+ "starter": {
+  "stallTorque": 328,
+  "freeRpm": 260,
+  "ringGearTeeth": 168
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [
+    5600,
+    650
+   ]
+  ],
+  "power": [
+   [
+    7400,
+    461
+   ]
+  ],
+  "source": "Power, torque, bore, stroke, compression: auto-data.net, Wikipedia. Redline 7500: Goodwood. Rod, valves, lift [K]."
+ }
+}

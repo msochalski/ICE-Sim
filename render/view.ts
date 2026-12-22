@@ -33,9 +33,12 @@ export class EngineView {
   look(which: Camera) {
     const e = this.engine; if (!e) return; const box = which === "exhaust" ? e.bounds.far : e.bounds.near, c = box.getCenter(new T.Vector3()), s = box.getSize(new T.Vector3()), flat = e.k.flat, vee = e.k.banks.length > 1 && !flat;
     const dir = which === "front" ? new T.Vector3(0.12, 0.12, 1) : which === "exhaust" ? new T.Vector3(1.3, 0.8, 0.55) : flat ? new T.Vector3(0.45, 1.15, 0.9) : vee ? new T.Vector3(1, 0.2, 0.62) : new T.Vector3(1, 0.34, 0.62); dir.normalize();
-    this.size(); const h = Math.tan(this.cam.fov * Math.PI / 360), right = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), dir).normalize(), up = new T.Vector3().crossVectors(dir, right); let d = 0; const v = new T.Vector3(); // step back until every corner of the box is inside the picture
-    for (let i = 0; i < 8; i++) { v.set(i & 1 ? s.x : -s.x, i & 2 ? s.y : -s.y, i & 4 ? s.z : -s.z).multiplyScalar(0.5); d = Math.max(d, v.dot(dir) + Math.max(Math.abs(v.dot(up)) / h, Math.abs(v.dot(right)) / (h * this.cam.aspect))); }
-    this.cam.position.copy(c).addScaledVector(dir, d * (which === "exhaust" ? 1.02 : 1.06)); this.orbit.target.copy(c); const low = up.multiplyScalar(-0.075 * 2 * h * d); this.cam.position.add(low); this.orbit.target.add(low); this.orbit.update(); this.dirty = true; // room for the cylinder cards below
+    this.size(); const h = Math.tan(this.cam.fov * Math.PI / 360), right = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), dir).normalize(), up = new T.Vector3().crossVectors(dir, right), at = c.clone(), v = new T.Vector3(); let d = s.length();
+    // move until the engine's real outline fills the picture between a small margin above and the cylinder cards below
+    const pts = e.outline(which === "exhaust"), hi = 0.9, lo = -0.72, side = 0.94;
+    for (let i = 0; i < 24; i++) { let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const p of pts) { v.copy(p).sub(at); const z = Math.max(0.05, d - v.dot(dir)), x = v.dot(right) / (z * h * this.cam.aspect), y = v.dot(up) / (z * h); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      at.addScaledVector(right, (x0 + x1) / 2 * d * h * this.cam.aspect).addScaledVector(up, ((y0 + y1) / 2 - (hi + lo) / 2) * d * h); d *= Math.max((x1 - x0) / (2 * side), (y1 - y0) / (hi - lo)); }
+    this.cam.position.copy(at).addScaledVector(dir, d); this.orbit.target.copy(at); this.orbit.update(); this.dirty = true;
   }
   zoom(f: number) { this.cam.position.sub(this.orbit.target).multiplyScalar(f).add(this.orbit.target); this.orbit.update(); this.dirty = true; }
   private size() {

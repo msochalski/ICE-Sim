@@ -1,0 +1,182 @@
+{
+ "id": "i2_cp2",
+ "name": "Yamaha CP2 0.7 parallel twin",
+ "description": "The MT-07 motorcycle engine. Its 270 degree crank beats like a V-twin",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.08,
+  "stroke": 0.0686,
+  "rod": 0.125,
+  "compression": 11.5,
+  "pinOffset": 0
+ },
+ "cylinders": [
+  {
+   "bankAngle": 0,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.42,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 270,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.42,
+   "collector": "col0"
+  }
+ ],
+ "headerDiameter": 0.0347,
+ "valvetrain": "dohc",
+ "valves": {
+  "intake": {
+   "count": 2,
+   "diameter": 0.031
+  },
+  "exhaust": {
+   "count": 2,
+   "diameter": 0.026000000000000002
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 18,
+    "intakeCloseABDC": 61.2,
+    "exhaustOpenBBDC": 58.2,
+    "exhaustCloseATDC": 18,
+    "intakeLift": 0.0095,
+    "exhaustLift": 0.0085
+   }
+  ],
+  "floatRpm": 10900
+ },
+ "intake": {
+  "runnerLength": 0.2559,
+  "runnerDiameter": 0.0397,
+  "plenumVolume": 0.0009655,
+  "throttleDiameter": 0.054,
+  "noiseShare": 0.3,
+  "position": [
+   0,
+   0.1,
+   0.8
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.0016,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.0035,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "col0",
+   "to": "muffA0",
+   "length": 0.5,
+   "diameter": 0.038,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.15,
+   "diameter": 0.038,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.2,
+   "diameter": 0.03344,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    0.25,
+    -0.9,
+    0.4
+   ]
+  }
+ ],
+ "induction": {
+  "type": "na",
+  "chargeTemp": 303
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.877,
+  "injection": "port"
+ },
+ "combustion": {
+  "burnBase": 42,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 9
+ },
+ "limits": {
+  "idle": 1300,
+  "redline": 10000,
+  "limiterRpm": 10300,
+  "limiter": "fuel"
+ },
+ "inertia": 0.04,
+ "reciprocatingMass": 0.4541,
+ "frictionScale": 0.71,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-07,
+ "starter": {
+  "stallTorque": 106,
+  "freeRpm": 200,
+  "ringGearTeeth": 110
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [
+    6500,
+    68
+   ]
+  ],
+  "power": [
+   [
+    9000,
+    55
+   ]
+  ],
+  "source": "Power, torque, bore, stroke, compression: Yamaha MT-07 fact sheet (2019). Rod, valves, lift, rev limit [K]."
+ }
+}

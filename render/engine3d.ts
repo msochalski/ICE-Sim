@@ -52,7 +52,14 @@ export class Engine3D {
     this.buildTrain(); this.pinion = this.buildEnds();
     this.pipes = new Pipes(k, b => this.side(b), b => this.cutSide[k.cyl.findIndex(c => c.bank === b)]); this.shaken.add(this.pipes.group);
     this.pose({ deg: 0, table: null, running: false, cam: 0, plate: 0, spark: 10, cranking: false, rpm: 0 });
-    const far = this.pipes.far; this.pipes.group.remove(far); this.root.updateMatrixWorld(true); const near = new T.Box3().setFromObject(this.crank); for (const i of [0, 1]) { const top = D.deck + 1.6 * B; for (const c of k.cyl) near.expandByPoint(this.v.set(c.u[0] * top, c.u[1] * top, c.z)); void i; } near.expandByPoint(this.v.set(0, this.pipes.throttle.position.y + 0.02, 0)); near.expandByPoint(this.v.set(0, -D.webR - 0.3 * B, 0)); this.pipes.group.add(far); this.bounds = { near, far: new T.Box3().setFromObject(this.pipes.group).union(near) };
+    const far = this.pipes.far; this.pipes.group.remove(far); this.root.updateMatrixWorld(true); const near = new T.Box3().setFromObject(this.crank); for (const i of [0, 1]) { const top = D.deck + 1.6 * B; for (const c of k.cyl) near.expandByPoint(this.v.set(c.u[0] * top, c.u[1] * top, c.z)); void i; } near.union(new T.Box3().setFromObject(this.pipes.intake)); near.expandByPoint(this.v.set(0, this.pipes.throttle.position.y + 0.02, 0)); near.expandByPoint(this.v.set(0, -D.webR - 0.3 * B, 0)); this.pipes.group.add(far); this.bounds = { near, far: new T.Box3().setFromObject(this.pipes.group).union(near) };
+  }
+  /** Points on the surface of the engine, for framing the picture. far = with the whole exhaust, otherwise up to the headers. */
+  outline(far: boolean): T.Vector3[] {
+    const out: T.Vector3[] = [], pick = (o: T.Object3D) => { if (!far && o === this.pipes.far) return; const g = (o as T.Mesh).geometry as T.BufferGeometry | undefined;
+      if (g?.getAttribute("position") && !(o as T.InstancedMesh).isInstancedMesh) { const a = g.getAttribute("position"), step = Math.max(1, Math.floor(a.count / 300)); for (let i = 0; i < a.count; i += step) out.push(new T.Vector3().fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld)); } for (const c of o.children) pick(c); };
+    this.root.updateMatrixWorld(true); pick(this.pipes.group); pick(this.crank); const D = this.k.dims, top = D.deck + 1.7 * D.B;
+    for (const c of this.k.cyl) for (const x of [-0.6, 0.6]) for (const z of [-0.6, 0.6]) out.push(new T.Vector3(c.u[0] * top + c.p[0] * x * D.B, c.u[1] * top + c.p[1] * x * D.B, c.z + z * D.B)); return out;
   }
   /** Intake valves lie towards the middle of a V and on top of a flat engine. +1 or -1 along p. */
   side(bank: number) { return bank > 0 ? -1 : 1; }

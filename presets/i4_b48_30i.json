@@ -1,0 +1,252 @@
+{
+ "id": "i4_b48_30i",
+ "name": "BMW B48 2.0 turbo, 30i, 258 hp",
+ "description": "The B48 of the 330i and 530i class: 400 Nm from 1550 rpm",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.082,
+  "stroke": 0.09459999999999999,
+  "rod": 0.1482,
+  "compression": 10.2,
+  "pinOffset": 0,
+  "boreSpacing": 0.091
+ },
+ "cylinders": [
+  {
+   "bankAngle": 0,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.13,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 540,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.13,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 180,
+   "bankIndex": 0,
+   "axial": 2,
+   "headerLength": 0.13,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 360,
+   "bankIndex": 0,
+   "axial": 3,
+   "headerLength": 0.13,
+   "collector": "col0"
+  }
+ ],
+ "headerDiameter": 0.03748,
+ "valvetrain": "dohc",
+ "valves": {
+  "intake": {
+   "count": 2,
+   "diameter": 0.030100000000000002
+  },
+  "exhaust": {
+   "count": 2,
+   "diameter": 0.0285
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 8,
+    "intakeCloseABDC": 48,
+    "exhaustOpenBBDC": 46,
+    "exhaustCloseATDC": 8,
+    "intakeLift": 0.0099,
+    "exhaustLift": 0.0097
+   }
+  ],
+  "floatRpm": 7400
+ },
+ "intake": {
+  "runnerLength": 0.26,
+  "runnerDiameter": 0.03831,
+  "plenumVolume": 0.002798,
+  "throttleDiameter": 0.064,
+  "noiseShare": 0.04,
+  "position": [
+   0.35,
+   1.75,
+   0.7
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "cat0",
+   "type": "catalyst",
+   "volume": 0.0015,
+   "gamma": 1.33,
+   "initTemp": 800
+  },
+  {
+   "id": "turbine0",
+   "type": "turbine",
+   "from": "col0",
+   "to": "cat0",
+   "effectiveArea": 0.0008347,
+   "tempRatio": 0.93
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "cat0",
+   "to": "muffA0",
+   "length": 2.4,
+   "diameter": 0.06479,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.06479,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.05702,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    0.45,
+    -2.2,
+    0.3
+   ]
+  }
+ ],
+ "induction": {
+  "type": "turbo",
+  "chargeTemp": 315,
+  "boostCurve": [
+   [
+    950,
+    0.05
+   ],
+   [
+    1550,
+    1.1
+   ],
+   [
+    3000,
+    1.048
+   ],
+   [
+    4400,
+    1.056
+   ],
+   [
+    5000,
+    0.917
+   ],
+   [
+    6500,
+    0.709
+   ]
+  ]
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.9,
+  "injection": "direct"
+ },
+ "combustion": {
+  "burnBase": 42,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 14
+ },
+ "limits": {
+  "idle": 720,
+  "redline": 6500,
+  "limiterRpm": 7000,
+  "limiter": "fuel"
+ },
+ "inertia": 0.2,
+ "reciprocatingMass": 0.5996,
+ "frictionScale": 0.85,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-7,
+ "starter": {
+  "stallTorque": 182,
+  "freeRpm": 260,
+  "ringGearTeeth": 124
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [
+    1550,
+    400
+   ],
+   [
+    3000,
+    400
+   ],
+   [
+    4400,
+    400
+   ]
+  ],
+  "power": [
+   [
+    5000,
+    190
+   ],
+   [
+    6500,
+    190
+   ]
+  ],
+  "source": "Bore, stroke, rod, valves, lift: navardituned.com B48 data and rod makers. Bore spacing 91 mm and rev limit [K]. Not modelled: Valvetronic (the throttle does its work) and the twin-scroll turbine. Power and torque: auto-data.net, 330i (G20). Compression 10.2: navardituned.com."
+ }
+}
