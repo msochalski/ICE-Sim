@@ -1,0 +1,106 @@
+/* test.c - native physics tests, numbered as in section 12 of the spec.
+ * use: coretest list | coretest <case> [args]. Each case exits 0 on success, so they can run in parallel. */
+#include "bench.h"
+#include <stdarg.h>
+#include <time.h>
+static Engine E;static Cfg C;
+static int check(int ok,const char*fmt,...){va_list a;__builtin_va_start(a,fmt);printf("%s ",ok?"ok  ":"FAIL");vprintf(fmt,a);printf("\n");__builtin_va_end(a);return ok?0:1;}
+
+/* published operating points, "model" column of table 11.1 [Nm or kW] */
+typedef struct{const char*id;double rpm,val;int isPower;}Row;
+static const Row ROW[]={{"i4_f20c",7500,202.6,0},{"i4_f20c",8300,166.3,1},{"v8_cross_ls3",4600,578.5,0},{"v8_cross_ls3",5900,322.2,1},
+ {"v8_flat_voodoo",4750,547.6,0},{"v8_flat_voodoo",7500,375.7,1},{"i6_turbo_2jz",4000,440.4,0},{"i6_turbo_2jz",5600,244.3,1},{"i4_diesel",1750,348.4,0},{"i4_diesel",3500,116.5,1}};
+#define NROW ((int)(sizeof ROW/sizeof*ROW))
+
+static int t1(void){load_cfg("i4_f20c",&C);C.leak=0;int f=0;
+  for(int k=0;k<2;k++){double fs=k?96000:48000;engine_init(&E,&C,fs,.05);E.k=(Controls){.mode=MODE_FIXED,.target=2000};E.noHeat=E.noValves=E.noBurn=1;
+    for(int i=0;i<fs*.06*2;i++)engine_step(&E);Totals a=E.tot;for(int i=0;i<(int)(fs*.06*10+.5);i++)engine_step(&E);
+    double net=fabs(E.tot.W-a.W),comp=E.tot.comp-a.comp;f|=check(net/comp<.005,"1  motoring, %g kHz: net work is %.4f%% of compression work (limit 0.5%%)",fs/1000,100*net/comp);}
+  return f;}
+static int t2(const char*id){load_cfg(id,&C);int f=0;
+  engine_init(&E,&C,48000,.05);E.k=(Controls){.ignition=1,.mode=MODE_FIXED,.managed=0,.pedal=.6,.target=3000};
+  long cyc=(long)(48000*.04);for(long i=0;i<cyc*60;i++)engine_step(&E);
+  Totals a=E.tot;double M0=engine_mass(&E);for(long i=0;i<cyc*20;i++)engine_step(&E);double M1=engine_mass(&E);
+  double in=E.tot.massIn-a.massIn+E.tot.massFuel-a.massFuel,out=E.tot.massOut-a.massOut;
+  f|=check(fabs(in-out)/in<.005,"2  %s mass balance over 20 cycles: in %.5f kg, out %.5f kg, error %.3f%% (limit 0.5%%)",id,in,out,100*(in-out)/in);
+  f|=check(fabs(in-out-(M1-M0))/in<1e-4,"2  %s with stored mass counted: error %.5f%% (limit 0.01%%)",id,100*(in-out-(M1-M0))/in);return f;}
+
+static PipeNet N;
+static double press(int i){double w[4];pipe_prim(&N,i,w);return w[2]-PATM;}
+static void add_pulse(const Pipe*p,double x0,double wid,double amp){double T=300,c=sqrt(p->g*RG*T),r0=PATM/RG/T; /* right-moving acoustic pulse */
+  for(int i=0;i<p->n;i++){double x=(i+.5)*p->dx,q=(x-x0)/wid;if(fabs(q)>=1)continue;double dp=amp*.5*(1+cos(PI*q)),u=dp/r0/c,r=r0+dp/c/c;int j=p->s+i;
+    N.r[j]=r;N.m[j]=r*u;N.E[j]=(PATM+dp)/(p->g-1)+.5*r*u*u;}}
+static int t3(void){int f=0;for(int k=0;k<2;k++){double fs=k?96000:48000,dx=k?.025:.05;net_init(&N,1/fs);net_add(&N,4,.045,dx,1.4,300,300,0);Pipe*p=&N.p[0];
+    add_pulse(p,.6,.4,500);int a=(int)(1.2/p->dx),b=(int)(3.2/p->dx);double ta=0,tb=0,ma=0,mb=0;
+    for(int s=0;s<fs*.0095;s++){pipe_massflow(&N,0,0,0,300,0);pipe_massflow(&N,0,1,0,300,0);net_step(&N);double x=press(a),y=press(b);if(x>ma){ma=x;ta=s/fs;}if(y>mb){mb=y;tb=s/fs;}}
+    double v=(b-a)*p->dx/(tb-ta),c=sqrt(1.4*RG*300);f|=check(fabs(v/c-1)<.02,"3  pulse in a sealed pipe, %g mm cells: %.1f m/s, speed of sound %.1f, error %.2f%% (limit 2%%)",dx*1000,v,c,100*(v/c-1));}
+  return f;}
+static int t4(void){int f=0;double L=.8,D=.042;for(int k=0;k<2;k++){double fs=k?96000:48000,dx=k?.025:.05;net_init(&N,1/fs);net_add(&N,L+END_CORR*D/2,D,dx,1.4,300,300,0);
+    N.kf[0]=0;for(int i=0;i<=N.nc;i++)N.kf[i]=N.kh[i]=0;
+    for(int i=0;i<N.nc;i++)N.E[i]=(PATM+300)/.4;                /* released pressure step */
+    static double sig[96000];int n=(int)(fs*.25);
+    for(int s=0;s<n;s++){pipe_massflow(&N,0,0,0,300,0);pipe_reservoir(&N,0,1,PATM,300,0);net_step(&N);sig[s]=press(0);}
+    double best=0,fb=0,ref=sqrt(1.4*RG*300)/(4*(L+END_CORR*D/2));
+    for(double q=ref*.7;q<ref*1.3;q+=ref*.0005){double a=0,b=0;for(int s=0;s<n;s++){double h=.5-.5*cos(2*PI*s/n);a+=h*sig[s]*cos(2*PI*q*s/fs);b+=h*sig[s]*sin(2*PI*q*s/fs);}if(a*a+b*b>best){best=a*a+b*b;fb=q;}}
+    f|=check(fabs(fb/ref-1)<.05,"4  closed-open pipe, %g mm cells: resonance %.2f Hz, theory %.2f Hz, error %.2f%% (limit 5%%)",dx*1000,fb,ref,100*(fb/ref-1));}
+  return f;}
+static int t5(void){int f=0;for(int k=0;k<2;k++){double fs=k?96000:48000,dx=k?.025:.05;net_init(&N,1/fs);net_add(&N,8,.05,dx,1.4,300,300,0);for(int i=0;i<=N.nc;i++)N.kf[i]=N.kh[i]=0;
+    add_pulse(&N.p[0],2,1.5,1000);int a=(int)(5/N.p[0].dx);double inc=0,ref=0;
+    for(int s=0;s<fs*.032;s++){pipe_massflow(&N,0,0,0,300,0);pipe_reservoir(&N,0,1,PATM,300,0);net_step(&N);double x=press(a);if(s<fs*.0125)inc=fmax(inc,x);else ref=fmin(ref,x);}
+    f|=check(-ref/inc>.9&&-ref/inc<1.05,"5  open end, %g mm cells: pulse of %.0f Pa returns as %.0f Pa, reflection %.3f (limit below -0.9)",dx*1000,inc,ref,ref/inc);}
+  return f;}
+static int t6(int i){const Row*r=&ROW[i];load_cfg(r->id,&C);Stats s=bench(&E,&C,96000,.025,r->rpm,1,8);double v=r->isPower?s.power/1000:s.torque;
+  return check(fabs(v/r->val-1)<.03,"6  %-15s %4.0f rpm: %.1f %s, reference kernel %.1f, error %+.2f%% (limit 3%%)",r->id,r->rpm,v,r->isPower?"kW":"Nm",r->val,100*(v/r->val-1));}
+/* the port without its two additions (end correction, ring leakage) must reproduce engine_ref.c closely */
+static int fidelity(int i){const Row*r=&ROW[i];load_cfg(r->id,&C);C.leak=C.endCorr=0;Stats s=bench(&E,&C,96000,.025,r->rpm,1,8);double v=r->isPower?s.power/1000:s.torque;
+  return check(fabs(v/r->val-1)<.005,"6b %-15s %4.0f rpm without additions: %.2f, reference %.1f, error %+.2f%% (limit 0.5%%)",r->id,r->rpm,v,r->val,100*(v/r->val-1));}
+static int t7(const char*id,double rpm,double fs,double dx){load_cfg(id,&C);double a=bench(&E,&C,fs,dx,rpm,1,8).torque,b=bench(&E,&C,2*fs,dx/2,rpm,1,8).torque;
+  return check(fabs(a/b-1)<.02,"7  %-15s %4.0f rpm: %.1f Nm at %g kHz / %g mm, %.1f Nm at half the step, change %.2f%% (limit 2%%)",id,rpm,a,fs/1000,dx*1000,b,100*(a/b-1));}
+
+static void start(const char*id,double fs){load_cfg(id,&C);engine_init(&E,&C,fs,.05);E.k=(Controls){.ignition=1,.managed=1,.variation=1};E.u.autoStart=1;}
+static int t8(const char*id){double fs=48000;start(id,fs);double tfire=0,lo=1e9,hi=0,sum=0,peak=0;int n=0,stall=0;
+  for(long s=0;s<fs*65;s++){engine_step(&E);double t=s/fs;if(!tfire&&E.u.rpmSlow>C.idle*.75)tfire=t;peak=fmax(peak,engine_rpm(&E));
+    if(t>5&&s%480==0){double r=E.s.rpm;lo=fmin(lo,r);hi=fmax(hi,r);sum+=r;n++;if(E.w<=0)stall=1;}}
+  int f=check(tfire>0&&tfire<3,"8  %-15s runs %.2f s after the key (limit 3 s), flare %.0f rpm",id,tfire,peak);
+  return f|check(!stall&&lo>=700&&hi<=1000,"8  %-15s idles 60 s: mean %.0f rpm, slowest cycle %.0f, fastest %.0f (limits 700 to 1000)",id,sum/n,lo,hi);}
+static int finite_state(void){for(int i=0;i<E.nc;i++){Cyl*y=&E.cy[i];if(bad_num(y->p)||bad_num(y->T)||y->p<=0||y->p>4e7||y->m<=0)return 0;}
+  for(int j=0;j<E.N.np;j++)for(int i=E.N.p[j].s;i<E.N.p[j].s+E.N.p[j].n;i++){double w[4];pipe_prim(&E.N,i,w);if(bad_num(w[0])||bad_num(w[1])||bad_num(w[2])||w[0]<=0||w[2]<=500.0||fabs(w[1])>2500)return 0;}
+  for(int i=0;i<=C.nvol;i++)if(bad_num(E.v[i].E)||vol_p(&E.v[i])<=0)return 0;return !bad_num(E.w);}
+static int t9(const char*id){double fs=48000;load_cfg(id,&C);engine_init(&E,&C,fs,.05);E.k=(Controls){.ignition=1,.managed=1,.variation=1,.mode=MODE_FIXED};int ok=1;long s=0;double pmin=1e9;
+  double sp[]={500,C.redline,1000,C.redline*.6,500,C.redline,C.redline*1.1,300};
+  for(int i=0;i<8;i++)for(int j=0;j<4;j++){E.k.target=sp[i];E.k.pedal=j&1;for(int q=0;q<fs*.2;q++,s++){engine_step(&E);if(s%16==0){if(!finite_state()){ok=0;goto out;}for(int c=0;c<E.nc;c++)pmin=fmin(pmin,E.cy[c].p);}}}
+out:;int f=check(ok,"9  %-15s speed steps 300 rpm to 1.1x redline with throttle steps: all states finite and positive (lowest cylinder pressure %.2f bar)",id,pmin/1e5);
+  start(id,fs);ok=1;double top=0;int ig=1;                      /* free running: blips, limiter, key off and restart */
+  for(s=0;s<fs*14;s++){double t=s/fs;E.k.pedal=(t>3&&t<6)||(t>7&&t<7.15)||(t>7.5&&t<7.65);if(t>9&&ig==1){ig=0;E.k.ignition=0;}if(t>12&&ig==0){ig=2;E.k.ignition=1;E.u.autoStart=1;}
+    engine_step(&E);top=fmax(top,engine_rpm(&E));if(s%16==0&&!finite_state()){ok=0;break;}}
+  return f|check(ok&&top<C.limiter*1.05&&E.s.rpm>C.idle*.7,"9  %-15s start, limiter, blips, stop, restart: finite, top speed %.0f rpm (limiter %.0f), running at %.0f rpm after the restart",id,top,C.limiter,E.s.rpm);}
+/* starter, stop and standstill */
+static int stop(const char*id){double fs=48000;start(id,fs);double t0=0,rock=0,crank=0;int ncr=0,f=0;long s=0;
+  E.k.ignition=0;E.u.autoStart=0;                               /* first crank without ignition to read the cranking speed */
+  E.k.managed=0;E.k.starter=1;double cl=1e9,ch=0;for(s=0;s<fs*3;s++){engine_step(&E);if(s>fs*1.5){double r=engine_rpm(&E);crank+=r;ncr++;cl=fmin(cl,r);ch=fmax(ch,r);}}crank/=ncr;
+  f|=check(crank>150&&crank<300&&ch-cl>5,"st %-15s cranks at %.0f rpm, pulsing between %.0f and %.0f",id,crank,cl,ch);
+  start(id,fs);for(s=0;s<fs*5;s++)engine_step(&E);double run=E.s.rpm;E.k.ignition=0;
+  for(s=0;s<fs*6;s++){engine_step(&E);rock=fmin(rock,engine_rpm(&E));if(E.w!=0)t0=s/fs;}
+  f|=check(run>600&&E.w==0&&t0>.2&&t0<5,"st %-15s key off at %.0f rpm: stands still after %.2f s, rocked back at up to %.0f rpm",id,run,t0,-rock);
+  double th=E.th;for(s=0;s<fs;s++)engine_step(&E);f|=check(E.th==th,"st %-15s stays exactly still",id);return f;}
+static int geometry(void){int f=0;Geo g;double off[2]={0,.002};for(int k=0;k<2;k++){geo_init(&g,.087,.084,.153,11,off[k]);double lo=1,hi=0,ed=0,e2=0;
+    for(double t=0;t<360;t+=.01){double V,d,a,b,V1,V2,d1,d2,a1,a2,x;geo_eval(&g,t,&V,&d,&a,&b);geo_eval(&g,t-.01,&V1,&d1,&a1,&x);geo_eval(&g,t+.01,&V2,&d2,&a2,&x);lo=fmin(lo,V);hi=fmax(hi,V);
+      ed=fmax(ed,fabs((V2-V1)/(.02*DEG)-d));e2=fmax(e2,fabs((a2-a1)/(.02*DEG)-b));}
+    f|=check(fabs(hi/lo-11)<.001&&ed<1e-8&&e2<1e-6,"g  geometry with %.0f mm pin offset: compression %.4f, derivatives match",off[k]*1000,hi/lo);}
+  double e=0;for(double x=1e-3;x<200;x*=1.01){e=fmax(e,fabs(m_log(x)-log(x)));e=fmax(e,fabs(m_exp(-x)/exp(-x)-1));e=fmax(e,fabs(m_pow(x,.7519)/pow(x,.7519)-1));}
+  for(double x=-720;x<720;x+=.1){double s,c;m_sincosd(x,&s,&c);e=fmax(e,fabs(s-sin(x*DEG)));e=fmax(e,fabs(c-cos(x*DEG)));}
+  return f|check(e<5e-9,"g  small math functions: largest error %.1e",e);}
+
+static const char*IDS[]={"i4_f20c","v8_cross_ls3","v8_flat_voodoo","i6_turbo_2jz","i4_diesel"};
+int main(int n,char**a){setvbuf(stdout,0,_IOLBF,0);const char*c=n>1?a[1]:"list";
+  if(!strcmp(c,"list")){puts("geometry\nmotoring\npulse\nresonance\nopenend");
+    for(int i=0;i<NROW;i++)printf("table %d\n",i);for(int i=0;i<NROW;i++)printf("fidelity %d\n",i);
+    puts("halving i4_f20c 7500 96000 .025\nhalving i4_f20c 7500 48000 .05\nhalving v8_cross_ls3 4600 48000 .05\nhalving v8_flat_voodoo 7500 48000 .05\nhalving i6_turbo_2jz 5600 48000 .05\nhalving i4_diesel 1750 48000 .05");
+    for(int i=0;i<5;i++)printf("mass %s\nidle %s\nsteps %s\nstop %s\n",IDS[i],IDS[i],IDS[i],IDS[i]);return 0;}
+  if(!strcmp(c,"geometry"))return geometry();if(!strcmp(c,"motoring"))return t1();if(!strcmp(c,"pulse"))return t3();if(!strcmp(c,"resonance"))return t4();if(!strcmp(c,"openend"))return t5();
+  if(n>2){if(!strcmp(c,"table"))return t6(atoi(a[2]));if(!strcmp(c,"fidelity"))return fidelity(atoi(a[2]));if(!strcmp(c,"mass"))return t2(a[2]);if(!strcmp(c,"idle"))return t8(a[2]);if(!strcmp(c,"steps"))return t9(a[2]);if(!strcmp(c,"stop"))return stop(a[2]);
+    if(!strcmp(c,"halving"))return t7(a[2],atof(a[3]),atof(a[4]),atof(a[5]));
+    if(!strcmp(c,"run")){load_cfg(a[2],&C);double fs=n>5?atof(a[5]):96000,dx=n>6?atof(a[6]):.025;clock_t t0=clock();Stats s=bench(&E,&C,fs,dx,atof(a[3]),atof(a[4]),8);print_stats(a[2],atof(a[4]),&s);
+      printf("  %.2fx real time\n",E.tot.t/((double)(clock()-t0)/CLOCKS_PER_SEC));return 0;}}
+  if(n>2&&!strcmp(c,"trace")){start(a[2],48000);double T=n>3?atof(a[3]):8;for(long s=0;s<48000*T;s++){engine_step(&E);if(s%4800==0)printf("t %.1f rpm %5.0f cyc %5.0f area %.4f I %.4f dca %5.1f load %.2f map %.2f resid %.2f imep %.2f fmep %.2f ve %.2f\n",s/48000.,engine_rpm(&E),E.s.rpm,E.u.area,E.u.idleI,E.u.dca50,E.u.load,vol_p(&E.v[0])/1e5,E.s.resid,E.s.imep,E.s.fmep,E.s.ve);}return 0;}
+  fprintf(stderr,"unknown case %s\n",c);return 2;}

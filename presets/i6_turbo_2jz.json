@@ -1,0 +1,174 @@
+{
+ "id": "i6_turbo_2jz",
+ "name": "Toyota 2JZ-GTE 3.0 inline-6 turbo",
+ "description": "Smooth straight-six. Boost follows a simple ramp until the turbo shaft is added",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.086,
+  "stroke": 0.086,
+  "rod": 0.142,
+  "compression": 8.5,
+  "pinOffset": 0
+ },
+ "cylinders": [
+  {"bankAngle": 0, "firingAngle": 0, "bankIndex": 0, "axial": 0, "headerLength": 0.18, "collector": "col0"},
+  {"bankAngle": 0, "firingAngle": 480, "bankIndex": 0, "axial": 1, "headerLength": 0.18, "collector": "col0"},
+  {"bankAngle": 0, "firingAngle": 240, "bankIndex": 0, "axial": 2, "headerLength": 0.18, "collector": "col0"},
+  {"bankAngle": 0, "firingAngle": 600, "bankIndex": 0, "axial": 3, "headerLength": 0.18, "collector": "col0"},
+  {"bankAngle": 0, "firingAngle": 120, "bankIndex": 0, "axial": 4, "headerLength": 0.18, "collector": "col0"},
+  {"bankAngle": 0, "firingAngle": 360, "bankIndex": 0, "axial": 5, "headerLength": 0.18, "collector": "col0"}
+ ],
+ "valves": {
+  "intake": {
+   "count": 2,
+   "diameter": 0.0336
+  },
+  "exhaust": {
+   "count": 2,
+   "diameter": 0.029
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 4,
+    "intakeCloseABDC": 48,
+    "exhaustOpenBBDC": 45,
+    "exhaustCloseATDC": 5,
+    "intakeLift": 0.0083,
+    "exhaustLift": 0.0084
+   }
+  ],
+  "floatRpm": 7600
+ },
+ "intake": {
+  "runnerLength": 0.3,
+  "runnerDiameter": 0.045,
+  "plenumVolume": 0.006,
+  "throttleDiameter": 0.075,
+  "noiseShare": 0.3,
+  "position": [0.35, 1.75, 0.7]
+ },
+ "headerDiameter": 0.038,
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "cat0",
+   "type": "catalyst",
+   "volume": 0.0015,
+   "gamma": 1.33,
+   "initTemp": 850
+  },
+  {
+   "id": "turbine0",
+   "type": "turbine",
+   "from": "col0",
+   "to": "cat0",
+   "effectiveArea": 0.00105,
+   "tempRatio": 0.93
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "cat0",
+   "to": "muffA0",
+   "length": 2.6,
+   "diameter": 0.07,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.005,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.07,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.012,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.07,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [0.45, -2.2, 0.3]
+  }
+ ],
+ "induction": {
+  "type": "turbo",
+  "chargeTemp": 320,
+  "boost": 0.75,
+  "rampRpm": [1500, 3600]
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000.0,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.8082191780821919,
+  "injection": "port"
+ },
+ "combustion": {
+  "burnBase": 44,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 16
+ },
+ "limits": {
+  "idle": 750,
+  "redline": 6600,
+  "limiterRpm": 6800,
+  "limiter": "fuel"
+ },
+ "inertia": 0.25,
+ "reciprocatingMass": 0.7,
+ "frictionScale": 1.0,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-07,
+ "starter": {
+  "stallTorque": 230,
+  "freeRpm": 260,
+  "ringGearTeeth": 115
+ },
+ "timingChainTeeth": 24,
+ "reference": {
+  "torque": [
+   [4000, 427]
+  ],
+  "power": [
+   [5600, 239]
+  ],
+  "source": "S26"
+ }
+}

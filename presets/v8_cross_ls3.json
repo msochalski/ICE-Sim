@@ -1,0 +1,218 @@
+{
+ "id": "v8_cross_ls3",
+ "name": "GM LS3 6.2 cross-plane V8",
+ "description": "Pushrod V8 with uneven firing on each bank, the classic burble",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.10325,
+  "stroke": 0.092,
+  "rod": 0.1539,
+  "compression": 10.7,
+  "pinOffset": 0
+ },
+ "cylinders": [
+  {"bankAngle": -45, "firingAngle": 0, "bankIndex": 0, "axial": 0, "headerLength": 0.31, "collector": "col0"},
+  {"bankAngle": 45, "firingAngle": 270, "bankIndex": 1, "axial": 0, "headerLength": 0.31, "collector": "col1"},
+  {"bankAngle": -45, "firingAngle": 630, "bankIndex": 0, "axial": 1, "headerLength": 0.31, "collector": "col0"},
+  {"bankAngle": 45, "firingAngle": 540, "bankIndex": 1, "axial": 1, "headerLength": 0.31, "collector": "col1"},
+  {"bankAngle": -45, "firingAngle": 450, "bankIndex": 0, "axial": 2, "headerLength": 0.31, "collector": "col0"},
+  {"bankAngle": 45, "firingAngle": 360, "bankIndex": 1, "axial": 2, "headerLength": 0.31, "collector": "col1"},
+  {"bankAngle": -45, "firingAngle": 180, "bankIndex": 0, "axial": 3, "headerLength": 0.31, "collector": "col0"},
+  {"bankAngle": 45, "firingAngle": 90, "bankIndex": 1, "axial": 3, "headerLength": 0.31, "collector": "col1"}
+ ],
+ "valves": {
+  "intake": {
+   "count": 1,
+   "diameter": 0.055
+  },
+  "exhaust": {
+   "count": 1,
+   "diameter": 0.0404
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 23,
+    "intakeCloseABDC": 60.5,
+    "exhaustOpenBBDC": 45,
+    "exhaustCloseATDC": 25,
+    "intakeLift": 0.014,
+    "exhaustLift": 0.0133
+   }
+  ],
+  "floatRpm": 7000
+ },
+ "intake": {
+  "runnerLength": 0.435,
+  "runnerDiameter": 0.056,
+  "plenumVolume": 0.007,
+  "throttleDiameter": 0.09,
+  "noiseShare": 0.3,
+  "position": [0.35, 1.75, 0.7]
+ },
+ "headerDiameter": 0.041,
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "col0",
+   "to": "muffA0",
+   "length": 2.4,
+   "diameter": 0.06,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.06,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.06,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [-0.6, -2.2, 0.3]
+  },
+  {
+   "id": "col1",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "mid1",
+   "type": "pipe",
+   "from": "col1",
+   "to": "muffA1",
+   "length": 2.4,
+   "diameter": 0.06,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "muffA1",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "link1",
+   "type": "pipe",
+   "from": "muffA1",
+   "to": "muffB1",
+   "length": 0.25,
+   "diameter": 0.06,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB1",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "tail1",
+   "type": "pipe",
+   "from": "muffB1",
+   "to": "out1",
+   "length": 0.5,
+   "diameter": 0.06,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out1",
+   "type": "outlet",
+   "position": [0.6, -2.2, 0.3]
+  }
+ ],
+ "induction": {
+  "type": "na",
+  "chargeTemp": 303
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000.0,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.8767123287671234,
+  "injection": "port"
+ },
+ "combustion": {
+  "burnBase": 44,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 9
+ },
+ "limits": {
+  "idle": 800,
+  "redline": 6500,
+  "limiterRpm": 6600,
+  "limiter": "fuel"
+ },
+ "inertia": 0.28,
+ "reciprocatingMass": 0.75,
+ "frictionScale": 0.8,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-07,
+ "starter": {
+  "stallTorque": 330,
+  "freeRpm": 260,
+  "ringGearTeeth": 168
+ },
+ "timingChainTeeth": 20,
+ "reference": {
+  "torque": [
+   [4600, 575]
+  ],
+  "power": [
+   [5900, 321]
+  ],
+  "source": "S24"
+ }
+}

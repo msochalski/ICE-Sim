@@ -1,0 +1,11 @@
+i4_diesel       rpm  1750 thr 1.00 | T  348.4 Nm P   63.8 kW | VE 1.944 IMEPn 24.05 PMEP  0.75 FMEP 1.81 BMEP 22.24 bar | pmax 143.7 bar EVflowT 1055 K | BSFC  202 g/kWh BTE 41.8% | heatloss 15.1% | rt x1.21
+i4_diesel       rpm  3500 thr 1.00 | T  317.7 Nm P  116.5 kW | VE 1.994 IMEPn 22.73 PMEP -1.11 FMEP 2.45 BMEP 20.28 bar | pmax 142.6 bar EVflowT 1178 K | BSFC  227 g/kWh BTE 37.2% | heatloss 11.9% | rt x1.56
+i4_f20c         rpm  2500 thr 1.00 | T  186.6 Nm P   48.9 kW | VE 0.880 IMEPn 12.80 PMEP -0.08 FMEP 1.05 BMEP 11.74 bar | pmax  66.4 bar EVflowT 1221 K | BSFC  250 g/kWh BTE 33.6% | heatloss 14.5% | rt x0.76
+i4_f20c         rpm  7500 thr 1.00 | T  202.6 Nm P  159.1 kW | VE 1.059 IMEPn 15.05 PMEP -0.72 FMEP 2.30 BMEP 12.74 bar | pmax  77.2 bar EVflowT 1345 K | BSFC  277 g/kWh BTE 30.3% | heatloss  9.6% | rt x1.12
+i4_f20c         rpm  8300 thr 1.00 | T  191.3 Nm P  166.3 kW | VE 1.038 IMEPn 14.55 PMEP -0.87 FMEP 2.52 BMEP 12.04 bar | pmax  75.7 bar EVflowT 1370 K | BSFC  287 g/kWh BTE 29.2% | heatloss  9.4% | rt x0.94
+i6_turbo_2jz    rpm  4000 thr 1.00 | T  440.4 Nm P  184.5 kW | VE 1.523 IMEPn 20.39 PMEP -0.46 FMEP 1.92 BMEP 18.46 bar | pmax  74.8 bar EVflowT 1432 K | BSFC  298 g/kWh BTE 28.2% | heatloss  8.7% | rt x0.74
+i6_turbo_2jz    rpm  5600 thr 1.00 | T  416.6 Nm P  244.3 kW | VE 1.580 IMEPn 19.94 PMEP -1.60 FMEP 2.47 BMEP 17.47 bar | pmax  78.6 bar EVflowT 1485 K | BSFC  327 g/kWh BTE 25.7% | heatloss  8.5% | rt x1.15
+v8_cross_ls3    rpm  4600 thr 1.00 | T  578.5 Nm P  278.7 kW | VE 0.980 IMEPn 13.56 PMEP -0.97 FMEP 1.76 BMEP 11.80 bar | pmax  71.2 bar EVflowT 1367 K | BSFC  277 g/kWh BTE 30.3% | heatloss 11.0% | rt x0.43
+v8_cross_ls3    rpm  5900 thr 1.00 | T  521.5 Nm P  322.2 kW | VE 0.972 IMEPn 12.77 PMEP -1.64 FMEP 2.14 BMEP 10.63 bar | pmax  70.4 bar EVflowT 1420 K | BSFC  305 g/kWh BTE 27.5% | heatloss 10.5% | rt x0.52
+v8_flat_voodoo  rpm  4750 thr 1.00 | T  547.6 Nm P  272.4 kW | VE 1.004 IMEPn 15.07 PMEP -0.25 FMEP 1.74 BMEP 13.33 bar | pmax  80.1 bar EVflowT 1293 K | BSFC  251 g/kWh BTE 33.4% | heatloss 10.6% | rt x0.47
+v8_flat_voodoo  rpm  7500 thr 1.00 | T  478.3 Nm P  375.7 kW | VE 1.006 IMEPn 14.18 PMEP -1.12 FMEP 2.54 BMEP 11.64 bar | pmax  80.3 bar EVflowT 1371 K | BSFC  288 g/kWh BTE 29.2% | heatloss  9.8% | rt x0.39

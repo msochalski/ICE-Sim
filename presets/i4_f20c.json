@@ -1,0 +1,165 @@
+{
+ "id": "i4_f20c",
+ "name": "Honda F20C 2.0 inline-4",
+ "description": "High-revving four-cylinder with two cam profiles (VTEC)",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.087,
+  "stroke": 0.084,
+  "rod": 0.153,
+  "compression": 11.0,
+  "pinOffset": 0
+ },
+ "cylinders": [
+  {"bankAngle": 0, "firingAngle": 0, "bankIndex": 0, "axial": 0, "headerLength": 0.8, "collector": "col0"},
+  {"bankAngle": 0, "firingAngle": 540, "bankIndex": 0, "axial": 1, "headerLength": 0.8, "collector": "col0"},
+  {"bankAngle": 0, "firingAngle": 180, "bankIndex": 0, "axial": 2, "headerLength": 0.8, "collector": "col0"},
+  {"bankAngle": 0, "firingAngle": 360, "bankIndex": 0, "axial": 3, "headerLength": 0.8, "collector": "col0"}
+ ],
+ "valves": {
+  "intake": {
+   "count": 2,
+   "diameter": 0.036
+  },
+  "exhaust": {
+   "count": 2,
+   "diameter": 0.031
+  },
+  "profiles": [
+   {
+    "name": "high",
+    "intakeOpenBTDC": 38,
+    "intakeCloseABDC": 51,
+    "exhaustOpenBBDC": 68,
+    "exhaustCloseATDC": 35,
+    "intakeLift": 0.01265,
+    "exhaustLift": 0.01166
+   },
+   {
+    "name": "low",
+    "intakeOpenBTDC": 3,
+    "intakeCloseABDC": 48,
+    "exhaustOpenBBDC": 49,
+    "exhaustCloseATDC": 9,
+    "intakeLift": 0.0085,
+    "exhaustLift": 0.0082
+   }
+  ],
+  "floatRpm": 9600,
+  "switchRpm": 5800
+ },
+ "intake": {
+  "runnerLength": 0.245,
+  "runnerDiameter": 0.046,
+  "plenumVolume": 0.004,
+  "throttleDiameter": 0.062,
+  "noiseShare": 0.3,
+  "position": [0.35, 1.75, 0.7]
+ },
+ "headerDiameter": 0.042,
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "col0",
+   "to": "muffA0",
+   "length": 2.4,
+   "diameter": 0.063,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.063,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.055,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [0.45, -2.2, 0.3]
+  }
+ ],
+ "induction": {
+  "type": "na",
+  "chargeTemp": 300
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000.0,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.8767123287671234,
+  "injection": "port"
+ },
+ "combustion": {
+  "burnBase": 38,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 9
+ },
+ "limits": {
+  "idle": 850,
+  "redline": 8800,
+  "limiterRpm": 9000,
+  "limiter": "fuel"
+ },
+ "inertia": 0.14,
+ "reciprocatingMass": 0.6,
+ "frictionScale": 0.75,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-07,
+ "starter": {
+  "stallTorque": 170,
+  "freeRpm": 260,
+  "ringGearTeeth": 110
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [7500, 208]
+  ],
+  "power": [
+   [8300, 177]
+  ],
+  "source": "S23"
+ }
+}

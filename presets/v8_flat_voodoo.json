@@ -1,0 +1,218 @@
+{
+ "id": "v8_flat_voodoo",
+ "name": "Ford Voodoo 5.2 flat-plane V8",
+ "description": "Flat-plane V8, each bank fires like an inline-4",
+ "kind": "piston4",
+ "ignition": "si",
+ "geometry": {
+  "bore": 0.094,
+  "stroke": 0.093,
+  "rod": 0.1507,
+  "compression": 12.0,
+  "pinOffset": 0
+ },
+ "cylinders": [
+  {"bankAngle": -45, "firingAngle": 0, "bankIndex": 0, "axial": 0, "headerLength": 0.665, "collector": "col0"},
+  {"bankAngle": -45, "firingAngle": 540, "bankIndex": 0, "axial": 1, "headerLength": 0.665, "collector": "col0"},
+  {"bankAngle": -45, "firingAngle": 360, "bankIndex": 0, "axial": 2, "headerLength": 0.665, "collector": "col0"},
+  {"bankAngle": -45, "firingAngle": 180, "bankIndex": 0, "axial": 3, "headerLength": 0.665, "collector": "col0"},
+  {"bankAngle": 45, "firingAngle": 90, "bankIndex": 1, "axial": 0, "headerLength": 0.665, "collector": "col1"},
+  {"bankAngle": 45, "firingAngle": 630, "bankIndex": 1, "axial": 1, "headerLength": 0.665, "collector": "col1"},
+  {"bankAngle": 45, "firingAngle": 450, "bankIndex": 1, "axial": 2, "headerLength": 0.665, "collector": "col1"},
+  {"bankAngle": 45, "firingAngle": 270, "bankIndex": 1, "axial": 3, "headerLength": 0.665, "collector": "col1"}
+ ],
+ "valves": {
+  "intake": {
+   "count": 2,
+   "diameter": 0.0383
+  },
+  "exhaust": {
+   "count": 2,
+   "diameter": 0.0323
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 20.5,
+    "intakeCloseABDC": 46.5,
+    "exhaustOpenBBDC": 55,
+    "exhaustCloseATDC": 24,
+    "intakeLift": 0.014,
+    "exhaustLift": 0.014
+   }
+  ],
+  "floatRpm": 8700
+ },
+ "intake": {
+  "runnerLength": 0.345,
+  "runnerDiameter": 0.055,
+  "plenumVolume": 0.007,
+  "throttleDiameter": 0.087,
+  "noiseShare": 0.3,
+  "position": [0.35, 1.75, 0.7]
+ },
+ "headerDiameter": 0.0405,
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "col0",
+   "to": "muffA0",
+   "length": 2.4,
+   "diameter": 0.0695,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.0695,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.06,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [-0.6, -2.2, 0.3]
+  },
+  {
+   "id": "col1",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "mid1",
+   "type": "pipe",
+   "from": "col1",
+   "to": "muffA1",
+   "length": 2.4,
+   "diameter": 0.0695,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "muffA1",
+   "type": "volume",
+   "volume": 0.004,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "link1",
+   "type": "pipe",
+   "from": "muffA1",
+   "to": "muffB1",
+   "length": 0.25,
+   "diameter": 0.0695,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB1",
+   "type": "volume",
+   "volume": 0.01,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "tail1",
+   "type": "pipe",
+   "from": "muffB1",
+   "to": "out1",
+   "length": 0.5,
+   "diameter": 0.06,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out1",
+   "type": "outlet",
+   "position": [0.6, -2.2, 0.3]
+  }
+ ],
+ "induction": {
+  "type": "na",
+  "chargeTemp": 303
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000.0,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.8767123287671234,
+  "injection": "port"
+ },
+ "combustion": {
+  "burnBase": 40,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "ca50": 9
+ },
+ "limits": {
+  "idle": 850,
+  "redline": 8100,
+  "limiterRpm": 8250,
+  "limiter": "fuel"
+ },
+ "inertia": 0.2,
+ "reciprocatingMass": 0.62,
+ "frictionScale": 0.75,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-07,
+ "starter": {
+  "stallTorque": 300,
+  "freeRpm": 260,
+  "ringGearTeeth": 164
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [4750, 581]
+  ],
+  "power": [
+   [7500, 392]
+  ],
+  "source": "S25"
+ }
+}
