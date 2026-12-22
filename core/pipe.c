@@ -45,7 +45,7 @@ void net_step(PipeNet*restrict N){
   l0[n]=q0[n]=w0[n];l1[n]=q1[n]=w1[n];l2[n]=q2[n]=w2[n];l3[n]=q3[n]=w3[n];
   /* HLL flux at the face between cell i-1 and i */
   for(int i=1;i<=n;i++){
-    real G=g[i],gi=one/(G-one),rl=q0[i-1],ul=q1[i-1],pl=q2[i-1],rr=l0[i],ur=l1[i],pr=l2[i];
+    real G=g[i],gi=one/(G-one),rl=q0[i-1],ul=q1[i-1],pl=q2[i-1],rr=l0[i],ur=l1[i],pr=l2[i],yl=q3[i-1],yr=l3[i];
 #if REAL_IS_DOUBLE
     real cl=__builtin_sqrt(G*pl/rl),cr=__builtin_sqrt(G*pr/rr);
 #else
@@ -58,35 +58,36 @@ void net_step(PipeNet*restrict N){
     f0[i]=x0;
     f1[i]=(sr*(ml*ul+pl)-sl*(mr*ur+pr)+ss*(mr-ml))*iv;
     f2[i]=(sr*ul*(El+pl)-sl*ur*(Er+pr)+ss*(Er-El))*iv;
-    f3[i]=x0*(x0>zero?q3[i-1]:l3[i]);}
+    f3[i]=x0*(x0>zero?yl:yr);}
   /* The face right of a pipe's last cell borders its gap cell, the face right of the gap cell is the next pipe's left end.
    * The two boundary faces are therefore always different array entries. */
   for(int j=0;j<N->np;j++){const Pipe*p=&N->p[j];int a=p->s,b=p->s+p->n;
     for(int q=0;q<4;q++){N->F[q][a]=(real)p->f[0][q];N->F[q][b]=(real)p->f[1][q];}}
-  /* update with wall friction and heat transfer */
+  /* update with wall friction and heat transfer. 1e-18 keeps gas at rest from decaying into slow denormal numbers */
   const real*restrict kf=N->kf,*restrict kh=N->kh,*restrict Tw=N->Tw;const real Ri=(real)(1/RG);
   for(int i=0;i<n;i++){real K=k[i];
-    real R=r[i]+K*(f0[i]-f0[i+1]),M=m[i]+K*(f1[i]-f1[i+1]),e=E[i]+K*(f2[i]-f2[i+1]);
-    Y[i]+=K*(f3[i]-f3[i+1]);R=RMAX(R,(real)0.02);
+    real R=r[i]+K*(f0[i]-f0[i+1]),M=m[i]+K*(f1[i]-f1[i+1])+(real)1e-18,e=E[i]+K*(f2[i]-f2[i+1]);
+    Y[i]+=K*(f3[i]-f3[i+1])+(real)1e-18;R=RMAX(R,(real)0.02);
     real ri=one/R,u=M*ri,au=u<zero?-u:u,in=e-half*M*u,T=(g[i]-one)*RMAX(in,(real)1000)*ri*Ri;
-    r[i]=R;m[i]=M/(one+kf[i]*au);                             /* implicit friction. The lost kinetic energy stays as heat */
+    r[i]=R;m[i]=M/(one+kf[i]*RMAX(au,(real)PIPE_VISCOUS));                        /* implicit friction. The lost kinetic energy stays as heat */
     E[i]=e+kh[i]*R*(au+(real)8)*(Tw[i]-T);}
 }
 
 /* Velocities below are positive OUT of the pipe. Outgoing wave: p* + rho c v* = J.
  * Outflow: p* = p0. Inflow: isentropic acceleration from the reservoir, with an entry loss. */
-void pipe_reservoir(PipeNet*N,int ip,int end,double p0,double T0,double y0){
+double pipe_reservoir(PipeNet*N,int ip,int end,double p0,double T0,double y0){
   Pipe*p=&N->p[ip];double w[4];pipe_prim(N,end_cell(p,end),w);
   double g=p->g,gm=g-1,sg=end?1:-1,v=sg*w[1],c=m_sqrt(g*w[2]/w[0]),Z=w[0]*c,J=w[2]+Z*v,ps,vs,rs,ys;
   if(J>=p0){ps=p0;vs=(J-ps)/Z;rs=w[0]*m_pow(ps/w[2],1/g);double cs=m_sqrt(g*ps/rs);
     if(vs>cs){vs=cs;ps=dmax(p0,J-Z*vs);rs=w[0]*m_pow(ps/w[2],1/g);}ys=w[3];}
-  else{double c02=g*RG*T0,B=gm/2*ENTRY_LOSS_K/c02,vm=m_sqrt(c02*2/(g+1)),V=dmin((p0-J)/Z,vm);
+  else{double c02=g*RG*T0,B=gm/2*ENTRY_LOSS_K/c02,vm=m_sqrt(c02*2/(g+1)),a=p0*g*ENTRY_LOSS_K/2/c02,
+      V=dmin(vm,(m_sqrt(Z*Z+4*a*(p0-J))-Z)/(2*a));            /* start from the small-velocity (quadratic) solution */
     for(int it=0;it<6;it++){                                   /* Newton on p0*(1-B V^2)^(g/(g-1)) = J + Z V */
       double q=dmax(0.05,1-B*V*V),t=m_pow(q,1/gm),P=p0*t*q,dP=-p0*g*ENTRY_LOSS_K*V/c02*t;
-      double Vn=clampd(V-(P-J-Z*V)/(dP-Z),0,vm),dV=m_abs(Vn-V);V=Vn;if(dV<1e-7)break;}
+      double Vn=clampd(V-(P-J-Z*V)/(dP-Z),0,vm),dV=m_abs(Vn-V);V=Vn;if(dV<1e-3)break;}
     double q=dmax(0.05,1-gm/2*V*V/c02),qk=dmax(0.05,1-B*V*V);
     ps=p0*m_pow(qk,g/gm);rs=ps/(RG*T0*q);vs=-V;ys=y0;}
-  double u=sg*vs,*f=p->f[end];f[0]=rs*u;f[1]=rs*u*u+ps;f[2]=u*(g/gm*ps+0.5*rs*u*u);f[3]=f[0]*ys;
+  double u=sg*vs,*f=p->f[end];f[0]=rs*u;f[1]=rs*u*u+ps;f[2]=u*(g/gm*ps+0.5*rs*u*u);f[3]=f[0]*ys;return vs;
 }
 
 void pipe_massflow(PipeNet*N,int ip,int end,double jf,double T,double y){

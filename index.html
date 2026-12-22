@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ICE-Sim engine test bench</title>
+<meta name="claude:search" content="A real-time combustion engine simulator that runs in the browser. Pick one of five engines, start it, press the throttle and listen: exhaust, intake and mechanical sound are computed live from the gas flow in the pipes. Red test-bench page with a large white rev counter and a live sound spectrum.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="./ui/style.css">
+</head>
+<body>
+<main>
+  <section class="bench">
+    <header>
+      <h1>Engine test bench</h1>
+      <label class="pick" for="engine">Engine<select id="engine"></select></label>
+      <p id="about"></p>
+    </header>
+    <div class="dial"><svg id="dial" viewBox="0 0 400 400" role="img" aria-label="Rev counter"></svg></div>
+    <div class="drive">
+      <div class="keys">
+        <button id="start" class="go" type="button">Start engine</button>
+        <button id="stop" type="button" disabled>Switch off</button>
+      </div>
+      <label class="throttle" for="pedal"><span>Throttle <output id="pedalOut">0%</output></span><input id="pedal" type="range" min="0" max="100" step="0.5" value="0"></label>
+      <button id="floor" type="button">Hold for full throttle</button>
+      <label class="check"><input id="latch" type="checkbox"> Throttle stays where I leave it</label>
+      <div class="modes" role="radiogroup" aria-label="Load">
+        <label><input type="radio" name="mode" value="0" checked> Free revving</label>
+        <label><input type="radio" name="mode" value="1"> Dyno holds the speed</label>
+      </div>
+      <label class="target" for="target" hidden><span>Dyno speed <output id="targetOut">3000 rpm</output></span><input id="target" type="range" min="1000" max="8000" step="50" value="3000"></label>
+      <p class="hint">Keyboard: E starts and stops, Space is full throttle, up and down arrows move the pedal.</p>
+    </div>
+  </section>
+
+  <section class="readouts" aria-label="Measurements"><dl id="stats"></dl></section>
+
+  <section class="sound">
+    <div class="chart">
+      <h2>Sound spectrum</h2>
+      <p>Red marks show the engine orders, which are events per crank turn. Point at the curve to read it.</p>
+      <canvas id="spectrum" height="260" aria-label="Live sound spectrum"></canvas>
+      <p id="read" aria-live="off">&nbsp;</p>
+    </div>
+    <form class="mix" onsubmit="return false">
+      <h2>What you hear</h2>
+      <label for="volume"><span>Volume</span><input id="volume" type="range" min="0" max="100" value="50"></label>
+      <label for="exhaust"><span>Exhaust</span><input id="exhaust" type="range" min="0" max="150" value="100"></label>
+      <label for="intake"><span>Intake</span><input id="intake" type="range" min="0" max="150" value="100"></label>
+      <label for="mechanical"><span>Mechanical</span><input id="mechanical" type="range" min="0" max="150" value="100"></label>
+      <label for="listener"><span>Listen from</span><select id="listener"><option value="behind">Behind the car</option><option value="side">Beside the car</option><option value="front">In front of the car</option><option value="bay">Over the open engine bay</option><option value="cabin">Driver's seat</option></select></label>
+      <label for="surroundings"><span>Surroundings</span><select id="surroundings"><option value="open">Open field</option><option value="street" selected>Street</option><option value="garage">Garage</option></select></label>
+      <label for="quality"><span>Detail</span><select id="quality"><option value="0">Normal, 48 kHz</option><option value="1">High, 96 kHz (fast computer)</option><option value="-1">Light, for slow devices</option></select></label>
+      <label class="check"><input id="small" type="checkbox"> I use phone or laptop speakers</label>
+      <label class="check"><input id="variation" type="checkbox" checked> Cycles vary a little, like in a real engine</label>
+    </form>
+  </section>
+  <footer><p id="health">Sound starts when you press Start engine. Begin with a low volume.</p></footer>
+</main>
+<script type="module" src="./ui/main.ts"></script>
+</body>
+</html>

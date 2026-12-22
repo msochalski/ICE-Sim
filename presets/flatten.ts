@@ -9,7 +9,7 @@ export function flattenPreset(p: EnginePreset): Float64Array {
   const { errors } = validatePreset(p);
   if (errors.length) throw new Error(`Preset ${p.id}: ${errors.join("; ")}`);
   const x: number[] = [MAGIC, VERSION], g = p.geometry, ci = p.ignition === "ci";
-  const vols = p.exhaust.filter(e => e.type === "volume" || e.type === "catalyst");
+  const vols = p.exhaust.flatMap(e => (e.type === "volume" || e.type === "catalyst" ? [e] : []));
   const pipes = p.exhaust.filter(e => e.type === "pipe"), turbines = p.exhaust.filter(e => e.type === "turbine");
   const outs = p.exhaust.filter(e => e.type === "outlet");
   const vol = (id: string) => vols.findIndex(v => v.id === id);

@@ -7,6 +7,7 @@
 #define MAXCELL 2048
 #define MAXPIPE 48
 #define PIPE_FRICTION 0.03    /* -  Darcy friction factor [T] */
+#define PIPE_VISCOUS  13.0    /* m/s  small waves lose energy in the boundary layer as if the gas moved at this speed: (2/D)*sqrt(pi*f*nu) at 50 Hz */
 #define PIPE_HEAT     1.5     /* -  wall heat transfer relative to the Reynolds analogy [T] */
 #define ENTRY_LOSS_K  1.3     /* -  1 + entry loss coefficient for flow into a pipe end */
 #define END_CORR      0.6     /* -  open end correction in radii */
@@ -27,8 +28,8 @@ INL void pipe_prim(const PipeNet*N,int i,double*w){double r=N->r[i],u=N->m[i]/r;
   w[2]=dmax(500,(N->g[i]-1)*(N->E[i]-0.5*r*u*u));w[3]=N->Y[i]/r;}
 /* end: 0 = left, 1 = right */
 INL int end_cell(const Pipe*p,int end){return end?p->s+p->n-1:p->s;}
-/* Characteristic boundary to a reservoir at rest. Reflects waves the way a real pipe end does. */
-void pipe_reservoir(PipeNet*N,int ip,int end,double p0,double T0,double y0);
+/* Characteristic boundary to a reservoir at rest. Reflects waves the way a real pipe end does. Returns the gas speed out of the pipe [m/s]. */
+double pipe_reservoir(PipeNet*N,int ip,int end,double p0,double T0,double y0);
 /* Boundary with a prescribed mass flux jf [kg/s/m2, positive to the right], temperature and composition */
 void pipe_massflow(PipeNet*N,int ip,int end,double jf,double T,double y);
 double net_mass(const PipeNet*N);

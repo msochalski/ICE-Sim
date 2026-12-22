@@ -1,1 +1,21 @@
-{"type":"module"}
+{
+  "name": "ice-sim",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "description": "Real-time internal combustion engine simulator. Sound, numbers and animation come from one physics state.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "wasm": "sh core/build-wasm.sh",
+    "test": "npm run test:core && npm run test:sound",
+    "test:core": "node tools/test-core.ts",
+    "test:sound": "node --test --test-concurrency=true tools/test/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

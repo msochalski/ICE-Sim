@@ -44,7 +44,7 @@
   "runnerDiameter": 0.034,
   "plenumVolume": 0.003,
   "throttleDiameter": 0.055,
-  "noiseShare": 0.3,
+  "noiseShare": 0.03,
   "position": [0.35, 1.75, 0.7]
  },
  "headerDiameter": 0.032,

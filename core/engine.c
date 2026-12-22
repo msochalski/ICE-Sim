@@ -117,7 +117,7 @@ void engine_step(Engine*e){
   for(int i=0;i<c->npipe;i++){const ExPipeCfg*p=&c->pipe[i];int ip=2*e->nc+i;
     for(int end=0;end<2;end++){int k=end?p->to:p->from,ix=end?p->toIx:p->fromIx;
       if(k==END_VOLUME)pipe_volume(N,ip,end,&e->v[ix+1]);
-      else if(k==END_OUTLET){pipe_reservoir(N,ip,end,PATM,TATM,0);const Pipe*q=&N->p[ip];double s=(end?1:-1)*q->A,o=s*q->f[end][0],w[4];
+      else if(k==END_OUTLET){e->velOut[ix]=pipe_reservoir(N,ip,end,PATM,TATM,0);const Pipe*q=&N->p[ip];double s=(end?1:-1)*q->A,o=s*q->f[end][0],w[4];
         pipe_prim(N,end_cell(q,end),w);e->mdotOut[ix]+=o;e->jet[ix]+=w[0]*w[1]*w[1]*q->A;t->massOut+=o*dt;}
       else pipe_massflow(N,ip,end,0,300,0);}}
   for(int i=0;i<c->nori;i++){const OrificeCfg*o=&c->ori[i];Vol*a=&e->v[o->a+1],*b=&e->v[o->b+1];double Ta=vol_T(a),Tb=vol_T(b);
@@ -133,7 +133,8 @@ void engine_step(Engine*e){
   double Tf=e->fmep*1e5*Vt/(4*PI);
   double wfree=c->stRpm*PI/30;e->Tstart=0;
   if(e->k.starter&&w<wfree){e->Tstart=c->stT*(1-dmax(w,0)/wfree);e->Je+=STARTER_J*c->stT;}   /* one-way clutch: only pushes */
-  if(e->k.mode==MODE_DYNO){double er=w-e->k.target*PI/30;e->dynoI+=c->J*DYNO_BW*DYNO_BW*er*dt;e->Tload=2*c->J*DYNO_BW*er+e->dynoI;}
+  /* the dyno takes hold once the engine runs and lets go when it is switched off */
+  if(e->k.mode==MODE_DYNO&&(!e->k.managed||(e->k.ignition&&!e->u.autoStart&&w>0))){double er=w-e->k.target*PI/30;e->dynoI+=c->J*DYNO_BW*DYNO_BW*er*dt;e->Tload=2*c->J*DYNO_BW*er+e->dynoI;}
   else{e->Tload=0;e->dynoI=0;}
   if(e->k.mode!=MODE_FIXED)e->w=crank_step(w,e->Tgas+e->Tstart-e->Tload,Tf,e->Je,dt);
   t->Wfric+=Tf*m_abs(w)*dt;t->t+=dt;t->deg+=m_abs(dth);e->steps++;

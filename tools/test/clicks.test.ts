@@ -1,0 +1,27 @@
+// Spec test 13: no clicks on start, stop, preset change, listener change, sound gap. A click is a sample step far above what the running engine makes itself.
+import test from "node:test"; import assert from "node:assert/strict";
+import { newCore, preset } from "../lib.ts"; import { Mixer, DEFAULT_MIX, type MixSettings } from "../../audio/mixer.ts"; import { Player } from "../../audio/player.ts"; import { RING, ringWrite } from "../../audio/ring.ts"; import { NLAY, type Core } from "../../sim/core.ts";
+const B = 128, FS = 48000;
+class Rig { // the same chain as the app: core, ring, player with mixer
+  c!: Core; player = new Player(FS); data = new Float32Array(RING * NLAY); w = 0; out: number[] = []; pend: (() => void) | null = null; L = new Float32Array(B); R = new Float32Array(B);
+  static async make(id: string) { const r = new Rig(); r.c = await newCore(); r.c.load(preset(id), FS); r.c.fadeTo(1); return r; }
+  run(s: number, gap = false) { for (let i = 0; i < s * FS; i += B) { if (!gap) { this.c.render(B); ringWrite(this.data, this.w, this.c.layers, B); this.w += B; if (this.pend && this.c.fade === 0) { this.pend(); this.pend = null; } }
+    this.player.play(this.data, this.w - (gap ? 0 : B), gap ? 0 : B, this.L, this.R); this.out.push(...this.L); } }
+  swap(id: string) { this.pend = () => { this.c.control("ignition", 0); this.c.load(preset(id), FS); this.c.fadeTo(1); }; this.c.fadeTo(0); }
+  start() { this.c.control("ignition", 1); this.c.control("starter", 1); }
+  mix(m: Partial<MixSettings>) { this.player.mixer.set({ ...DEFAULT_MIX, ...m }); }
+}
+const step = (x: number[], a: number, b: number) => { let m = 0; for (let i = Math.max(1, Math.floor(a * FS)); i < Math.min(x.length, b * FS); i++) m = Math.max(m, Math.abs(x[i] - x[i - 1])); return m; };
+for (const id of ["i4_f20c", "v8_cross_ls3", "i4_diesel"]) test(`${id}: events do not click`, async t => {
+  const r = await Rig.make(id), marks: [string, number][] = [], now = () => r.out.length / FS, mark = (n: string) => marks.push([n, now()]);
+  r.run(0.3); const quiet = r.out.reduce((q, v) => Math.max(q, Math.abs(v)), 0); t.diagnostic(`peak before the start ${quiet.toExponential(1)}`); assert.ok(quiet < 1e-3, `not silent before the start: ${quiet}`);
+  mark("starter"); r.start(); r.run(3); r.c.control("pedal", 0.6); r.run(1.2); const a = now(); r.run(0.5); const normal = step(r.out, a, now());
+  mark("listener"); r.mix({ listener: "bay" }); r.run(0.4); mark("room"); r.mix({ listener: "bay", surroundings: "garage" }); r.run(0.4); r.mix({}); r.run(0.4);
+  mark("gap in the sound"); r.run(0.02, true); mark("after the gap"); r.run(0.4);
+  mark("engine change at speed"); r.swap("v8_flat_voodoo"); r.run(0.5); r.start(); r.run(2); mark("key off"); r.c.control("ignition", 0); r.run(4.5);
+  t.diagnostic(`largest step while running ${normal.toFixed(3)}; ` + marks.map(([n, s]) => `${n} ${step(r.out, s - 0.005, s + 0.08).toFixed(3)}`).join(", "));
+  for (const [n, s] of marks) { // what the engine itself does just before and just after the event sets the scale
+    const got = step(r.out, s - 0.005, s + 0.08), own = Math.max(step(r.out, s - 0.4, s - 0.005), step(r.out, s + 0.08, s + 0.4)); assert.ok(got <= Math.max(own * 1.25, 0.05), `${n}: step ${got.toFixed(3)}, running ${own.toFixed(3)}`); }
+  assert.ok(Math.max(...r.out.slice(-FS / 4).map(Math.abs)) < 0.01, "silent after the stop"); assert.ok(r.out.every(v => Number.isFinite(v) && Math.abs(v) <= 0.95), "stays below the limiter ceiling");
+});
+test("limiter holds the ceiling at full volume", async () => { const r = await Rig.make("v8_cross_ls3"); r.mix({ volume: 1, listener: "side" }); r.start(); r.run(1.5); r.c.control("pedal", 1); r.run(2); const m = r.out.reduce((q, v) => Math.max(q, Math.abs(v)), 0); assert.ok(m <= 0.95 && m > 0.3, `peak ${m.toFixed(3)}`); });

@@ -20,7 +20,7 @@ typedef struct{
   int nc,np;PipeNet N;Vol v[MAXVOL];Cyl cy[MAXCYL];            /* v[0] is the intake plenum, v[1..] the exhaust volumes */
   double th,dth,w,Je,Tgas,Tload,Tstart,dynoI,B02;              /* crank angle deg, step deg, speed rad/s */
   double boost,psrc;
-  double mdotIn,mdotOut[MAXOUT],jet[MAXOUT];                   /* throttle and outlet mass flow kg/s, outlet momentum flow N */
+  double mdotIn,mdotOut[MAXOUT],jet[MAXOUT],velOut[MAXOUT];    /* throttle and outlet mass flow kg/s, outlet momentum flow N, outlet gas speed m/s */
   double fmep;Rng rng;Totals tot,last;Stats s;long steps;
   int noHeat,noValves,noBurn;                                  /* test switches */
 }Engine;
