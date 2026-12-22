@@ -16,13 +16,17 @@ typedef struct{
   double F,film,est,lam;int out;                               /* unburned fuel in the cylinder kg, fuel film in the port kg, intake pressure Pa and then the expected air kg, real lambda of this cycle; out = the exhaust valve has opened */
   double lp0,Tu0,kn,knLast,ret,ring,ringV,ringA,ringB;int knock;   /* knock: state at intake closing, integral, its last result, timing taken back deg, ringing pressure Pa; knock = 1 since it happened */
   double liftI,liftE,flowI,flowE;                              /* for sound, graphics and tests */
+  double mp,inj,wait,prem,late;int lit;                        /* diesel: pilot kg, injected so far kg, ignition delay integral, prepared fuel kg, start of the pilot deg */
+  double lk[4];                                                /* rotary: mass, energy, burned gas and fuel that arrive past the apex seals, per second */
 }Cyl;
+/* two-stroke: the crankcase under the piston, a pump. x = reed opening 0..1, v its speed, flowR = flow through it kg/s */
+typedef struct{double m,E,Y,F,V,V0,p,T,x,v,flowR,hEx,hLow,hTr,valve,del,sum;}Case;   /* h = piston travel at which a port opens, valve = exhaust valve 0 low .. 1 high, del = fresh gas pumped over per turn */
 /* running totals since engine_init (or since the caller cleared them) */
 typedef struct{double t,deg,W,Wpump,air,fuel,Q,Tex,mex,pmax,massIn,massOut,massFuel,Wfric,comp,Wsc,knockSum,lam;long npmax,nknock,nmiss,nlam;}Totals;
 typedef struct{double rpm,torque,power,imep,pmep,fmep,bmep,ve,pmax,texh,bsfc,bte,heat,map,fuelRate,resid,afr,drive,knock;}Stats;
 typedef struct{
   Cfg c;Controls k;Ecu u;Geo g;double fs,dt;
-  int nc,np;PipeNet N;Vol v[MAXVOL];Cyl cy[MAXCYL];            /* v[0] is the intake plenum, v[1..] the exhaust volumes */
+  int nc,np;PipeNet N;Vol v[MAXVOL];Cyl cy[MAXCYL];Case cs[MAXCYL];double pf[MAXCYL][7];            /* v[0] is the intake plenum, v[1..] the exhaust volumes */
   double th,dth,w,Je,Tgas,Tload,Tstart,dynoI,B02;              /* crank angle deg, step deg, speed rad/s */
   Air a;double boost,psrc;                                     /* boost = gauge pressure in front of the throttle, or in the plenum behind a supercharger [bar] */
   double mdotIn,mdotOut[MAXOUT],jet[MAXOUT],velOut[MAXOUT];    /* throttle and outlet mass flow kg/s, outlet momentum flow N, outlet gas speed m/s */
@@ -32,6 +36,10 @@ typedef struct{
 }Engine;
 void engine_init(Engine*e,const Cfg*c,double fs,double dx);
 void engine_step(Engine*e);
+double port_area(const Cfg*c,double th,double rpm,int exhaust,double*open);   /* rotary.c: effective area m2, share of the ports that is open */
+void apex_leak(Engine*e);
+double port_two(const Engine*e,double th,int exhaust);void case_init(Engine*e,int i);                                /* twostroke.c */
+void cylinder_two(Engine*e,int i,double dth,double dt);
 void air_step(Engine*e,double throttleArea,double demand);        /* turbo.c */
 void turbine_step(Engine*e,const OrificeCfg*o,Vol*a,Vol*b);
 void air_finish(Engine*e);

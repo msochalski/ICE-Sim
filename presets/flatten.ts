@@ -2,7 +2,7 @@
 import type { EnginePreset } from "./schema.ts";
 import { validatePreset } from "./schema.ts";
 
-const MAGIC = 1129466181, VERSION = 4;
+const MAGIC = 1129466181, VERSION = 5;
 const PORT_CELLS = 1; // cell size of exhaust pipes relative to the engine's
 
 export function flattenPreset(p: EnginePreset): Float64Array {
@@ -15,12 +15,14 @@ export function flattenPreset(p: EnginePreset): Float64Array {
   const vol = (id: string) => vols.findIndex(v => v.id === id);
   const end = (id: string) => (vol(id) >= 0 ? [0, vol(id)] : [1, outs.findIndex(o => o.id === id)]);
 
-  x.push(p.cylinders.length, +ci, g.bore, g.stroke, g.rod, g.compression, g.pinOffset ?? 0);
-  for (const c of p.cylinders) x.push(c.firingAngle, c.bankAngle, c.bankIndex, vol(c.collector), c.axial, c.headerLength);
+  const rot = p.rotary, two = p.twoStroke, turn = rot ? 2 / 3 : 1; // chamber degrees per degree of the shaft, see core/crank.h
+  const chambers = rot ? p.cylinders.flatMap((c, r) => [0, 1, 2].map(k => ({ ...c, firingAngle: ((c.firingAngle + 360 * k) % 1080) * turn, axial: r }))) : p.cylinders;
+  x.push(chambers.length, +ci, rot ? 1 : two ? 2 : 0, g.bore, g.stroke, g.rod, g.compression, g.pinOffset ?? 0);
+  for (const c of chambers) x.push(c.firingAngle, c.bankAngle, c.bankIndex, vol(c.collector), c.axial, c.headerLength);
   const v = p.valves;
-  x.push(p.headerDiameter, v.intake.count, v.exhaust.count, v.intake.diameter, v.exhaust.diameter, v.switchRpm ?? 0);
+  x.push(p.headerDiameter, v.intake.count, v.exhaust.count, v.intake.diameter, v.exhaust.diameter, two ? (two.exhaust.opensLow ? two.exhaust.switchRpm ?? 0 : 0) : v.switchRpm ?? 0);
   for (const c of [v.profiles[0], v.profiles[1] ?? v.profiles[0]])
-    x.push(c.intakeOpenBTDC, c.intakeCloseABDC, c.exhaustOpenBBDC, c.exhaustCloseATDC, c.intakeLift, c.exhaustLift);
+    x.push(c.intakeOpenBTDC * turn, c.intakeCloseABDC * turn, c.exhaustOpenBBDC * turn, c.exhaustCloseATDC * turn, c.intakeLift, c.exhaustLift);
   const i = p.intake;
   x.push(i.runnerLength, i.runnerDiameter, i.plenumVolume, i.throttleDiameter, i.noiseShare);
   x.push(vols.length); for (const e of vols) x.push(e.volume, e.gamma, e.initTemp, 1);
@@ -34,11 +36,16 @@ export function flattenPreset(p: EnginePreset): Float64Array {
   for (const q of st) x.push(["turbo", "centrifugal", "roots", "screw"].indexOf(q.type), place(q.from), place(q.to), q.inertia, q.efficiency, q.wheelRadius ?? 0, q.ductArea ?? 0, q.ductLength ?? 1, q.intercooler?.effectiveness ?? 0, q.intercooler?.loss ?? 0,
     q.turbineRadius ?? 0, q.turbineEfficiency ?? 0.7, q.ratio ?? 0, q.displacement ?? 0, q.lobes ?? 0, q.leakArea ?? 0, q.bypassArea ?? 0, q.assist ?? 0, q.onRpm ?? 0, q.offRpm ?? 0);
   x.push(["none", "recirculate", "vent"].indexOf(b.relief?.type ?? "none"), b.relief?.area ?? 0, b.relief?.openAt ?? 0);
-  x.push(p.fuel.stoichAFR * p.fuel.lambdaFull, p.fuel.stoichAFR, p.fuel.lhv, p.wallTemp, p.fuel.octane ?? 95, p.fuel.latent ?? 350e3 /* J/kg, petrol */, p.combustion.holdOut ?? 1, (p.combustion.later ?? []).length, ...(p.combustion.later ?? []).flat());
+  x.push(p.fuel.stoichAFR * p.fuel.lambdaFull, p.fuel.stoichAFR, p.fuel.lhv, p.wallTemp, p.fuel.octane ?? 95, p.fuel.latent ?? 350e3 /* J/kg, petrol */, p.combustion.holdOut ?? 1, (p.combustion.later ?? []).length, ...(p.combustion.later ?? []).flatMap(q => [q[0], q[1] * turn]));
   const c = p.combustion;
-  x.push(ci ? c.startOfCombustion! : c.ca50!, c.burnBase, c.burnPerKrpm, c.variation, p.frictionScale, p.inertia, p.reciprocatingMass);
+  x.push((ci ? c.startOfCombustion! : c.ca50!) * turn, c.burnBase * turn, c.burnPerKrpm * turn, c.variation, p.frictionScale, p.inertia, p.reciprocatingMass);
   x.push(p.limits.idle, p.limits.redline, p.limits.limiterRpm, +(p.limits.limiter === "spark"));
   x.push(p.starter.stallTorque, p.starter.freeRpm, +(p.fuel.injection === "direct"), p.starter.ringGearTeeth, p.timingChainTeeth, p.ringLeakArea);
+  x.push(rot?.heat ?? 1, rot?.burned ?? 1, rot?.eccentricity ?? 0, rot?.radius ?? 0, rot?.width ?? 0, rot?.apexGap ?? 0, rot?.ports.length ?? 0);
+  for (const q of rot?.ports ?? []) x.push(+(q.side === "exhaust"), ...(q.side === "intake" ? [360 + q.opens * turn, 540 + q.closes * turn] : [180 - q.opens * turn, 360 - q.closes * turn]), q.area, q.ramp * turn, q.onRpm ?? 0);
+  x.push(...(two ? [two.exhaust.opens, two.exhaust.opensLow ?? two.exhaust.opens, two.exhaust.width, two.transfer.opens, two.transfer.width, two.crankcaseCompression, two.reed.area, two.reed.frequency, two.reed.fullAt, two.scavenging] : [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]));
+  x.push(two?.pipe.length ?? 0, ...(two?.pipe ?? []).flatMap(q => [q.length, q.from, q.to]), two ? 0.7 /* a tuned pipe needs finer cells. At 0.5 the hottest gas crosses more than one cell per step and the calculation fails */ : 1);
+  const inj = p.diesel; x.push(...(inj ? [inj.duration, inj.pilot, inj.pilotLead, inj.start, inj.advancePerKrpm, inj.mixing] : [0, 0, 0, 0, 0, 0]));
   x.push(0.6 /* open end correction in radii, spec 12 test 4 */, MAGIC);
   return Float64Array.from(x);
 }

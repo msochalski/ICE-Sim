@@ -1,0 +1,301 @@
+{
+ "id": "i6_d13k",
+ "name": "Volvo D13K 12.8 truck diesel",
+ "description": "Heavy truck engine: 500 hp, 2500 Nm, and it never turns faster than a car engine at a gentle cruise",
+ "kind": "piston4",
+ "ignition": "ci",
+ "diesel": {
+  "duration": 0.0024,
+  "pilot": 0.000006,
+  "pilotLead": 0.0016,
+  "start": 2,
+  "advancePerKrpm": 4,
+  "mixing": 0.0008
+ },
+ "geometry": {
+  "bore": 0.131,
+  "stroke": 0.158,
+  "rod": 0.2675,
+  "compression": 18,
+  "pinOffset": 0
+ },
+ "cylinders": [
+  {
+   "bankAngle": 0,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.22,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 480,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.22,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 240,
+   "bankIndex": 0,
+   "axial": 2,
+   "headerLength": 0.22,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 600,
+   "bankIndex": 0,
+   "axial": 3,
+   "headerLength": 0.22,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 120,
+   "bankIndex": 0,
+   "axial": 4,
+   "headerLength": 0.22,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 360,
+   "bankIndex": 0,
+   "axial": 5,
+   "headerLength": 0.22,
+   "collector": "col0"
+  }
+ ],
+ "headerDiameter": 0.055,
+ "valvetrain": "sohc",
+ "valves": {
+  "intake": {
+   "count": 2,
+   "diameter": 0.045
+  },
+  "exhaust": {
+   "count": 2,
+   "diameter": 0.042
+  },
+  "profiles": [
+   {
+    "name": "main",
+    "intakeOpenBTDC": 10,
+    "intakeCloseABDC": 25,
+    "exhaustOpenBBDC": 45,
+    "exhaustCloseATDC": 12,
+    "intakeLift": 0.013000000000000001,
+    "exhaustLift": 0.014
+   }
+  ],
+  "floatRpm": 2450
+ },
+ "intake": {
+  "runnerLength": 0.25,
+  "runnerDiameter": 0.06,
+  "plenumVolume": 0.014,
+  "throttleDiameter": 0.11,
+  "noiseShare": 0.04,
+  "position": [
+   0.35,
+   1.75,
+   0.7
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "cat0",
+   "type": "catalyst",
+   "volume": 0.0015,
+   "gamma": 1.33,
+   "initTemp": 800
+  },
+  {
+   "id": "turbine0",
+   "type": "turbine",
+   "from": "col0",
+   "to": "cat0",
+   "effectiveArea": 0.001617,
+   "tempRatio": 0.93,
+   "stage": "turbo0",
+   "area": 0.001907,
+   "wastegateArea": 0,
+   "minArea": 0.0004335
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.012,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.03,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "cat0",
+   "to": "muffA0",
+   "length": 2.4,
+   "diameter": 0.1243,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.1243,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.1094,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    0.45,
+    -2.2,
+    0.3
+   ]
+  }
+ ],
+ "induction": {
+  "type": "turbo",
+  "chargeTemp": 318,
+  "boostCurve": [
+   [
+    700,
+    1.999
+   ],
+   [
+    980,
+    1.999
+   ],
+   [
+    1270,
+    2.179
+   ],
+   [
+    1530,
+    2.068
+   ],
+   [
+    1800,
+    1.67
+   ]
+  ],
+  "charge": [
+   {
+    "id": "charge",
+    "volume": 0.0222
+   }
+  ],
+  "stages": [
+   {
+    "id": "turbo0",
+    "type": "turbo",
+    "from": "air",
+    "to": "charge",
+    "inertia": 0.0000524,
+    "efficiency": 0.75,
+    "wheelRadius": 0.0327,
+    "ductArea": 0.00494,
+    "ductLength": 1.2,
+    "turbineRadius": 0.0295,
+    "turbineEfficiency": 0.7,
+    "intercooler": {
+     "effectiveness": 0.75,
+     "loss": 21900
+    }
+   }
+  ],
+  "throttle": {
+   "from": "charge",
+   "to": "plenum"
+  }
+ },
+ "fuel": {
+  "type": "diesel",
+  "lhv": 42700000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 1.6,
+  "injection": "direct"
+ },
+ "combustion": {
+  "burnBase": 42,
+  "burnPerKrpm": 5,
+  "variation": 1,
+  "startOfCombustion": 2,
+  "ca50": 14
+ },
+ "limits": {
+  "idle": 600,
+  "redline": 2100,
+  "limiterRpm": 2300,
+  "limiter": "fuel"
+ },
+ "inertia": 3.2,
+ "reciprocatingMass": 1.779,
+ "frictionScale": 0.9,
+ "wallTemp": 450,
+ "ringLeakArea": 1.5e-7,
+ "starter": {
+  "stallTorque": 2555,
+  "freeRpm": 260,
+  "ringGearTeeth": 168
+ },
+ "timingChainTeeth": 22,
+ "reference": {
+  "torque": [
+   [
+    980,
+    2500
+   ],
+   [
+    1270,
+    2500
+   ]
+  ],
+  "power": [
+   [
+    1530,
+    368
+   ],
+   [
+    1800,
+    368
+   ]
+  ],
+  "source": "Volvo Trucks, FH specifications and D13K500 fact sheet: 368 kW at 1530 to 1800 rpm, 2500 Nm at 980 to 1270 rpm, 131 x 158 mm, 18.0:1, common rail, four valves, overhead camshaft. [K]: valves, cams, rod, injection, turbo, inertia"
+ }
+}

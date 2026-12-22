@@ -1,4 +1,5 @@
 import { GROUPS, PRESETS } from "../presets/index.ts";
+import { chambers, turnsPerCycle } from "../presets/chambers.ts";
 import { SimClient } from "../sim/client.ts";
 import type { MixSettings } from "../audio/mixer.ts";
 import { Dial } from "./dial.ts";
@@ -26,8 +27,8 @@ const stage = new Stage(sim), measure = new Measure(sim), control = new ControlP
 const tuning = new TuningPanel(f => sim.tune(f));
 function show() {
   stage.engine(preset); measure.engine(preset); dyno.engine(preset); boost.engine(preset); control.engine(preset);
-  tuning.engine(preset.id, preset.fuel.injection === "direct", !!preset.induction.stages?.length);
-  $<HTMLElement>("about").textContent = `${preset.description}.`; dial.scale(preset.limits.redline, preset.limits.limiterRpm);
+  tuning.engine(preset);
+  $<HTMLElement>("about").textContent = `${preset.description}.${preset.kind === "wankel" ? " The picture pulls the rotors apart along the shaft, so you can see all of them." : ""}`; dial.scale(preset.limits.redline, preset.limits.limiterRpm);
   target.min = String(Math.ceil((preset.limits.idle + 100) / 50) * 50); target.max = String(preset.limits.redline); if (+target.value > preset.limits.redline) target.value = String(preset.limits.redline); setTarget();
 }
 function setPedal(x: number) { pedal.value = String(x); $<HTMLElement>("pedalOut").textContent = `${Math.round(x)}%`; sim.control("pedal", x / 100); }
@@ -74,7 +75,7 @@ show(); sendMix(); let tick = 0;
 function frame(now = performance.now()) {
   sim.update(); stage.frame(now); measure.frame(now, stage.table, stage.shownAngle); boost.frame(now); control.frame(now); const state = sim.state;
   dial.set(v("rpm"), Math.max(0, Math.round((v("state") === 3 ? v("cycleRpm") : v("rpm")) / 10) * 10), v("cut") === 1 && state === "Running" ? "Rev limiter" : state);
-  spec.draw(sim.analyser, v("rpm"), preset.cylinders.length);
+  spec.draw(sim.analyser, v("rpm"), chambers(preset).length * 2 / turnsPerCycle(preset));
   if (tick++ % 8 === 0) {
     measure.numbers(); dyno.frame();
     const running = state === "Running" || state === "Cranking"; if (!starting) start.disabled = running; stop.disabled = !(wanted || running);

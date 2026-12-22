@@ -18,7 +18,7 @@ function surgeLimit(p: EnginePreset, rpm: number): number {
 export function matchBoost(c: Core, p0: EnginePreset, progress: (x: number) => void = () => {}, keepCurve = false, spool?: [number, number] /* rpm and Nm the turbine must reach, if lower than the first published point */): MatchResult {
   const p = structuredClone(p0), t = targets(p), curve: [number, number][] = [], notes: string[] = [], points: MatchResult["points"] = [], ind = p.induction;
   const turbines = p.exhaust.filter(e => e.type === "turbine"), scale = (k: number, gate: number) => turbines.forEach((e, i) => { const q = p0.exhaust.filter(x => x.type === "turbine")[i]; e.area = +(q.area! * k).toPrecision(4); if (q.minArea) e.minArea = +(q.minArea * k).toPrecision(4); e.wastegateArea = +(q.wastegateArea! * gate).toPrecision(3); });
-  const g = p.geometry, litres = Math.PI / 4 * g.bore ** 2 * g.stroke * p.cylinders.length * 1000, guess = (nm: number) => Math.max(0.1, nm / litres / 95 * 1.08 - 1); // about 95 Nm per litre without boost
+  const g = p.geometry, litres = Math.PI / 4 * g.bore ** 2 * g.stroke * p.cylinders.length * 1000, perL = p.ignition === "ci" ? 95 * 0.9 / p.fuel.lambdaFull * 1.12 : 95, guess = (nm: number) => Math.max(0.1, nm / litres / perL * 1.08 - 1); // about 95 Nm per litre without boost
   const flat = (rpm: number, b: number) => { ind.boostCurve = [[rpm * 0.9, b], [rpm * 1.1, b]]; return torqueAt(c, p, rpm); };
   // 1. the turbine: just small enough to reach the torque at the lowest speed with full torque
   const top = Math.max(...t.map(q => q[1])), [r0, want0] = spool ?? t.find(q => q[1] > 0.93 * top)!; let lo = 1, most = 0;
@@ -59,11 +59,12 @@ export const match = (c: Core, p: EnginePreset, progress?: (x: number) => void, 
 /** Knock resistance and base ignition map. The factor on the formula of spec 3.9 leaves the engine KNOCK_SPARE below knock at full load from KNOCK_FROM of the redline up, on the fuel its maker recommends.
  * Below that speed the gas has more time to ignite by itself, and the map moves the timing later, like the map of a real control unit. */
 export const KNOCK_SPARE = 0.8, KNOCK_FROM = 0.38;
+const ALTERNATING = 1.35; // a two-stroke has strong and weak cycles in turn, and the strong ones must not knock either
 export function matchKnock(c: Core, p0: EnginePreset): { preset: EnginePreset; worst: number; rpm: number } {
   const p = structuredClone(p0); if (p.ignition !== "si") return { preset: p, worst: 0, rpm: 0 }; const q = p.combustion; delete q.later; q.holdOut = 100;
   const lo = Math.max(1500, 1.4 * p.limits.idle), hi = p.limits.redline, mid = Math.max(lo + 500, KNOCK_FROM * hi); let worst = 0, at = 0; const index = (rpm: number) => { torqueAt(c, p, rpm); return c.get("knockIndex"); };
   for (let k = 0; k <= 6; k++) { const rpm = mid + (hi - mid) * k / 6, x = 100 * index(rpm); if (x > worst) { worst = x; at = rpm; } }
-  q.holdOut = +(worst / KNOCK_SPARE).toPrecision(3); const map: [number, number][] = [], base = q.ca50!;
+  q.holdOut = +(worst / KNOCK_SPARE * (p.kind === "piston2" ? ALTERNATING : 1)).toPrecision(3); const map: [number, number][] = [], base = q.ca50!;
   for (const rpm of [lo, (2 * lo + mid) / 3, (lo + 2 * mid) / 3]) { let d = 0; q.ca50 = base; while (d < 14 && index(rpm) > KNOCK_SPARE + 0.02) q.ca50 = base + (d += 1); map.push([Math.round(rpm / 10) * 10, d]); }
   q.ca50 = base; if (map.some(m => m[1] > 0)) q.later = [...map, [Math.round(mid / 10) * 10, 0]]; return { preset: p, worst, rpm: at };
 }

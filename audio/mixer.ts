@@ -88,15 +88,16 @@ class Source {
 class Room {
   private static LEN = [1117, 1361, 1613, 1889, 2153, 2437, 2719, 3067];
   private lines: Float32Array[]; private pos = new Int32Array(8); private lp = new Float64Array(8); private g = new Float64Array(8);
-  private pre = new Float32Array(DL); private early: [number, number][] = []; private damp = 0.4; private t = new Float64Array(8); wet = 0;
+  private pre = new Float32Array(DL); private early: [number, number][] = []; private damp = 0.4; private t = new Float64Array(8); wet = 0; private open = 0; private step: number;
   l = 0; r = 0;
   constructor(kind: Surroundings, fs: number) {
-    const c = ROOMS[kind]; this.wet = c.wet; this.damp = 1 - c.damp;
+    this.step = 1 / (FADE_S * fs); const c = ROOMS[kind]; this.wet = c.wet; this.damp = 1 - c.damp;
     this.lines = Room.LEN.map(n => new Float32Array(Math.round(n * c.size * fs / 48000)));
     this.lines.forEach((b, i) => { this.g[i] = Math.pow(10, -3 * b.length / fs / c.seconds) / Math.sqrt(8); });
     this.early = c.early.map(([ms, g]) => [Math.min(DL - 1, Math.round(ms * fs / 1000)), g]);
   }
   run(x: number, w: number) {
+    if (this.open < 1) { this.open = Math.min(1, this.open + this.step); x *= this.open * this.open * (3 - 2 * this.open); } // a new room starts empty: without this its first echoes would begin with a click
     this.pre[w] = x; let e0 = 0, e1 = 0; this.early.forEach(([d, g], i) => { const v = this.pre[(w - d) & (DL - 1)] * g; if (i & 1) { e0 += 0.4 * v; e1 += v; } else { e0 += v; e1 += 0.4 * v; } });
     const t = this.t; for (let i = 0; i < 8; i++) { const v = this.lines[i][this.pos[i]]; this.lp[i] += (v - this.lp[i]) * this.damp; t[i] = this.lp[i] * this.g[i]; }
     for (let s = 1; s < 8; s <<= 1) for (let i = 0; i < 8; i += s << 1) for (let j = i; j < i + s; j++) { const a = t[j], b = t[j + s]; t[j] = a + b; t[j + s] = a - b; } // Hadamard

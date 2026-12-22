@@ -1,5 +1,6 @@
 // The tuning panel: one slider per knob, settings per engine, kept in this browser.
 import { ALL_KNOBS, KNOBS, STEPS, factorOf, posOf, type Knob, type Tuning, type TuneKey } from "../audio/tuning.ts";
+import type { EnginePreset } from "../presets/schema.ts";
 import { PRESETS } from "../presets/index.ts";
 const STORE = "ice-sim-tuning", $ = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.getElementById(id) as T;
 const round = (f: number) => Math.round(f * 100) / 100, percent = (f: number) => (f === 0 ? "off" : `${Math.round(f * 100)}%`);
@@ -24,7 +25,7 @@ export class TuningPanel {
     $("toAll").onclick = () => { const t = this.all[this.id] ?? {}; for (const p of PRESETS) this.all[p.id] = { ...t }; this.compare(false); this.changed(); this.say("All engines now use these settings."); };
     $("copy").onclick = () => this.copy();
   }
-  engine(id: string, injectors: boolean, boosted: boolean) { this.id = id; for (const [g, knobs] of KNOBS) if (g.startsWith("Turbo")) this.rows.get(knobs[0].key)!.label.closest("fieldset")!.hidden = !boosted; this.rows.get("injectors")!.input.disabled = !injectors; this.compare(false); this.changed(); this.say(""); }
+  engine(p: EnginePreset) { this.id = p.id; const boosted = !!p.induction.stages?.length, there: Partial<Record<TuneKey, boolean>> = { injectors: p.fuel.injection === "direct", ping: p.ignition !== "ci", valves: p.kind === "piston4", slap: p.kind !== "wankel", reed: p.kind === "piston2", chain: p.timingChainTeeth > 0 }; for (const [g, knobs] of KNOBS) if (g.startsWith("Turbo")) this.rows.get(knobs[0].key)!.label.closest("fieldset")!.hidden = !boosted; for (const k in there) this.rows.get(k as TuneKey)!.label.hidden = !there[k as TuneKey];  this.compare(false); this.changed(); this.say(""); }
   private say(s: string) { $("tuneNote").textContent = s; }
   private compare(on: boolean) { this.comparing = on; $("compare").setAttribute("aria-pressed", String(on)); $("compare").textContent = on ? "Back to my settings" : "Compare with the start"; $("knobs").classList.toggle("compare", on); }
   private send() { this.apply(this.comparing ? {} : { ...this.all[this.id] }); }

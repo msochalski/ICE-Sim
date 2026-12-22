@@ -4,12 +4,10 @@ import { Kinematics } from "./kinematics.ts";
 import { beltPath, crankEnds, crankshaft, gear, lobe, mains, merge, paint, piston, plate, rod, rodZ, spring, valve } from "./shapes.ts";
 import { GasMesh } from "./gas.ts";
 import { Pipes } from "./pipes.ts";
-import { TAB, type CycleTable } from "../sim/core.ts";
+import type { EngineModel, Housing, Pose } from "./model.ts";
+import { TAB } from "../sim/core.ts";
 import type { EnginePreset } from "../presets/schema.ts";
 const RAD = Math.PI / 180, RED = 0xb8231a, wrap = (a: number, m: number) => ((a % m) + m) % m;
-export type Housing = "cut" | "glass" | "none";
-export interface Pose { deg: number /* crank angle, grows without limit */; table: CycleTable | null; running: boolean /* combustion is alive */; cam: number; plate: number; spark: number /* deg before top dead centre */; cranking: boolean; rpm: number; /** angle of every turbo shaft in degrees */ shafts: number[]; /** wastegate, 0 shut to 1 open */ gate: number; /** bar above the pressure outside, in the charge pipes */ boost: number; /** exhaust metal, K */ metal: number; /** at the tailpipes, 0..1 */ flames: number[]; /** 0..1 */ vapour: number; /** s, for things that move by themselves */ time: number }
-
 /** Many equal parts in one draw call. */
 class Copies {
   readonly mesh: T.InstancedMesh; constructor(g: T.BufferGeometry, m: T.Material, n: number) { this.mesh = new T.InstancedMesh(g, m, n); this.mesh.frustumCulled = false; this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); }
@@ -17,7 +15,8 @@ class Copies {
 }
 const metal = (color: number, roughness = 0.38, metalness = 0.75, vertex = false) => new T.MeshStandardMaterial({ color, roughness, metalness, vertexColors: vertex });
 
-export class Engine3D {
+export class Engine3D implements EngineModel {
+  readonly home: T.Vector3;
   readonly root = new T.Group(); readonly k: Kinematics; readonly pipes: Pipes; readonly block = new T.Group(); readonly gas: GasMesh[] = [];
   private shaken = new T.Group(); private crank = new T.Group(); private bank: T.Matrix4[]; private rods: Copies; private pistons: [Copies, Copies]; private valvesIn: Copies; private valvesEx: Copies; private springs: Copies; private caps: Copies;
   private cams: { group: T.Group; profiles: T.Object3D[] }[] = []; private chains: { path: ReturnType<typeof beltPath>; copies: Copies; z: number; r: number }[] = []; private rockers: Copies | null = null; private pushrods: Copies | null = null; private lifters: Copies | null = null; private train: { top: T.Vector3; bottom: T.Vector3; tip: T.Vector3; lift: number; cyl: number; ex: boolean }[] = [];
@@ -26,7 +25,7 @@ export class Engine3D {
   readonly bounds: { near: T.Box3; far: T.Box3 };
 
   constructor(p: EnginePreset) {
-    const k = this.k = new Kinematics(p), D = k.dims, B = D.B, n = k.cyl.length, inline = k.banks.length < 2;
+    const k = this.k = new Kinematics(p), D = k.dims, B = D.B, n = k.cyl.length, inline = k.banks.length < 2; this.home = k.flat ? new T.Vector3(0.45, 1.15, 0.9) : inline ? new T.Vector3(1, 0.34, 0.62) : new T.Vector3(1, 0.2, 0.62);
     this.root.add(this.shaken); this.shaken.add(this.crank); this.bank = k.cyl.map(c => new T.Matrix4().makeRotationZ(-c.bank * RAD).setPosition(0, 0, c.z));
     this.cutSide = k.cyl.map(c => (inline || k.flat ? 1 : -1) * this.side(c.bank));
     const steel = metal(0xffffff, 0.3, 0.85, true); this.crank.add(new T.Mesh(crankshaft(k), steel));

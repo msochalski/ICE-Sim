@@ -22,7 +22,7 @@ export function turboSet(n: TurboNeed): { induction: Pick<Induction, "charge" | 
   const stages: Stage[] = Array.from({ length: n.turbos }, (_, i) => ({ id: `turbo${i}`, type: "turbo", from: "air", to: "charge", inertia: r(2.6e-5 * (rc / 0.028) ** 4.5, 3), efficiency: 0.75, wheelRadius: r(rc, 3), ductArea: r(duct, 3), ductLength: 1.2, turbineRadius: r(rc * 0.9, 3), turbineEfficiency: 0.7, intercooler: { effectiveness: 0.75, loss: r(0.05e5 / (n.kW * a) ** 2, 3) } }));
   const lines = Math.max(n.collectors, n.turbos);
   return { induction: { charge: [{ id: "charge", volume: r(0.003 + 0.0015 * n.litres, 3) }], stages, throttle: { from: "charge", to: "plenum" }, relief: { type: "recirculate", area: r(5e-4 * n.kW * a / 0.19, 3), openAt: 40000 } },
-    turbines: Array.from({ length: lines }, (_, i) => ({ stage: `turbo${n.turbos > 1 ? i : 0}`, area: r(area / lines, 4), wastegateArea: r(n.vgt ? 0 : 1.3 * area / lines, 3), ...(n.vgt ? { minArea: r(0.55 * area / lines, 3) } : {}) })) };
+    turbines: Array.from({ length: lines }, (_, i) => ({ stage: `turbo${n.turbos > 1 ? i : 0}`, area: r((n.vgt ? 2.2 : 1) * area / lines, 4), wastegateArea: r(n.vgt ? 0 : 1.3 * area / lines, 3), ...(n.vgt ? { minArea: r(0.5 * area / lines, 3) } : {}) })) };
 }
 /** Writes the turbine sizes into the exhaust. */
 export function fitTurbines(ex: ExhaustNode[], t: ReturnType<typeof turboSet>["turbines"]) { let i = 0; for (const e of ex) if (e.type === "turbine") Object.assign(e, t[i++]); }

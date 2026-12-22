@@ -6,7 +6,7 @@ enum{MODE_FREE=0,MODE_DYNO=1,MODE_FIXED=2};
 enum{LIM_PRESET=0,LIM_FUEL=1,LIM_SPARK=2,LIM_SOFT=3};
 enum{KNOCK_OFF=0,KNOCK_FREE=1,KNOCK_GUARD=2};                  /* no knock at all like the reference engine; knock without protection; with knock control */
 typedef struct{int ignition,starter,mode,variation,managed,fixedBoost,quick;double pedal,target;
-  int knock,limiter,pops,antilag;double advance,launch,warmRate;   /* advance = extra ignition advance deg; launch = rpm to hold at full pedal, 0 = off; warmRate = coolant and oil change this many times faster, 0 = all temperatures stand still, for measurements */
+  int knock,limiter,pops,antilag,noPilot;double advance,launch,warmRate;   /* advance = extra ignition advance deg; launch = rpm to hold at full pedal, 0 = off; warmRate = coolant and oil change this many times faster, 0 = all temperatures stand still, for measurements */
 }Controls;
 /* managed = 0 gives the bare reference engine: fixed mixture and timing, no idle control, no limiter.
  * fixedBoost = 1 sets the boost like engine_ref.c, with no turbo shaft. quick = 1 gives light turbo rotors: the same steady state, sooner */
@@ -18,7 +18,7 @@ typedef struct{
   int late,alag,closed,lean;                                      /* late burn for pops, anti-lag at work, lambda control at work */
   int fuel,spark,cut,dfco,synced,autoStart;
 }Ecu;
-typedef struct{double closedDeg,bypass,refBypass,idleAir,airMin,airMax,kp,ki,calm,dashpot,kspark,dspark,retard,syncDeg,dfcoOn,dfcoOff,hyst,leanPedal,richPedal,startAir,plateT,airT;
+typedef struct{double closedDeg,bypass,refBypass,idleAir,idleRotary,idleTwo,airMin,airMax,kp,ki,calm,dashpot,kspark,dspark,retard,syncDeg,dfcoOn,dfcoOff,hyst,leanPedal,richPedal,startAir,plateT,airT;
   double coldIdle,coldAir,coldRich,coldRetard,startRich,softBand,launchHyst,launchRetard,popTime,popMin,popAir,popEvo,popRich,popHit,alMin,alAir,alBoost,alEvo,alRich,lamT,trimRate,trimStep,trimMax,trimHot;
   double knockStep,knockBack,knockMax,wetX,wetXcold,wetTau,wetTauCold,wetComp;}EcuCfg;
 extern const EcuCfg ECU;

@@ -1,0 +1,226 @@
+{
+ "id": "r2_renesis",
+ "name": "Mazda Renesis 1.3 twin-rotor",
+ "description": "The Wankel engine of the RX-8: two rotors, side ports, 9000 rpm",
+ "kind": "wankel",
+ "ignition": "si",
+ "rotary": {
+  "eccentricity": 0.015,
+  "radius": 0.105,
+  "width": 0.08,
+  "apexGap": 2.5e-7,
+  "heat": 1,
+  "burned": 0.97,
+  "ports": [
+   {
+    "name": "primary",
+    "side": "intake",
+    "opens": 3,
+    "closes": 65,
+    "area": 0.0006069,
+    "ramp": 60
+   },
+   {
+    "name": "secondary",
+    "side": "intake",
+    "opens": 12,
+    "closes": 36,
+    "area": 0.0007724,
+    "ramp": 60,
+    "onRpm": 3750
+   },
+   {
+    "name": "auxiliary",
+    "side": "intake",
+    "opens": 38,
+    "closes": 80,
+    "area": 0.0006207,
+    "ramp": 50,
+    "onRpm": 6250
+   },
+   {
+    "name": "side exhaust",
+    "side": "exhaust",
+    "opens": 50,
+    "closes": 3,
+    "area": 0.0012,
+    "ramp": 60
+   }
+  ]
+ },
+ "geometry": {
+  "stroke": 0.11,
+  "bore": 0.08707,
+  "rod": 0.22,
+  "compression": 10,
+  "pinOffset": 0
+ },
+ "cylinders": [
+  {
+   "bankAngle": 0,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.25,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 180,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.25,
+   "collector": "col0"
+  }
+ ],
+ "headerDiameter": 0.04864,
+ "valves": {
+  "intake": {
+   "count": 3,
+   "diameter": 0.03
+  },
+  "exhaust": {
+   "count": 1,
+   "diameter": 0.03
+  },
+  "profiles": [
+   {
+    "name": "ports",
+    "intakeOpenBTDC": -3,
+    "intakeCloseABDC": 80,
+    "exhaustOpenBBDC": 50,
+    "exhaustCloseATDC": -3,
+    "intakeLift": 0.01,
+    "exhaustLift": 0.01
+   }
+  ],
+  "floatRpm": 10340
+ },
+ "intake": {
+  "runnerLength": 0.3164,
+  "runnerDiameter": 0.042,
+  "plenumVolume": 0.004,
+  "throttleDiameter": 0.075,
+  "noiseShare": 0.3,
+  "position": [
+   0.35,
+   1.75,
+   0.7
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0008,
+   "gamma": 1.33,
+   "initTemp": 900
+  },
+  {
+   "id": "muffA0",
+   "type": "volume",
+   "volume": 0.0048,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "muffB0",
+   "type": "volume",
+   "volume": 0.012,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "mid0",
+   "type": "pipe",
+   "from": "col0",
+   "to": "muffA0",
+   "length": 2.4,
+   "diameter": 0.06375,
+   "gamma": 1.33,
+   "wallTemp": 600,
+   "initTemp": 700
+  },
+  {
+   "id": "link0",
+   "type": "pipe",
+   "from": "muffA0",
+   "to": "muffB0",
+   "length": 0.25,
+   "diameter": 0.06375,
+   "gamma": 1.33,
+   "wallTemp": 500,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "muffB0",
+   "to": "out0",
+   "length": 0.5,
+   "diameter": 0.0561,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 600
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    0.45,
+    -2.2,
+    0.3
+   ]
+  }
+ ],
+ "induction": {
+  "type": "na",
+  "chargeTemp": 303
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.86,
+  "injection": "port",
+  "octane": 95
+ },
+ "combustion": {
+  "ca50": 30,
+  "burnBase": 70,
+  "burnPerKrpm": 3,
+  "holdOut": 1.55, "later": [[1500,14],[2140,9],[2780,3],[3420,0]], "variation": 1
+ },
+ "limits": {
+  "idle": 800,
+  "redline": 9000,
+  "limiterRpm": 9400,
+  "limiter": "fuel"
+ },
+ "inertia": 0.11,
+ "reciprocatingMass": 0,
+ "frictionScale": 0.5,
+ "wallTemp": 450,
+ "ringLeakArea": 0,
+ "starter": {
+  "stallTorque": 150,
+  "freeRpm": 300,
+  "ringGearTeeth": 135
+ },
+ "timingChainTeeth": 34,
+ "reference": {
+  "torque": [
+   [
+    5500,
+    216
+   ]
+  ],
+  "power": [
+   [
+    8500,
+    184
+   ]
+  ],
+  "source": "Power and torque of the high-power version: Mazda news release, June 2003. Eccentricity, rotor radius, port timing, compression: spec 5.3 [S5][S6][S7]. Port areas, pipes, inertia, rev limit [K]."
+ }
+}

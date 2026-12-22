@@ -5,6 +5,13 @@
 #define WIEBE_A     5.0
 #define CA50_FRAC   0.5176    /* - (ln2/5)^(1/3): part of the burn duration at which half has burned */
 #define DIESEL_PREMIX 0.08    /* -  premixed share of the diesel burn [T] */
+/* Common rail diesel [T]: ignition delay after Watson, tau = 3.45 ms * p^-1.02 * exp(2100/T), p in atm */
+INL double delay_rate(double p,double T){return 1000/3.45*m_exp(1.02*m_log(p/PATM)-2100/T);}
+#define COLD_CHARGE 1.2e-3    /* 1/K  outside air here is always 25 C. In a cold engine the charge would be cold too, and compression multiplies that: this much less temperature at ignition per K of cooler engine */
+#define PREP_SHARE  0.65      /* -  share of the fuel injected during the delay that has mixed well enough to burn at once */
+#define PREP_TIME   1.8e-4    /* s  and how fast it does. This jump in pressure is the clatter */
+#define MIX_RPM     2000.0    /* rpm  speed at which the mixing time of the preset holds. Faster engines stir more */
+#define PILOT_MAX   0.35      /* -  the pilot is never more than this share of the fuel */
 #define EFF_SI      0.965     /* -  petrol combustion efficiency when not rich */
 #define EFF_CI      0.985
 /* burned fraction for z = (angle - start)/duration */

@@ -1,0 +1,189 @@
+{
+ "id": "t1_rotax_max",
+ "name": "Rotax 125 Max two-stroke single",
+ "description": "Kart engine with a tuned pipe and an exhaust valve: 30 hp from 125 cc",
+ "kind": "piston2",
+ "ignition": "si",
+ "twoStroke": {
+  "exhaust": {
+   "opens": 87.09,
+   "opensLow": 97,
+   "switchRpm": 7900,
+   "width": 0.0357
+  },
+  "transfer": {
+   "opens": 118,
+   "width": 0.07365
+  },
+  "crankcaseCompression": 1.392,
+  "reed": {
+   "area": 0.0008998,
+   "frequency": 330.8,
+   "fullAt": 6448
+  },
+  "scavenging": 3.5,
+  "pipe": [
+   {
+    "length": 0.2348,
+    "from": 0.038,
+    "to": 0.041
+   },
+   {
+    "length": 0.2,
+    "from": 0.041,
+    "to": 0.05259
+   },
+   {
+    "length": 0.29,
+    "from": 0.05259,
+    "to": 0.1032
+   },
+   {
+    "length": 0.13,
+    "from": 0.1032,
+    "to": 0.1032
+   },
+   {
+    "length": 0.23,
+    "from": 0.1032,
+    "to": 0.02023
+   },
+   {
+    "length": 0.2,
+    "from": 0.02023,
+    "to": 0.02023
+   }
+  ]
+ },
+ "geometry": {
+  "bore": 0.054,
+  "stroke": 0.0545,
+  "rod": 0.11,
+  "compression": 13.5,
+  "pinOffset": 0
+ },
+ "cylinders": [
+  {
+   "bankAngle": 0,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 1.27,
+   "collector": "col0"
+  }
+ ],
+ "headerDiameter": 0.038,
+ "valves": {
+  "intake": {
+   "count": 1,
+   "diameter": 0.03
+  },
+  "exhaust": {
+   "count": 1,
+   "diameter": 0.03
+  },
+  "profiles": [
+   {
+    "name": "ports",
+    "intakeOpenBTDC": -118,
+    "intakeCloseABDC": 62,
+    "exhaustOpenBBDC": 94,
+    "exhaustCloseATDC": 94,
+    "intakeLift": 0.012,
+    "exhaustLift": 0.025
+   }
+  ],
+  "floatRpm": 16800
+ },
+ "intake": {
+  "runnerLength": 0.1409,
+  "runnerDiameter": 0.034,
+  "plenumVolume": 0.0004,
+  "throttleDiameter": 0.034,
+  "noiseShare": 0.4,
+  "position": [
+   0.2,
+   0.1,
+   0.4
+  ]
+ },
+ "exhaust": [
+  {
+   "id": "col0",
+   "type": "volume",
+   "volume": 0.0016,
+   "gamma": 1.33,
+   "initTemp": 600
+  },
+  {
+   "id": "tail0",
+   "type": "pipe",
+   "from": "col0",
+   "to": "out0",
+   "length": 0.12,
+   "diameter": 0.0286,
+   "gamma": 1.33,
+   "wallTemp": 450,
+   "initTemp": 500
+  },
+  {
+   "id": "out0",
+   "type": "outlet",
+   "position": [
+    0.35,
+    -0.4,
+    0.3
+   ]
+  }
+ ],
+ "induction": {
+  "type": "na",
+  "chargeTemp": 303
+ },
+ "fuel": {
+  "type": "petrol",
+  "lhv": 42900000,
+  "stoichAFR": 14.6,
+  "lambdaFull": 0.88,
+  "injection": "port",
+  "octane": 95
+ },
+ "combustion": {
+  "ca50": 9,
+  "burnBase": 36,
+  "burnPerKrpm": 1,
+  "holdOut": 1.34, "variation": 1
+ },
+ "limits": {
+  "idle": 1900,
+  "redline": 13000,
+  "limiterRpm": 14000,
+  "limiter": "spark"
+ },
+ "inertia": 0.004,
+ "reciprocatingMass": 0.16,
+ "frictionScale": 0.45,
+ "wallTemp": 440,
+ "ringLeakArea": 0,
+ "starter": {
+  "stallTorque": 22,
+  "freeRpm": 700,
+  "ringGearTeeth": 66
+ },
+ "timingChainTeeth": 0,
+ "reference": {
+  "torque": [
+   [
+    9000,
+    21
+   ]
+  ],
+  "power": [
+   [
+    11500,
+    22
+   ]
+  ],
+  "source": "Power, torque: BRP-Rotax data sheet, 125 Senior Max evo. Bore, stroke: sodikart.com. Lengths of inlet cone, cylinder and end cone 590, 130 and 230 mm: Global RMC technical regulation 2024. Transfer timing: like the Junior Max, homologation 2025. Exhaust timing, widths, diameters, reed, rod [K]."
+ }
+}

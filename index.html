@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>ICE-Sim engine test bench</title>
-<meta name="claude:search" content="A real-time combustion engine simulator that runs in the browser. Pick one of 23 engines, from a Harley-Davidson V-twin and a BMW B48 to a V12 and a supercharged Hellcat V8, start it, press the throttle and listen: exhaust, intake and mechanical sound are computed live from the gas flow in the pipes. A 3D cutaway of the engine moves with the same simulation, in real time or slow motion. Turbos spin up with real lag, whistle, and flutter when the blow-off valve is left out. Fill in poor petrol and it knocks, start it at minus 10 degrees, or watch the headers glow at full load.">
+<meta name="claude:search" content="A real-time combustion engine simulator that runs in the browser. Pick one of 26 engines, from a Harley-Davidson V-twin and a BMW B48 to a V12 and a supercharged Hellcat V8, start it, press the throttle and listen: exhaust, intake and mechanical sound are computed live from the gas flow in the pipes. A 3D cutaway of the engine moves with the same simulation, in real time or slow motion. Turbos spin up with real lag, whistle, and flutter when the blow-off valve is left out. Fill in poor petrol and it knocks, start it at minus 10 degrees, or watch the headers glow at full load.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="./ui/style.css">
 </head>
@@ -97,7 +97,11 @@
           <div class="three"><button type="button" data-temp="frost">&minus;10&nbsp;&deg;C</button><button type="button" data-temp="cool">20&nbsp;&deg;C</button><button type="button" data-temp="warm">Warm</button></div>
           <label for="warmRate"><span>Warm-up</span><select id="warmRate"><option value="1">In real time</option><option value="10">10 times faster</option><option value="40">40 times faster</option></select></label>
         </fieldset>
-        <fieldset data-petrol><legend>Limiter and tricks</legend>
+        <fieldset data-diesel hidden><legend>Injection</legend>
+          <label class="check"><input id="pilot" type="checkbox" checked> Pilot injection</label>
+          <p class="hint">A few milligrams of fuel go in just before the main shot and warm the air. Switch it off and the diesel hammers like an old one.</p>
+        </fieldset>
+        <fieldset data-petrol id="tricks"><legend>Limiter and tricks</legend>
           <label for="limiterKind"><span>Rev limiter</span><select id="limiterKind"><option value="built">As built</option><option value="fuel">Cuts the fuel</option><option value="spark">Cuts the spark, with bangs</option><option value="soft">Soft, single cylinders</option></select></label>
           <label for="pops"><span>Pops when you lift</span><select id="pops"><option value="0">Off</option><option value="1">Mild</option><option value="2">Strong</option></select></label>
           <label for="launch"><span>Launch control</span><select id="launch"><option value="0">Off</option><option value="3000">Holds 3000 rpm</option><option value="4000">Holds 4000 rpm</option><option value="5000">Holds 5000 rpm</option></select></label>
@@ -113,15 +117,15 @@
 
   <section class="cycle">
     <div class="head">
-      <h2>Inside one cylinder</h2>
-      <p>One full cycle, which is two turns of the crank. In slow motion or one cycle, the red line shows where the engine above stands.</p>
+      <h2 id="cycleTitle">Inside one cylinder</h2>
+      <p><span id="cycleText"></span> In slow motion or one cycle, the red line shows where the engine above stands.</p>
       <label class="inline" for="cylPick"><span>Show</span><select id="cylPick"></select></label>
       <label class="check"><input id="logScale" type="checkbox"> Log scale for pressure and volume</label>
     </div>
     <figure><figcaption>Pressure over crank angle</figcaption><canvas id="gPressure" aria-label="Cylinder pressure over crank angle"></canvas></figure>
     <figure><figcaption>Pressure over volume</figcaption><canvas id="gVolume" aria-label="Cylinder pressure over volume"></canvas></figure>
-    <figure><figcaption>Valve lift</figcaption><canvas id="gLift" aria-label="Valve lift over crank angle"></canvas><ul class="keylist" id="lgLift"></ul></figure>
-    <figure><figcaption>Gas through the valves</figcaption><canvas id="gFlow" aria-label="Gas flow through the valves over crank angle"></canvas><ul class="keylist" id="lgFlow"></ul></figure>
+    <figure><figcaption id="hLift">Valve lift</figcaption><canvas id="gLift" aria-label="Valve lift or open port area over crank angle"></canvas><ul class="keylist" id="lgLift"></ul></figure>
+    <figure><figcaption id="hFlow">Gas through the valves</figcaption><canvas id="gFlow" aria-label="Gas flow through the valves over crank angle"></canvas><ul class="keylist" id="lgFlow"></ul></figure>
   </section>
 
   <section class="sweep">

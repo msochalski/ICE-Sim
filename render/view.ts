@@ -2,12 +2,15 @@
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { Engine3D, type Housing, type Pose } from "./engine3d.ts";
+import { Engine3D } from "./engine3d.ts";
+import { Rotary3D } from "./rotary3d.ts";
+import { TwoStroke3D } from "./twostroke3d.ts";
+import type { EngineModel, Housing, Pose } from "./model.ts";
 import type { EnginePreset } from "../presets/schema.ts";
 const MAX_BLUR = 8;
 export type Camera = "engine" | "front" | "exhaust" | "boost" | "tail";
 export class EngineView {
-  engine: Engine3D | null = null; blur = MAX_BLUR; fps = 60; /** pictures averaged in the last frame */ samples = 1;
+  engine: EngineModel | null = null; blur = MAX_BLUR; fps = 60; /** pictures averaged in the last frame */ samples = 1;
   /** false: nothing is drawn, for example while the picture is scrolled out of view */ visible = true; private skip = 1; private count = 0; private calmAt = 0;
   private r: T.WebGLRenderer; private scene = new T.Scene(); private cam = new T.PerspectiveCamera(30, 1, 0.05, 60); private orbit: OrbitControls; private canvas: HTMLCanvasElement;
   private one: T.WebGLRenderTarget; private sum: T.WebGLRenderTarget; private quad: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>; private out: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>; private flatCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); private flatScene = new T.Scene(); private outScene = new T.Scene();
@@ -26,13 +29,13 @@ export class EngineView {
   }
   setEngine(p: EnginePreset, keepCamera = false) {
     if (this.engine) { this.scene.remove(this.engine.root); this.engine.dispose(); }
-    this.engine = new Engine3D(p); this.engine.setHousing(this.housing); this.engine.setPipes(this.pipesOn); this.scene.add(this.engine.root); if (!keepCamera) this.look("engine"); this.dirty = true;
+    const made = this.engine = p.kind === "wankel" ? new Rotary3D(p) : p.kind === "piston2" ? new TwoStroke3D(p) : new Engine3D(p); made.setHousing(this.housing); made.setPipes(this.pipesOn); this.scene.add(made.root); if (!keepCamera) this.look("engine"); this.dirty = true;
   }
   setHousing(h: Housing) { this.housing = h; this.engine?.setHousing(h); this.dirty = true; }
   setPipes(on: boolean) { this.pipesOn = on; this.engine?.setPipes(on); this.dirty = true; }
   look(which: Camera) {
-    const e = this.engine; if (!e) return; const near = which === "boost" || which === "tail", close = which === "boost" ? e.boostBox() : which === "tail" ? e.tailBox() : null; if (near && !close) return; const box = close?.box ?? (which === "exhaust" ? e.bounds.far : e.bounds.near), c = box.getCenter(new T.Vector3()), s = box.getSize(new T.Vector3()), flat = e.k.flat, vee = e.k.banks.length > 1 && !flat;
-    const dir = close ? close.dir : which === "front" ? new T.Vector3(0.12, 0.12, 1) : which === "exhaust" ? new T.Vector3(1.3, 0.8, 0.55) : flat ? new T.Vector3(0.45, 1.15, 0.9) : vee ? new T.Vector3(1, 0.2, 0.62) : new T.Vector3(1, 0.34, 0.62); dir.normalize();
+    const e = this.engine; if (!e) return; const near = which === "boost" || which === "tail", close = which === "boost" ? e.boostBox() : which === "tail" ? e.tailBox() : null; if (near && !close) return; const box = close?.box ?? (which === "exhaust" ? e.bounds.far : e.bounds.near), c = box.getCenter(new T.Vector3()), s = box.getSize(new T.Vector3());
+    const dir = close ? close.dir : which === "front" ? new T.Vector3(0.12, 0.12, 1) : which === "exhaust" ? (e.homeFar ?? new T.Vector3(1.3, 0.8, 0.55)).clone() : e.home.clone(); dir.normalize();
     this.size(); const h = Math.tan(this.cam.fov * Math.PI / 360), right = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), dir).normalize(), up = new T.Vector3().crossVectors(dir, right), at = c.clone(), v = new T.Vector3(); let d = s.length();
     // move until the engine's real outline fills the picture between a small margin above and the cylinder cards below
     const pts = close ? close.points : e.outline(which === "exhaust"), hi = 0.9, lo = -0.72, side = 0.94;

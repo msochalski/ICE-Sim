@@ -9,16 +9,16 @@ typedef struct{double a1,a2,b,y1,y2;}Reso;                     /* one ringing mo
 #define NINJ   3
 #define NSLAP  3
 #define NBLOCK 6
-#define WARP   256
+#define WARP 1024
 typedef struct{
   double fs;int primed;Rng rng;
-  double rho[MAXOUT],aOut[MAXOUT],nz1[MAXOUT],nz2[MAXOUT],adv[MAXOUT],mean[MAXOUT],wp[MAXOUT],pv[MAXOUT],pd[MAXOUT];
+  double rho[MAXOUT],aOut[MAXOUT],nz1[MAXOUT],nz2[MAXOUT],adv[MAXOUT],mean[MAXOUT],wp[MAXOUT],pv[MAXOUT],pd[MAXOUT],sm[MAXOUT][2];
   double buf[MAXOUT][WARP];int wi;Reso shell[MAXOUT][NSHELL];int outVol[MAXOUT],mid[MAXOUT];            /* last muffler volume and the first pipe after the collector, per outlet */
   double q[MAXOUT];
   double mi,inz,ilp;
   double pend[4][4];                                           /* impulses waiting for the next samples: valve, injector, slap */
   Reso valve[NVALVE],inj[NINJ],slap[NSLAP],block[NBLOCK];
-  double pc[MAXCYL],dp[MAXCYL],chn,stLevel,env;
+  double pc[MAXCYL],dp[MAXCYL],reedX[MAXCYL],chn,stLevel,env;
   double tn1[MAXSTAGE],tn2[MAXSTAGE],torn[MAXSTAGE],whine[MAXSTAGE],mouth,mouthLp,rv1,rv2,ventF;int airOn;   /* turbos and superchargers */
 }Sound;
 void sound_tune(int i,double v);                               /* change one constant of the table in sound.c, for the tuning tools */

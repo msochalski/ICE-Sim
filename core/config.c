@@ -6,7 +6,7 @@ int cfg_parse(Cfg*c,const double*x,int n){
   __builtin_memset(c,0,sizeof*c);
   if(NX!=CFG_MAGIC)return 1;if(NX!=CFG_VERSION)return 2;
   c->ncyl=NI;if(c->ncyl<1||c->ncyl>MAXCYL)return 3;
-  c->diesel=NI;c->B=NX;c->S=NX;c->rod=NX;c->CR=NX;c->pinOff=NX;
+  c->diesel=NI;c->kind=NI;c->B=NX;c->S=NX;c->rod=NX;c->CR=NX;c->pinOff=NX;
   for(int i=0;i<c->ncyl;i++){c->fire[i]=NX;c->bank[i]=NX;c->bankIx[i]=NI;c->col[i]=NI;c->axial[i]=NX;c->Lex[i]=NX;}
   c->Dex=NX;c->ni=NI;c->ne=NI;c->Di=NX;c->De=NX;c->switchRpm=NX;
   for(int k=0;k<2;k++){CamCfg*q=&c->cam[k];q->ivo=NX;q->ivc=NX;q->evo=NX;q->evc=NX;q->Li=NX;q->Le=NX;}
@@ -26,9 +26,18 @@ int cfg_parse(Cfg*c,const double*x,int n){
   c->nlater=NI;if(c->nlater>MAXBOOST)return 14;for(int i=0;i<c->nlater;i++){c->laterRpm[i]=NX;c->laterDeg[i]=NX;}
  
   c->ca50=NX;c->dur0=NX;c->durN=NX;c->var=NX;c->fm=NX;c->J=NX;c->mrec=NX;c->idle=NX;c->redline=NX;c->limiter=NX;c->spark=NI;
-  c->stT=NX;c->stRpm=NX;c->di=NI;c->ringTeeth=NX;c->chainTeeth=NX;c->leak=NX;c->endCorr=NX;
+  c->stT=NX;c->stRpm=NX;c->di=NI;c->ringTeeth=NX;c->chainTeeth=NX;c->leak=NX;
+  c->heatK=NX;c->burnEff=NX;c->ecc=NX;c->rotR=NX;c->rotW=NX;c->apexLeak=NX;c->nport=NI;if(c->nport>MAXPORT)return 15;
+  for(int i=0;i<c->nport;i++){PortCfg*p=&c->port[i];p->exhaust=NI;p->open=NX;p->close=NX;p->area=NX;p->ramp=NX;p->onRpm=NX;}
+  c->exOpen=NX;c->exOpenLow=NX;c->exWidth=NX;c->trOpen=NX;c->trWidth=NX;c->caseCR=NX;c->reedArea=NX;c->reedHz=NX;c->reedDp=NX;c->scav=NX;
+  c->nsec=NI;if(c->nsec>MAXSEC)return 16;for(int i=0;i<c->nsec;i++){c->secL[i]=NX;c->secD0[i]=NX;c->secD1[i]=NX;}c->headerCell=NX;
+  c->injTime=NX;c->pilot=NX;c->pilotLead=NX;c->soi=NX;c->soiRpm=NX;c->mixTime=NX;c->endCorr=NX;
   if(NX!=CFG_MAGIC)return 8;                                   /* writer and reader disagree about the order */
-  return bad?9:(x==e?0:10);
+  if(bad||x!=e)return bad?9:10;
+  const int rot=c->kind==KIND_ROTARY;c->ngrp=rot?c->ncyl/3:c->ncyl;if(rot&&c->ncyl%3)return 17;for(int i=0;i<c->ncyl;i++)c->grp[i]=rot?i/3:i;
+  c->turn=rot?2/3.:1;c->cycDeg=c->kind==KIND_TWO?360:720;c->cycRev=c->cycDeg/c->turn/360;
+  c->Veq=(rot?3*m_sqrt(3)*c->ecc*c->rotR*c->rotW:PI/4*c->B*c->B*c->S)*c->ncyl*2/c->cycRev;
+  if(c->injTime>0)c->injRate=c->Veq/c->ncyl*PATM/RG/c->Tint*(1+c->boost)/c->AFR/c->injTime;return 0;
 }
 double cfg_later(const Cfg*c,double rpm){int n=c->nlater;if(!n)return 0;if(rpm<=c->laterRpm[0]){double s=n>1?(c->laterDeg[0]-c->laterDeg[1])/(c->laterRpm[1]-c->laterRpm[0]):0;return dmin(c->laterDeg[0]+dmax(s,0.006)*(c->laterRpm[0]-rpm),18);}   /* slower still: more time to knock */
  

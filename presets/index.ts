@@ -22,13 +22,17 @@ import hellcat from "./v8_hellcat.json" with { type: "json" };
 import lt4 from "./v8_lt4.json" with { type: "json" };
 import h2 from "./i4_ninja_h2.json" with { type: "json" };
 import twin from "./i4_tsi_twin.json" with { type: "json" };
+import d13k from "./i6_d13k.json" with { type: "json" };
+import renesis from "./r2_renesis.json" with { type: "json" };
+import rotax from "./t1_rotax_max.json" with { type: "json" };
 const list = (...p: unknown[]) => p as EnginePreset[];
 /** Groups for the engine menu. The first engine of the first group is shown at the start. */
 export const GROUPS: { name: string; presets: EnginePreset[] }[] = [
-  { name: "Inline", presets: list(f20c, b48a, b48b, b48c, prius, diesel, eco, tfsi, jz) },
+  { name: "Inline", presets: list(f20c, b48a, b48b, b48c, prius, diesel, eco, tfsi, jz, d13k) },
   { name: "V engines", presets: list(vq, ls3, voodoo, s85, lfa, s70) },
   { name: "Flat engines", presets: list(ej, gt3) },
   { name: "Supercharged", presets: list(hellcat, lt4, twin) },
+  { name: "Rotary and two-stroke", presets: list(renesis, rotax) },
   { name: "Motorcycles", presets: list(cp2, harley, h2) },
 ];
 export const PRESETS: EnginePreset[] = GROUPS.flatMap(g => g.presets);

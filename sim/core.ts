@@ -1,6 +1,7 @@
 // Thin typed wrapper around core.wasm. Runs in a Worker, in Node and in tests.
 import type { EnginePreset } from "../presets/schema.ts";
 import { flattenPreset } from "../presets/flatten.ts";
+import { chambers } from "../presets/chambers.ts";
 
 export const LAYERS = ["exhaustA", "exhaustB", "intake", "mechanical", "combustion", "turbo"] as const;
 export const NLAY = LAYERS.length;
@@ -18,9 +19,9 @@ export const SNAP_SIZE = SNAP.length - 1 + 16;
 /** Layout of the cycle table in core/api.c. Cylinder rows are 1 degree apart, pipe rows 8 degrees. */
 export const TAB = { fields: 6, p: 0, T: 1, burn: 2, burned: 3, flowIn: 4, flowEx: 5, pipeRows: 90, pipeDeg: 8, maxCells: 2048 } as const;
 /** cyl[(deg * nc + cylinder) * TAB.fields + field], pipe[row * cells + cell], vol[row * nv + volume] with volume 0 = plenum. Row = global crank angle. */
-export interface CycleTable { nc: number; cells: number; nv: number; cyl: Float32Array; pipe: Float32Array; vol: Float32Array; start: number[]; count: number[] }
+export interface CycleTable { nc: number; cells: number; nv: number; cyl: Float32Array; pipe: Float32Array; vol: Float32Array; start: number[]; count: number[]; /** two-stroke: rows of the crankcase, with p, T, reed opening as burn, exhaust valve as burned, flow through the reed as flowIn */ under?: Float32Array }
 export const CTRL = { ignition: 0, starter: 1, mode: 2, variation: 3, pedal: 4, target: 5, managed: 6, relief: 7, fixedBoost: 8, quick: 9,
-  knock: 10, limiter: 11, pops: 12, antilag: 13, advance: 14, launch: 15, warmRate: 16, temperature: 17, octane: 18, lhv: 19, stoich: 20, latent: 21, metal: 22 } as const;
+  knock: 10, limiter: 11, pops: 12, antilag: 13, advance: 14, launch: 15, warmRate: 16, temperature: 17, octane: 18, lhv: 19, stoich: 20, latent: 21, metal: 22, pilot: 23 } as const;
 export type CtrlKey = keyof typeof CTRL;
 export type Settings = Partial<Record<CtrlKey, number>>;
 export const STATE = ["Off", "Running down", "Cranking", "Running", "Stalled"];
@@ -36,7 +37,7 @@ type Exports = {
 export class Core {
   /** One view per sound layer, valid for the first n samples after render(n). Pascal at 1 m. */
   readonly layers: Float32Array[]; readonly snapshot: Float64Array;
-  private x: Exports; private cylinders = 0; private volumes = 0; private pipes: number[] = [];
+  private x: Exports; private cylinders = 0; private groups = 0; private two = false; private volumes = 0; private pipes: number[] = [];
   private constructor(x: Exports) {
     this.x = x; const b = x.memory.buffer, p = x.layers(), st = x.layer_stride();
     if (x.layer_count() !== NLAY || st !== MAX_BLOCK || x.snapshot_size() !== SNAP_SIZE) throw new Error("core.wasm does not match sim/core.ts, rebuild it");
@@ -51,7 +52,7 @@ export class Core {
   load(p: EnginePreset, sampleRate: number, quality = 0, keepRunning = false) {
     const f = flattenPreset(p); new Float64Array(this.x.memory.buffer, this.x.cfg_buffer(), f.length).set(f);
     const e = this.x.load(f.length, sampleRate, quality, +keepRunning); if (e) throw new Error(`core rejected preset ${p.id}, code ${e}`);
-    this.cylinders = p.cylinders.length; this.volumes = 1 + p.exhaust.filter(q => q.type === "volume" || q.type === "catalyst").length; this.pipes = new Array(2 * this.cylinders + p.exhaust.filter(q => q.type === "pipe").length).fill(0);
+    this.cylinders = chambers(p).length; this.groups = p.cylinders.length; this.two = p.kind === "piston2"; this.volumes = 1 + p.exhaust.filter(q => q.type === "volume" || q.type === "catalyst").length; this.pipes = new Array(2 * this.groups + p.exhaust.filter(q => q.type === "pipe").length).fill(0);
   }
   control(k: CtrlKey, v: number) { this.x.control(CTRL[k], v); }
   setSpeed(rpm: number) { this.x.set_speed(rpm); }
@@ -63,7 +64,8 @@ export class Core {
     const b = this.x.memory.buffer, nc = this.cylinders, nv = this.volumes, cells = this.x.cells(), cyl = new Float32Array(720 * nc * TAB.fields), pipe = new Float32Array(TAB.pipeRows * cells), vol = new Float32Array(TAB.pipeRows * nv);
     for (let r = 0; r < 720; r++) cyl.set(new Float32Array(b, this.x.cycle_table() + 4 * r * 16 * TAB.fields, nc * TAB.fields), r * nc * TAB.fields);
     for (let r = 0; r < TAB.pipeRows; r++) { pipe.set(new Float32Array(b, this.x.pipe_table() + 4 * r * TAB.maxCells, cells), r * cells); vol.set(new Float32Array(b, this.x.volume_table() + 4 * r * 16, nv), r * nv); }
-    return { nc, cells, nv, cyl, pipe, vol, start: this.pipes.map((_, i) => this.x.pipe_start(i)), count: this.pipes.map((_, i) => this.x.pipe_cells(i)) };
+    const under = this.two ? new Float32Array(720 * TAB.fields) : undefined; if (under) for (let r = 0; r < 720; r++) under.set(new Float32Array(b, this.x.cycle_table() + 4 * (r * 16 + nc) * TAB.fields, TAB.fields), r * TAB.fields);
+    return { ...(under ? { under } : {}), nc, cells, nv, cyl, pipe, vol, start: this.pipes.map((_, i) => this.x.pipe_start(i)), count: this.pipes.map((_, i) => this.x.pipe_cells(i)) };
   }
   volume(deg: number) { return this.x.cyl_volume(deg); }
   lift(deg: number, exhaust: boolean, cam = 0) { return this.x.lift(deg, +exhaust, cam); }

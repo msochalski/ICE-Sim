@@ -2,29 +2,23 @@
 import * as T from "three";
 import type { Kinematics } from "./kinematics.ts";
 import type { CycleTable } from "../sim/core.ts";
-import { TAB } from "../sim/core.ts";
+import { Strip } from "./strip.ts";
 import { Tail, glow } from "./heat.ts";
 import { blower, cooler, impeller, turbo, type Turning } from "./boost.ts";
-const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z), AMB = 101325;
+const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 const curve = (p: T.Vector3[]) => new T.CatmullRomCurve3(p, false, "centripetal");
 /** Finds the value of q where the path has the wanted length. Longer q must give a longer path. */
 function fit(make: (q: number) => T.Vector3[], want: number, max: number) { let lo = 0, hi = max; if (curve(make(0)).getLength() >= want) return curve(make(0)); for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (curve(make(m)).getLength() < want) lo = m; else hi = m; } return curve(make(lo)); }
 
-export interface Slot { first: number; count: number }
 export class Pipes {
   readonly group = new T.Group(); readonly intake = new T.Group(); readonly exhaust = new T.Group(); readonly far = new T.Group();
   readonly throttle = new T.Group(); readonly plateDisc: T.Mesh; /** wheels and rotors of turbos and superchargers */ readonly turning: Turning[] = []; readonly flaps: { group: T.Group; stage: number }[] = [];
   /** drawn length against wanted length of every pipe, for the tests */ readonly lengths: { id: string; drawn: number; wanted: number }[] = [];
-  private tex: T.DataTexture; private data: Uint8Array; private slots = new Map<string, Slot>(); private width = 0; private mat: T.MeshStandardMaterial; /** the part inside the head half that is cut away: see-through */ private portMat: T.MeshStandardMaterial; private k: Kinematics; private cells: number[] = []; private vols: string[] = [];
+  readonly strip: Strip; private mat: T.MeshStandardMaterial; /** the part inside the head half that is cut away: see-through */ private portMat: T.MeshStandardMaterial; private k: Kinematics;
   constructor(k: Kinematics, side: (bank: number) => number, cut: (bank: number) => number) {
     this.k = k; const p = k.p, { B, deck, wall, webR, roofH, headH } = k.dims, n = p.cylinders.length;
-    // one strip of texture for everything: a pixel per 3 cm of pipe, one for each volume
-    const pipes = p.exhaust.filter(e => e.type === "pipe"), vols = p.exhaust.flatMap(e => (e.type === "volume" || e.type === "catalyst" ? [e] : [])); const px = (len: number) => Math.max(4, Math.ceil(len / 0.03)); for (const c of p.cylinders) this.cells.push(px(p.intake.runnerLength), px(c.headerLength)); for (const e of pipes) this.cells.push(px(e.length));
-    const slot = (id: string, count: number) => { this.slots.set(id, { first: this.width + 1, count }); this.width += count + 2; };
-    for (let i = 0; i < n; i++) { slot(`in${i}`, this.cells[2 * i]); slot(`ex${i}`, this.cells[2 * i + 1]); } pipes.forEach((e, i) => slot(e.id, this.cells[2 * n + i])); this.vols = ["plenum", ...vols.map(v => v.id)]; for (const v of this.vols) slot(v, 1); slot("charge", 1);
-    this.data = new Uint8Array(4 * this.width).fill(200); this.tex = new T.DataTexture(this.data, this.width, 1, T.RGBAFormat); this.tex.colorSpace = T.SRGBColorSpace; this.tex.magFilter = this.tex.minFilter = T.LinearFilter; this.tex.needsUpdate = true;
-    this.mat = new T.MeshStandardMaterial({ map: this.tex, metalness: 0.35, roughness: 0.42, side: T.DoubleSide }); this.portMat = this.mat.clone(); this.portMat.transparent = true; this.portMat.opacity = 0.3; this.portMat.depthWrite = false; this.group.add(this.intake, this.exhaust, this.far);
-    const add = (to: T.Group, g: T.BufferGeometry, id: string, along = false) => { if (g.index) g = g.toNonIndexed(); const s = this.slots.get(id)!, uv = g.getAttribute("uv"); for (let i = 0; i < uv.count; i++) uv.setXY(i, (s.first + (along ? 0.5 + uv.getX(i) * (s.count - 1) : 0.5)) / this.width, 0.5); const m = new T.Mesh(g, this.mat); to.add(m); return m; };
+    const pipes = p.exhaust.filter(e => e.type === "pipe"), vols = p.exhaust.flatMap(e => (e.type === "volume" || e.type === "catalyst" ? [e] : [])), strip = this.strip = new Strip(p), add = strip.add.bind(strip); this.mat = strip.mat;
+    this.portMat = this.mat.clone(); this.portMat.transparent = true; this.portMat.opacity = 0.3; this.portMat.depthWrite = false; this.group.add(this.intake, this.exhaust, this.far);
     const open = (i: number, ex: boolean) => side(k.cyl[i].bank) * (ex ? -1 : 1) === cut(k.cyl[i].bank), portLen = wall * 0.95; // is this port in the half that is removed?
     const tube = (to: T.Group, id: string, c: T.Curve<T.Vector3>, d: number, wanted: number, port = 0) => { const L = c.getLength(); this.lengths.push({ id, drawn: L, wanted });
       if (port) { const f = portLen / L, part = (a: number, b: number) => { const q = new T.CatmullRomCurve3(Array.from({ length: 41 }, (_, j) => c.getPointAt(Math.min(1, a + (b - a) * j / 40)))), g = new T.TubeGeometry(q, Math.max(8, Math.round(L * (b - a) / 0.01)), d / 2 + 0.0015, 14).toNonIndexed(), uv = g.getAttribute("uv"); for (let j = 0; j < uv.count; j++) uv.setX(j, a + uv.getX(j) * (b - a)); return g; };
@@ -75,7 +69,7 @@ export class Pipes {
       if (e.type === "turbine") { const stages = p.induction.stages ?? [], si = Math.max(0, stages.findIndex(q => q.id === e.stage)), st = stages[si] ?? { id: "", type: "turbo", from: "air", to: "charge", inertia: 1e-5, efficiency: 0.7, wheelRadius: 0.3 * B }; // two turbos on one manifold stand side by side
         const shared = to ? 1 : 0, r = st.wheelRadius!, at0 = from.clone().add(V(0, 0, -r * 1.5 - shared * r * 4.2)), sd = Math.abs(from.x) < 0.02 ? 1 : Math.sign(from.x), t = turbo(at0, st, si, sd); this.exhaust.add(t.fixed, t.turning.group); this.turning.push(t.turning); this.flaps.push({ group: t.flap, stage: si }); this.outlets.push(t.outlet); this.hot.push(t.hot); at.set(e.id, at0);
         if (shared) add(this.exhaust, new T.TubeGeometry(curve([from.clone().add(V(-sd * r * 0.6, 0, 0)), from.clone().add(V(-sd * r * 2.6, -r * 0.8, -r * 2.2)), at0.clone().add(V(-sd * r * 1.4, -r * 0.3, r * 1.2))]), 24, r * 0.55, 14), e.from);
-        const cat = to ?? from.clone().add(V(0, -0.02, -0.4 - r * 3)); at.set(e.to, cat); if (this.slots.has(e.to)) add(this.exhaust, new T.TubeGeometry(curve([at0.clone().add(V(-sd * r * 1.7, 0, -r * 0.2)), at0.clone().add(V(-sd * r * 2.8, -0.005, -r * 1.8)), cat]), 24, 0.03, 14), e.to); continue; }
+        const cat = to ?? from.clone().add(V(0, -0.02, -0.4 - r * 3)); at.set(e.to, cat); if (strip.has(e.to)) add(this.exhaust, new T.TubeGeometry(curve([at0.clone().add(V(-sd * r * 1.7, 0, -r * 0.2)), at0.clone().add(V(-sd * r * 2.8, -0.005, -r * 1.8)), cat]), 24, 0.03, 14), e.to); continue; }
       const y = Math.min(from.y, floor), run = Math.max(0.05, e.length - Math.abs(from.y - y) * 0.75), peers = links.filter(q => q.to === e.to && q.type === "pipe"), out = p.exhaust.find(q => q.id === e.to), x0 = peers.length > 1 ? 0 : from.x; const end = to ?? V(out?.type === "outlet" ? from.x : x0, y, from.z - run);
       const start = from.clone(), make = () => Math.abs(from.y - y) < 0.01 && Math.abs(from.x - end.x) < 0.01 ? new T.LineCurve3(start, end) : curve([start, start.clone().add(V(0, 0, -0.09)), V(end.x, y, start.z - 0.12 - Math.abs(from.y - y) * 0.9), V(end.x, y, start.z - 0.22 - Math.abs(from.y - y) * 0.9), end].filter((q, i, a) => i === 0 || i === a.length - 1 || q.z > end.z + 0.02)); let c: T.Curve<T.Vector3> = make(); if (!to) for (let i = 0; i < 4; i++) { end.z -= e.length - c.getLength(); c = make(); } at.set(e.id, end); if (!to) at.set(e.to, end); tube(this.far, e.id, c, e.diameter, e.length); }
     for (const v of vols) { const q = at.get(v.id); if (!q || p.cylinders.some(c => c.collector === v.id)) continue; const r = Math.cbrt(v.volume / (Math.PI * 4)), len = v.volume / (Math.PI * r * r); const g = new T.CapsuleGeometry(r, Math.max(0.02, len - r), 6, 28).rotateX(Math.PI / 2); add(this.far, g.translate(q.x, q.y, q.z), v.id); }
@@ -101,14 +95,7 @@ export class Pipes {
     const into = side > 0 ? c.right : c.left, out = side > 0 ? c.left : c.right; outlets.forEach((o, i) => { const s = Math.sign(o.x) || side, x = s * Math.max(Math.abs(o.x), Math.abs(into.x)); if (stages[i]?.type !== "turbo") return; tube([o, V(x * 0.5 + o.x * 0.5, o.y - 0.02, o.z + 0.09), V(x, (o.y + into.y) / 2 - 0.01 * i, (o.z + into.z) / 2), V((s === side ? into : out).x, into.y, into.z - 0.05), (s === side ? into : out).clone()], d * (outlets.length > 1 ? 0.75 : 1)); });
     tube([out, V(out.x, out.y + 0.02, out.z - 0.06), V(out.x * 0.55 + mouth.x * 0.45, (out.y + mouth.y) / 2, (out.z + mouth.z) / 2 - 0.01), V(mouth.x, mouth.y, mouth.z + 0.05), mouth], d);
   }
-  /** Blue below the pressure outside, grey at it, red above it. Full colour at 0.7 bar difference. */
-  private put(i: number, pa: number) { const x = Math.max(-1, Math.min(1, (pa - AMB) / 7e4)), t = Math.sqrt(Math.abs(x)) * 0.35 + Math.abs(x) * 0.65, d = this.data, A = x < 0 ? [38, 104, 214] : [214, 38, 26]; d[4 * i] = 188 + (A[0] - 188) * t; d[4 * i + 1] = 188 + (A[1] - 188) * t; d[4 * i + 2] = 186 + (A[2] - 186) * t; d[4 * i + 3] = 255; }
-  update(tab: CycleTable, deg: number, boost = 0) {
-    const f = (((deg % 720) + 720) % 720) / TAB.pipeDeg, r = Math.floor(f) % TAB.pipeRows, s = (r + 1) % TAB.pipeRows, q = f - Math.floor(f); if (tab.start.length !== this.cells.length) return;
-    let w = 0; const strip = (count: number, get: (c: number) => number) => { for (let c = -1; c <= count; c++) this.put(w++, get(Math.max(0, Math.min(count - 1, c)))); }, mix = (a: number) => tab.pipe[r * tab.cells + a] * (1 - q) + tab.pipe[s * tab.cells + a] * q;
-    for (let i = 0; i < this.cells.length; i++) { const m = tab.count[i], a = tab.start[i], e = this.cells[i]; strip(e, c => { const x = Math.max(0, Math.min(m - 1, (c + 0.5) / e * m - 0.5)), j = Math.min(m - 2, Math.floor(x)); return m < 2 ? mix(a) : mix(a + j) * (1 - x + j) + mix(a + j + 1) * (x - j); }); } for (let v = 0; v < this.vols.length; v++) strip(1, () => tab.vol[r * tab.nv + v] * (1 - q) + tab.vol[s * tab.nv + v] * q); strip(1, () => AMB + boost * 1e5);
-    this.tex.needsUpdate = true;
-  }
-  neutral() { for (let i = 0; i < this.width; i++) this.put(i, AMB); this.tex.needsUpdate = true; }
-  dispose() { this.tex.dispose(); }
+  update(tab: CycleTable, deg: number, boost = 0) { this.strip.update(tab, deg, boost); }
+  neutral() { this.strip.neutral(); }
+  dispose() { this.strip.tex.dispose(); }
 }

@@ -12,10 +12,16 @@
 #define MAXCH   2             /* volumes between the air filter and the plenum: charge pipes and intercooler */
 #define MAXSTAGE 3            /* compressors of any kind */
 #define CFG_MAGIC   1129466181.0
-#define CFG_VERSION 4.0
+#define CFG_VERSION 5.0
+#define MAXPORT 8            /* ports of a rotary engine */
+#define MAXSEC  8             /* cones and tubes of one expansion chamber */
 
 typedef struct{double ivo,ivc,evo,evc,Li,Le;}CamCfg;           /* ivo BTDC, ivc ABDC, evo BBDC, evc ATDC, seat to seat [deg]; lifts [m] */
 enum{END_VOLUME=0,END_OUTLET=1,END_CLOSED=2};
+enum{KIND_FOUR=0,KIND_ROTARY=1,KIND_TWO=2};
+/* A port of a rotary engine: opens and closes at a chamber angle [deg, 0 = firing TDC, 720 per cycle], effective area fully open [m2], angle it needs to open, and the engine speed
+ * above which its valve lets gas through (0 = always) */
+typedef struct{int exhaust;double open,close,area,ramp,onRpm;}PortCfg;
 typedef struct{int from,fromIx,to,toIx;double L,D,g,Tw,T0,y0,cell;}ExPipeCfg;  /* cell = cell size relative to the engine's */
 typedef struct{double V,g,T0,y0;}VolCfg;
 /* A turbine between exhaust volumes a and b. CdA and Tratio are only for the bench with fixed boost, where turbine and open wastegate are one
@@ -35,7 +41,7 @@ typedef struct{
 enum{RV_NONE,RV_RECIRC,RV_VENT};                               /* relief valve in front of the throttle */
 
 typedef struct{
-  int ncyl,diesel;
+  int ncyl,diesel,kind;                                        /* rotary: every chamber counts as a cylinder, three per rotor */
   double B,S,rod,CR,pinOff;                                    /* m, m, m, -, m */
   double fire[MAXCYL],bank[MAXCYL];int bankIx[MAXCYL],col[MAXCYL];double axial[MAXCYL];
   double Lex[MAXCYL],Dex;                                      /* header length per cylinder, diameter */
@@ -55,6 +61,17 @@ typedef struct{
   double stT,stRpm;                                            /* starter: stall torque at the crank Nm, no-load crank rpm */
   int di;double ringTeeth,chainTeeth;
   double leak;                                                 /* m2, ring gap flow area to the crankcase */
+  double heatK,burnEff;                                        /* wall heat and burned share of the fuel relative to a piston engine */
+  double ecc,rotR,rotW,apexLeak;int nport;PortCfg port[MAXPORT];   /* rotary: eccentricity, rotor centre to tip, width [m], gap at one apex seal [m2] */
+  /* two-stroke: ports open this long after TDC [deg], width along the bore wall [m] with flow losses included. exOpenLow = exhaust valve lowered, used below switchRpm */
+  double exOpen,exOpenLow,exWidth,trOpen,trWidth,caseCR,reedArea,reedHz,reedDp,scav;   /* crankcase compression, reed area m2, petal frequency Hz, pressure that opens it fully Pa, 1 = perfect mixing while scavenging */
+  int nsec;double secL[MAXSEC],secD0[MAXSEC],secD1[MAXSEC],headerCell;    /* header made of cones [m], and its cell size relative to the engine's */
+  /* diesel with injection model: time to inject the full load quantity s (0 = fixed burn curve), pilot quantity kg and lead s, start of the main injection deg after TDC, earlier by deg per 1000 rpm, mixing time s */
+  double injTime,pilot,pilotLead,soi,soiRpm,mixTime;
+  /* worked out from the above */
+  int ngrp,grp[MAXCYL];                                        /* cylinders that share one intake runner and header: the three chambers of a rotor */
+  double injRate;                                              /* kg/s through one injector */
+  double turn,cycDeg,cycRev,Veq;                               /* chamber degrees per crank degree, chamber degrees and crank turns per cycle, displacement as a four-stroke would need it m3 */
   double endCorr;                                              /* open end correction in radii */
 }Cfg;
 int cfg_parse(Cfg*c,const double*x,int n);                     /* returns 0 on success */

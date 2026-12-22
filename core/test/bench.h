@@ -16,7 +16,7 @@ static Stats bench_(Engine*e,const Cfg*c,double fs,double dx,double rpm,double t
   engine_init(e,c,fs,dx);e->k=(Controls){.ignition=1,.mode=MODE_FIXED,.managed=0,.pedal=thr,.target=rpm,.fixedBoost=fixed,.quick=1,.warmRate=1};
   e->v[0].E=PATM*(1+c->boost)*c->Vpl/0.4;e->v[0].m=PATM*(1+c->boost)*c->Vpl/RG/c->Tint;
   if(!fixed){e->w=rpm*PI/30;air_prime(e);}
-  double dth=rpm*6/fs;long warm=(long)(fmax(30,rpm/60*1.2)*720/dth),meas=(long)(cycles*720/dth);
+  double cyc=60*c->cycRev/rpm*fs;long warm=(long)(fmax(30,rpm/30/c->cycRev*1.2)*cyc),meas=(long)(cycles*cyc);
   for(long s=0;s<warm;s++)engine_step(e);
   if(!fixed)for(int i=0;i<12;i++){double w=e->a.st[0].w;for(long s=0;s<meas;s++)engine_step(e);if(fabs(e->a.st[0].w/fmax(w,1)-1)<.003)break;}  /* a turbo at low engine speed needs longer to settle */
   e->k.quick=0;Totals a=e->tot;

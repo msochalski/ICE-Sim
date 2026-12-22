@@ -1,4 +1,6 @@
 #include "sound.h"
+#define WARP_S   0.0025        /* s   most that a part of a pulse can be moved forward or back by its own speed */
+#define ROUND_HZ 9000.0        /* Hz  friction at the pipe wall rounds the front of a pulse, also a shock [T] */
 #define PHI_TORN 0.036        /* -  surge line, as in turbo.c */
 /* All values here are starting points for tuning by ear [T]. Levels are pascal at 1 m. */
 static struct{
@@ -18,9 +20,10 @@ static struct{
   double whine;        /* Pa per bar of pressure step at the rotor lobes of a supercharger */
   double ping;         /* Pa per Pa of ringing pressure in a knocking cylinder. This high tone goes straight through the block */
   double coldSlap;     /* -    extra piston slap of a cold engine, its pistons still have too much play */
+  double reed;         /* Pa   a reed valve petal hitting its seat, per 1000/s of closing speed (1 = its full travel) */
 }K={.steepen=4.0e-6,.jet=0.05,.jetLP=1000,.jetHP=200,.shell=6e-7,.inJet=0.02,.inLP=3500,
     .valve=0.22,.injector=0.10,.slap=4.0e-8,.comb=9.0e-12,.chain=0.025,.starter=0.12,.through=0.05,.rhoHz=250,.combSqueeze=0.4,.combGain=150,
-    .whistle=0.06,.rush=0.010,.flutter=0.8,.chuff=0.05,.vent=0.055,.whine=0.5,.ping=6.0e-7,.coldSlap=1.6};
+    .whistle=0.06,.rush=0.010,.flutter=0.8,.chuff=0.05,.vent=0.055,.whine=0.5,.ping=6.0e-7,.coldSlap=1.6,.reed=0.05};
 /* harmonics of the rotor lobe tone: a pocket opens onto the higher pressure with a small shock, so there are many. Screw rotors compress inside and are smoother */
 static const double LOBE_ROOTS[4]={1,.6,.35,.2},LOBE_SCREW[4]={1,.38,.16,.07};
 /* modes: Hz, Q, relative strength */
@@ -49,9 +52,9 @@ void sound_init(Sound*s,const Engine*e){
   for(int o=0;o<e->c.nout;o++){s->mid[o]=-1;s->aOut[o]=1e-3;int vol=-1;
     for(int i=0;i<e->c.npipe;i++){const ExPipeCfg*p=&e->c.pipe[i];if(p->to==END_OUTLET&&p->toIx==o){s->aOut[o]=PI/4*p->D*p->D;vol=p->fromIx;s->outVol[o]=vol+1;}}
     for(int guard=0;guard<MAXEXP&&vol>=0;guard++){int up=-1;for(int i=0;i<e->c.npipe;i++)if(e->c.pipe[i].to==END_VOLUME&&e->c.pipe[i].toIx==vol)up=i;
-      if(up<0)break;s->mid[o]=2*e->nc+up;vol=e->c.pipe[up].from==END_VOLUME?e->c.pipe[up].fromIx:-1;}}
+      if(up<0)break;s->mid[o]=2*e->c.ngrp+up;vol=e->c.pipe[up].from==END_VOLUME?e->c.pipe[up].fromIx:-1;}}
 }
-INL double mid_flow(const Sound*s,const Engine*e,int o){const Pipe*p=&e->N.p[s->mid[o]];return p->f[1][0]*p->A;}
+INL double mid_flow(const Sound*s,const Engine*e,int o){const Pipe*p=&e->N.p[s->mid[o]];return p->f[1][0]*p->Ae[1];}
 /* add an impulse at a position between two samples (third order Lagrange), so clicks do not jitter with the sample grid */
 static void impulse(double*q,double frac,double a){
   double x=1+frac;                                             /* position in samples from now. The event was 1-frac samples ago, delayed by 2 */
@@ -87,7 +90,7 @@ void sound_step(Sound*s,const Engine*e,double*out){
   for(int i=0;i<NLAY;i++)out[i]=0;
   double rpm=m_abs(engine_rpm(e)),kr=rpm/3000;
   if(!s->primed){for(int o=0;o<c->nout;o++){s->rho[o]=0.6;s->q[o]=0.6*s->aOut[o]*e->velOut[o];s->pv[o]=vol_p(&e->v[s->outVol[o]]);
-      double m=s->mid[o]>=0?mid_flow(s,e,o):0;s->mean[o]=s->wp[o]=m;for(int i=0;i<WARP;i++)s->buf[o][i]=m;}
+      double m=s->mid[o]>=0?mid_flow(s,e,o):0;s->mean[o]=s->wp[o]=s->sm[o][0]=s->sm[o][1]=m;for(int i=0;i<WARP;i++)s->buf[o][i]=m;}
     s->mi=e->mdotIn;for(int i=0;i<e->nc;i++)s->pc[i]=e->cy[i].p;s->primed=1;}
   /* exhaust outlets */
   s->wi=(s->wi+1)&(WARP-1);
@@ -98,11 +101,12 @@ void sound_step(Sound*s,const Engine*e,double*out){
     double q=s->rho[o]*A*v,pe=rad*(q-s->q[o])*fs;s->q[o]=q;
     /* pulses that pass straight through the muffler, steepened on their way down the long pipe */
     if(s->mid[o]>=0){const Pipe*mp=&e->N.p[s->mid[o]];double m=mid_flow(s,e,o);s->mean[o]+=(m-s->mean[o])*(8/fs);
-      double u=(m-s->mean[o])/(0.55*mp->A),want=clampd(K.steepen*u*fs,-60,60),d=clampd(want-s->adv[o],-0.6,0.6);  /* the slope limit stands for a formed shock */
+      double u=(m-s->mean[o])/(0.55*mp->Ae[1]),lim=WARP_S*fs,want=clampd(K.steepen*u*fs,-lim,lim),d=clampd(want-s->adv[o],-0.6,0.6);  /* the slope limit stands for a formed shock */
       s->adv[o]+=d;s->buf[o][s->wi]=m;
-      double pos=70-s->adv[o];int k=(int)pos;double f=pos-k;
+      double pos=lim+10-s->adv[o];int k=(int)pos;double f=pos-k;
 #define B(j) s->buf[o][(s->wi-k-(j))&(WARP-1)]
       double y0=B(-1),y1=B(0),y2=B(1),y3=B(2),y=y1+0.5*f*(y2-y0+f*(2*y0-5*y1+4*y2-y3+f*(3*(y1-y2)+y3-y0)));
+      {double k=1-m_exp(-2*PI*ROUND_HZ/fs);s->sm[o][0]+=(y-s->sm[o][0])*k;y=s->sm[o][1]+=(s->sm[o][0]-s->sm[o][1])*k;}
       pe+=K.through*rad*(y-s->wp[o])*fs;s->wp[o]=y;}
     /* jet noise inside each pulse */
     double n=rng_uni(&s->rng);s->nz1[o]+=(n-s->nz1[o])*dmin(1,2*PI*K.jetLP/fs);s->nz2[o]+=(s->nz1[o]-s->nz2[o])*(2*PI*K.jetHP/fs);
@@ -120,12 +124,15 @@ void sound_step(Sound*s,const Engine*e,double*out){
   double fr;const double dth=e->dth;double comb=0,ping=0,slap=1+K.coldSlap*e->h.cold;
   for(int i=0;i<e->nc;i++){const Cyl*y=&e->cy[i];double th0=wrap720(y->th-dth);const CamCfg*cam=&c->cam[y->cam];
     double own=0.8+0.4*((i*7+3)%5)/4.0;                        /* no two valves or bores sound exactly alike */
-    if(crossed(th0,dth,540+cam->ivc,&fr))impulse(s->pend[0],fr,K.valve*own*kr*(cam->Li/0.010));
-    if(crossed(th0,dth,360+cam->evc,&fr))impulse(s->pend[0],fr,-K.valve*0.8*(1.8-own)*kr*(cam->Le/0.010));
-    if(c->di&&y->mf>0){double st=c->diesel?wrap720(y->th0-7):420,len=c->diesel?rpm*0.006*(0.35+1.1*e->u.load):rpm*0.006*2.0;
+    if(c->kind==KIND_FOUR&&crossed(th0,dth,540+cam->ivc,&fr))impulse(s->pend[0],fr,K.valve*own*kr*(cam->Li/0.010));
+    if(c->kind==KIND_TWO){const Case*q=&e->cs[i];if(q->x<=0&&s->reedX[i]>0)impulse(s->pend[0],0.5,K.reed*dmin(3,s->reedX[i]*fs/1000));s->reedX[i]=q->x;}   /* the petal slaps onto its seat */
+    if(c->kind==KIND_FOUR&&crossed(th0,dth,360+cam->evc,&fr))impulse(s->pend[0],fr,-K.valve*0.8*(1.8-own)*kr*(cam->Le/0.010));
+    if(c->diesel&&c->injTime>0&&y->mf>0){double per=rpm*6/c->injRate,a[4]={y->late,y->late+y->mp*per,y->th0,y->th0+(y->mf-y->mp)*per};   /* the needle opens and closes, for the pilot too */
+      for(int k=y->mp>0?0:2;k<4;k++)if(crossed(th0,dth,wrap720(a[k]),&fr))impulse(s->pend[1],fr,(k&1?-0.7:1)*(k<2?0.6:1)*K.injector*own);}
+    else if(c->di&&y->mf>0){double st=c->diesel?wrap720(y->th0-7):420,len=c->diesel?rpm*0.006*(0.35+1.1*e->u.load):rpm*0.006*2.0;
       if(crossed(th0,dth,st,&fr))impulse(s->pend[1],fr,K.injector*own);
       if(crossed(th0,dth,wrap720(st+len),&fr))impulse(s->pend[1],fr,-0.7*K.injector*own);}
-    if(crossed(th0,dth,9,&fr))impulse(s->pend[2],fr,K.slap*slap*own*y->p*(c->B/0.087)*(0.4+0.6*dmin(kr,3)));
+    if(c->kind!=KIND_ROTARY&&crossed(th0,dth,9,&fr))impulse(s->pend[2],fr,K.slap*slap*own*y->p*(c->B/0.087)*(0.4+0.6*dmin(kr,3)));
     ping+=y->ring*own;double dp=(y->p-s->pc[i])*fs;comb+=(dp-s->dp[i])*own;s->pc[i]=y->p;s->dp[i]=dp;}
   double q,mech=0,cb=0;
   q=shift(s->pend[0]);for(int i=0;i<NVALVE;i++)mech+=reso(&s->valve[i],q);
@@ -134,10 +141,10 @@ void sound_step(Sound*s,const Engine*e,double*out){
   for(int i=0;i<NBLOCK;i++)cb+=reso(&s->block[i],comb);
   double sn,cs;s->chn+=(rng_uni(&s->rng)-s->chn)*0.25;
   double mesh=c->chainTeeth*rpm/60;
-  if(mesh<0.4*fs){m_sincosd(fmod360(e->th*c->chainTeeth),&sn,&cs);mech+=K.chain*dmin(kr,2.5)*kr*(0.5*sn+1.3*s->chn*(1+sn));}
+  if(mesh<0.4*fs){m_sincosd(fmod360(e->th/c->turn*c->chainTeeth),&sn,&cs);mech+=K.chain*dmin(kr,2.5)*kr*(0.5*sn+1.3*s->chn*(1+sn));}
   s->stLevel+=((e->Tstart>0?1:0)-s->stLevel)*(60/fs);
   if(s->stLevel>1e-3){double a,b;                              /* ring gear mesh, its second harmonic and the motor's reduction gear */
-    m_sincosd(fmod360(e->th*c->ringTeeth),&sn,&cs);m_sincosd(fmod360(e->th*c->ringTeeth*2.5),&a,&b);
+    m_sincosd(fmod360(e->th/c->turn*c->ringTeeth),&sn,&cs);m_sincosd(fmod360(e->th/c->turn*c->ringTeeth*2.5),&a,&b);
     mech+=K.starter*s->stLevel*(0.35*sn+0.3*2*sn*cs+0.35*a+0.25*s->chn)*(0.4+e->Tstart/c->stT);}
   out[LAY_MECH]=mech;
   if(c->nstage&&!e->k.fixedBoost)out[LAY_TURBO]=boost_sound(s,e);

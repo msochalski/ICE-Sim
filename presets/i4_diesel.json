@@ -3,6 +3,7 @@
  "name": "2.0 inline-4 turbo diesel",
  "description": "150 PS class common-rail diesel. Fuel sets the torque, there is no throttle",
  "kind": "piston4",
+ "diesel": { "duration": 0.0016, "pilot": 1.6e-6, "pilotLead": 0.0011, "start": -2, "advancePerKrpm": 2, "mixing": 0.0007 },
  "ignition": "ci",
  "geometry": {
   "bore": 0.081,
@@ -261,6 +262,6 @@
     110
    ]
   ],
-  "source": "Target for the 150 PS class of 2.0 diesels, from general knowledge, not from one source."
+  "source": "VW 2.0 TDI EA288, 150 PS version. Power 110 kW at 3500 to 4000 rpm, torque 340 Nm at 1750 to 3000 rpm, bore 81.0, stroke 95.5, compression 16.2: motordinamico.com, enginedna.com. Injection times and amounts, turbo size [K]."
  }
 }

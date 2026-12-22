@@ -67,7 +67,7 @@ The page has a panel with one slider per sound source. 100 % is the constant in 
 - **Graphs of one cycle**: pressure over crank angle and over volume, valve lift, gas flow through the valves.
 - **Power curve**: a full throttle sweep in its own threads. Up to four engines stay on the chart, next to the published figures. The sweep uses the fuel and ignition chosen on the page, so one engine can be compared with itself on another fuel.
 - **Boost over time** for turbo and supercharged engines: the pressure against what the engine control wants, and the speed of the shaft. **Measure the lag** closes the throttle, opens it fully and reads the time to 90% of the boost.
-- **Fuel, ignition and temperatures**: what is in the tank, how early the spark comes, and how warm the engine is. **Make it knock** sets poor fuel and early ignition without protection.
+- **Fuel, ignition and temperatures** (for diesels the pilot injection): what is in the tank, how early the spark comes, and how warm the engine is. **Make it knock** sets poor fuel and early ignition without protection.
 
 ## Turbos and superchargers
 
@@ -91,9 +91,17 @@ The 3D picture turns turbo wheels 1000 times slower than they really spin, other
 
 What is fitted here and not predicted: with the plain formula every petrol engine in the list would knock at full throttle on the fuel it was made for. The formula comes from old research engines. So each engine has a factor `holdOut` between 1.8 and 6, set so that it stays just below knock on its recommended fuel, and some ignite later at low speed (`later`). `node tools/fit-knock.ts` computes both. How an engine reacts to other fuel, timing, heat and boost then follows from the formula.
 
+## Diesel, rotary and two-stroke
+
+- **Diesel** (`core/cylinder.h`): fuel is injected at a fixed rate and waits until the hot air ignites it. What has mixed until then burns at once, which is the diesel knock. The rest burns as fast as it mixes. A pilot injection shortens the wait. Switch it off on the page and the pressure rises about four times as steeply.
+- **Rotary** (`core/rotary.c`): each of the three chambers around a rotor counts as a cylinder whose cycle lasts three turns of the shaft. Ports in the side walls replace the valves, and some gas slips past the seals at the rotor tips. `render/rotor.ts` has the shape of rotor and housing in closed form. The picture pulls the rotors apart along the shaft, everything else has its real size.
+- **Two-stroke** (`core/twostroke.c`): the underside of the piston pumps the mixture through the crankcase, a reed valve lets it in, and ports in the cylinder wall let it over and out. The expansion chamber is an ordinary pipe made of cones. That its pressure wave pushes escaping mixture back into the cylinder comes out of the pipe model. With a plain tube instead, the kart engine loses a quarter of its torque at 9000 rpm.
+
+`node tools/fit-special.ts id` fits the sizes nobody publishes of the rotary and the two-stroke within limits, then run `tools/fit-knock.ts`.
+
 ## Engines
 
-23 engines, listed in `presets/index.ts`. Five come from the specification. The other 18 are described in `presets/specs.ts` with their published figures and where these come from:
+26 engines, listed in `presets/index.ts`. Five come from the specification. The rotary and the two-stroke are in `presets/special.ts`. The other 19 are described in `presets/specs.ts` with their published figures and where these come from:
 
 ```bash
 node tools/make-presets.ts i4_b48_30i
@@ -107,9 +115,9 @@ The table in section 6 of the specification has the odd cylinders of the GM-type
 
 ## Status
 
-Milestones 1 to 9 of 12 are built. Not there yet:
+Milestones 1 to 10 of 12 are built. Not there yet:
 
-- Rotary, two-stroke and a truck diesel (milestone 10), and building your own engine (milestone 11).
+- Building your own engine, saving it and writing sound files from the page (milestone 11).
 - Quality settings that adapt to phones. If a device cannot keep up, the app only switches to coarser pipe cells.
 
 Known limits:
@@ -123,5 +131,8 @@ Known limits:
 - The base ignition map, the mixture and the launch and anti-lag settings are typical values. Makers do not publish theirs.
 - Variable valve timing has two positions, one for idle and one for the rest. Valvetronic and twin-scroll turbines are not modelled.
 - The ten minute test without sound gaps has not passed yet. On the shared cloud machine used for development the processor sometimes runs the physics up to three times slower for about a second, and then the V8 falls behind. It still has to be run on a normal laptop.
+- The two-stroke needs three times finer time steps than the other engines, so its single cylinder takes about as much computing as a V8. Its torque above 11,000 rpm still changes by about 3% with steps half as long. Two of its fitted values sit at the edge of what is believable: how well the ports keep fresh and burned gas apart, and low friction.
+- The two-stroke's exhaust valve switches at a fixed speed, and its gearbox and balance shaft are left out.
+- The oil burned by the rotary and the two-stroke is not counted. The blue smoke of the two-stroke is only drawn.
 - Residual gas at idle is high on the V8 (55 to 69 %). The reference kernel behaves the same way, so it was left alone.
 - All sound constants at the top of `core/sound.c` are starting points. They still need tuning by ear.

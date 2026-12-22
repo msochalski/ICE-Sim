@@ -12,11 +12,11 @@ function tongue() { const p = Array.from({ length: 19 }, (_, i) => { const q = i
 const PUFFS = 14;
 export class Tail {
   readonly group = new T.Group(); private flame: { mesh: T.Mesh; mat: T.ShaderMaterial; k: number }[] = []; private puffs: { mesh: T.Mesh; mat: T.ShaderMaterial }[] = []; private r: number; private shown = 0;
-  constructor(at: T.Vector3, r: number) {
+  constructor(at: T.Vector3, r: number, smoke = 0xc9d0d6) {
     this.r = r; this.group.position.copy(at); const g = tongue(); // still invisible and tiny, so it does not count for the camera
     const add = (geo: T.BufferGeometry, mat: T.ShaderMaterial) => { const mesh = new T.Mesh(geo, mat); mesh.visible = false; mesh.scale.setScalar(1e-4); this.group.add(mesh); return mesh; };
     for (const [color, k] of [[0xff4a08, 1], [0xff9a20, 0.72], [0xfff0c0, 0.42]] as const) { const mat = soft(color, true); this.flame.push({ mesh: add(g, mat), mat, k }); }
-    const ball = new T.SphereGeometry(1, 20, 14); for (let i = 0; i < PUFFS; i++) { const mat = soft(0xc9d0d6, false); this.puffs.push({ mesh: add(ball, mat), mat }); }
+    const ball = new T.SphereGeometry(1, 20, 14); for (let i = 0; i < PUFFS; i++) { const mat = soft(smoke, false); this.puffs.push({ mesh: add(ball, mat), mat }); }
   }
   /** f = flame 0..1, vapour 0..1, t in seconds */
   set(f: number, vapour: number, t: number) {
