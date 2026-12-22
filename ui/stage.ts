@@ -25,8 +25,9 @@ export class Stage {
     for (const b of document.querySelectorAll<HTMLButtonElement>("[data-look]")) b.onclick = () => this.view?.look(b.dataset.look as Camera);
     $("closer").onclick = () => this.view?.zoom(0.82); $("away").onclick = () => this.view?.zoom(1.22); this.sync();
   }
-  engine(p: EnginePreset) {
-    this.view?.setEngine(p); this.turn = turnOf(p); this.period = 720 / this.turn; this.chambers = chambers(p); $("scrub").max = String(this.period - 1); this.frozen = null; this.angle = 0; this.last = 0; const box = $<HTMLElement>("cards"); box.replaceChildren(); box.style.setProperty("--n", String(this.chambers.length));
+  /** same = the engine on screen with other sizes: the view stays where it is */
+  engine(p: EnginePreset, same = false) {
+    this.view?.setEngine(p, same); if (same) { if (this.mode === "cycle") this.frozen = null; this.chambers = chambers(p); return; } this.turn = turnOf(p); this.period = 720 / this.turn; this.chambers = chambers(p); $("scrub").max = String(this.period - 1); this.frozen = null; this.angle = 0; this.last = 0; const box = $<HTMLElement>("cards"); box.replaceChildren(); box.style.setProperty("--n", String(this.chambers.length));
     this.cards = this.chambers.map((ch) => { const d = document.createElement("div"), n = document.createElement("b"), s = document.createTextNode(""), t = document.createElement("span"), m = document.createElement("i"), q = document.createElement("small"), pt = document.createTextNode(""); n.textContent = ch.short; t.append(s); q.append(pt); d.append(n, t, q, m); box.append(d); return { box: d, stroke: s, bar: m, p: pt }; });
   }
   setMode(m: Mode) { this.mode = m; this.playing = true; if (m === "cycle") { this.frozen = this.sim.cycle; this.cam = this.sim.get("cam"); } else this.frozen = null; document.querySelector<HTMLInputElement>(`input[name=time][value=${m}]`)!.checked = true; this.sync(); }

@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { Core, NLAY, MAX_BLOCK } from "../sim/core.ts";
 import { PRESETS } from "../presets/index.ts";
+import { toInt16, wav } from "../audio/wav.ts";
 export const newCore = () => Core.create(readFileSync(new URL("../sim/core.wasm", import.meta.url)));
 export const preset = (id: string) => { const p = PRESETS.find(q => q.id === id); if (!p) throw new Error(`no preset ${id}`); return p; };
 /** Renders seconds of all layers. onBlock runs before each block of 128 samples. */
@@ -19,13 +20,7 @@ export async function steady(id: string, rpm: number, pedal = 1, opt: { variatio
   for (let t = 0; t < (opt.warm ?? 1.5) * 48000; t += 480) c.render(480);
   return c;
 }
-export function writeWav(path: string, ch: Float32Array[], fs = 48000) {
-  const n = ch[0].length, nc = ch.length, b = Buffer.alloc(44 + 2 * n * nc);
-  b.write("RIFF", 0); b.writeUInt32LE(36 + 2 * n * nc, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(nc, 22);
-  b.writeUInt32LE(fs, 24); b.writeUInt32LE(fs * 2 * nc, 28); b.writeUInt16LE(2 * nc, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(2 * n * nc, 40);
-  for (let i = 0; i < n; i++) for (let c = 0; c < nc; c++) b.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(ch[c][i] * 32767))), 44 + 2 * (i * nc + c));
-  writeFileSync(path, b);
-}
+export function writeWav(path: string, ch: Float32Array[], fs = 48000) { writeFileSync(path, wav([ch.map(toInt16)], fs)); }
 export const db = (x: number) => 20 * Math.log10(Math.max(x, 1e-12));
 export const rms = (x: ArrayLike<number>) => { let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i]; return Math.sqrt(s / x.length); };
 /** A-weighting as three cascaded biquad-like sections (IEC 61672 poles, bilinear transform at 48 kHz). */

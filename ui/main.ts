@@ -1,4 +1,8 @@
 import { GROUPS, PRESETS } from "../presets/index.ts";
+import type { EnginePreset } from "../presets/schema.ts";
+import { Library, isOwn } from "./library.ts";
+import { Builder } from "./builder.ts";
+import { Recorder } from "./record.ts";
 import { chambers, turnsPerCycle } from "../presets/chambers.ts";
 import { SimClient } from "../sim/client.ts";
 import type { MixSettings } from "../audio/mixer.ts";
@@ -12,23 +16,33 @@ import { BoostPanel } from "./boost.ts";
 import { ControlPanel } from "./control.ts";
 
 const $ = <T extends Element = HTMLInputElement>(id: string) => document.getElementById(id) as unknown as T;
-let preset = PRESETS[0]; const sim = new SimClient(preset);
+const library = new Library(); let preset: EnginePreset = library.find(library.last) ?? PRESETS[0]; const sim = new SimClient(preset);
 const dial = new Dial($<SVGSVGElement>("dial")), spec = new Spectrum($<HTMLCanvasElement>("spectrum"), $<HTMLElement>("read"));
 const start = $<HTMLButtonElement>("start"), stop = $<HTMLButtonElement>("stop"), floor = $<HTMLButtonElement>("floor"), pedal = $("pedal"), target = $("target"), latch = $("latch");
 
 const v = sim.get.bind(sim);
 
-for (const g of GROUPS) { const o = document.createElement("optgroup"); o.label = g.name; o.append(...g.presets.map(p => new Option(p.name, p.id))); $("engine").append(o); }
+const menu = $<HTMLSelectElement>("engine");
+function fillMenu() { const own = library.list.map(e => e.preset), groups = [...(own.length ? [{ name: "Your engines", presets: own }] : []), ...GROUPS]; menu.replaceChildren(...groups.map(g => { const o = document.createElement("optgroup"); o.label = g.name; o.append(...g.presets.map(p => new Option(p.name, p.id))); return o; })); menu.value = preset.id; }
 const drive = {
   ignite: () => { if (sim.state !== "Running") ignition(true); }, pedal: (x: number) => { latch.checked = true; setPedal(x); },
   dyno: (rpm: number) => { setLoad("1"); target.value = String(rpm); setTarget(); }, free: () => { setLoad("0"); latch.checked = false; } };
 const setLoad = (m: string) => { document.querySelector<HTMLInputElement>(`input[name=mode][value='${m}']`)!.checked = true; setMode(); };
 const stage = new Stage(sim), measure = new Measure(sim), control = new ControlPanel(sim, drive), dyno = new DynoPanel(sim, () => control.sweep()), boost = new BoostPanel(sim, drive);
-const tuning = new TuningPanel(f => sim.tune(f));
-function show() {
-  stage.engine(preset); measure.engine(preset); dyno.engine(preset); boost.engine(preset); control.engine(preset);
+const tuning = new TuningPanel(f => sim.tune(f), () => library.list.map(e => e.preset.id));
+/** The same engine with other sizes: everything the user has set on the page stays. */
+function change(p: EnginePreset, big: boolean) {
+  const bare = (q: EnginePreset) => JSON.stringify({ ...q, name: "" }), named = bare(p) === bare(preset); preset = p; if (named) { sim.preset = p; dyno.engine(p); return; }
+  sim.change(p); show(big ? "parts" : "sizes");
+}
+const recorder = new Recorder(sim, () => control.settings, () => sim.start());
+const builder = new Builder(library, { menu: fillMenu, open: p => { open(p); menu.value = p.id; }, change });
+sim.onFailed = back => { preset = back; menu.value = back.id; show(); builder.failed(back); };
+function open(p: EnginePreset) { preset = p; library.last = p.id; wanted = false; if (!latch.checked) setPedal(0); sim.load(p); show(); builder.engine(p); }
+function show(kept: "" | "sizes" | "parts" = "") {
+  stage.engine(preset, kept === "sizes"); measure.engine(preset); dyno.engine(preset); boost.engine(preset); control.engine(preset, !!kept);
   tuning.engine(preset);
-  $<HTMLElement>("about").textContent = `${preset.description}.${preset.kind === "wankel" ? " The picture pulls the rotors apart along the shaft, so you can see all of them." : ""}`; dial.scale(preset.limits.redline, preset.limits.limiterRpm);
+  $<HTMLElement>("about").textContent = `${preset.description ? `${isOwn(preset.id) ? "Built from: " : ""}${preset.description}.` : ""}${preset.kind === "wankel" ? " The picture pulls the rotors apart along the shaft, so you can see all of them." : ""}`; dial.scale(preset.limits.redline, preset.limits.limiterRpm);
   target.min = String(Math.ceil((preset.limits.idle + 100) / 50) * 50); target.max = String(preset.limits.redline); if (+target.value > preset.limits.redline) target.value = String(preset.limits.redline); setTarget();
 }
 function setPedal(x: number) { pedal.value = String(x); $<HTMLElement>("pedalOut").textContent = `${Math.round(x)}%`; sim.control("pedal", x / 100); }
@@ -46,7 +60,7 @@ async function ignition(go: boolean) {
 }
 const mode = () => document.querySelector<HTMLInputElement>("input[name=mode]:checked")!.value, quality = $<HTMLSelectElement>("quality");
 start.onclick = () => ignition(true); stop.onclick = () => ignition(false);
-$<HTMLSelectElement>("engine").onchange = e => { preset = PRESETS.find(p => p.id === (e.target as HTMLSelectElement).value)!; wanted = false; if (!latch.checked) setPedal(0); sim.load(preset); show(); };
+menu.onchange = () => { const p = library.find(menu.value); if (p) open(p); };
 
 pedal.oninput = () => setPedal(+pedal.value);
 const letGo = () => { if (!latch.checked && !keys.size) setPedal(0); };
@@ -55,7 +69,7 @@ const full = (x: boolean) => { floor.classList.toggle("on", x); if (x) { before 
 floor.onpointerdown = e => { floor.setPointerCapture(e.pointerId); full(true); }; floor.onpointerup = floor.onpointercancel = () => full(false); floor.oncontextmenu = e => e.preventDefault();
 const keys = new Set<string>();
 addEventListener("keydown", e => {
-  const t = e.target as HTMLElement; if (e.ctrlKey || e.metaKey || e.altKey || t.tagName === "SELECT") return;
+  const t = e.target as HTMLElement; if (e.ctrlKey || e.metaKey || e.altKey || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && ["text", "number"].includes((t as HTMLInputElement).type))) return;
   if (e.code === "KeyE" && !e.repeat) ignition(!wanted);
   else if (e.code === "Space" && t.tagName !== "BUTTON" && (t as HTMLInputElement).type !== "checkbox" && (t as HTMLInputElement).type !== "radio") { e.preventDefault(); if (!e.repeat) { keys.add("Space"); full(true); } }
   else if ((e.code === "ArrowUp" || e.code === "ArrowDown") && (t === document.body || t === pedal)) { e.preventDefault(); latch.checked = true; setPedal(Math.min(100, Math.max(0, +pedal.value + (e.code === "ArrowUp" ? 4 : -4)))); }
@@ -71,7 +85,7 @@ const sendMix = () => { const m: Partial<MixSettings> = { listener: $<HTMLSelect
 for (const id of [...LEVELS, "listener", "surroundings", "small"]) $(id).addEventListener("input", sendMix);
 $("variation").onchange = () => sim.control("variation", +$("variation").checked); quality.onchange = () => { if (sim.ready) sim.quality(+quality.value); };
 
-show(); sendMix(); let tick = 0;
+fillMenu(); show(); builder.engine(preset); sendMix(); let tick = 0;
 function frame(now = performance.now()) {
   sim.update(); stage.frame(now); measure.frame(now, stage.table, stage.shownAngle); boost.frame(now); control.frame(now); const state = sim.state;
   dial.set(v("rpm"), Math.max(0, Math.round((v("state") === 3 ? v("cycleRpm") : v("rpm")) / 10) * 10), v("cut") === 1 && state === "Running" ? "Rev limiter" : state);
@@ -84,4 +98,4 @@ function frame(now = performance.now()) {
   requestAnimationFrame(frame);
 }
 frame();
-Object.assign(globalThis, { sim, stage, measure, dyno, boost, control }); // for automated browser tests
+Object.assign(globalThis, { sim, stage, measure, dyno, boost, control, builder, library, recorder }); // for automated browser tests

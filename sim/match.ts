@@ -39,32 +39,44 @@ export function matchBoost(c: Core, p0: EnginePreset, progress: (x: number) => v
 }
 const cfgTop = (p: EnginePreset) => Math.max(...p.induction.boostCurve!.map(q => q[1]));
 /** Downhill simplex, enough for a handful of parameters. */
-function simplex(f: (x: number[]) => number, n: number, step: number, evals: number) {
+function simplex(f: (x: number[]) => number, n: number, step: number, evals: number, good = 2e-5) {
   const pts = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: n }, (_, j) => (i === j + 1 ? step : 0))), v = pts.map(f); let used = n + 1; const mix = (a: number[], b: number[], k: number) => a.map((x, i) => x + (b[i] - x) * k);
-  while (used < evals) { const o = v.map((_, i) => i).sort((a, b) => v[a] - v[b]), hi = o[n], lo = o[0], mid = pts[0].map((_, j) => o.slice(0, n).reduce((s, i) => s + pts[i][j], 0) / n); if (v[lo] < 2e-5) break; const r = mix(pts[hi], mid, 2), fr = f(r); used++;
+  while (used < evals) { const o = v.map((_, i) => i).sort((a, b) => v[a] - v[b]), hi = o[n], lo = o[0], mid = pts[0].map((_, j) => o.slice(0, n).reduce((s, i) => s + pts[i][j], 0) / n); if (v[lo] < good) break; const r = mix(pts[hi], mid, 2), fr = f(r); used++;
     if (fr < v[lo]) { const e = mix(pts[hi], mid, 3), fe = f(e); used++; if (fe < fr) { pts[hi] = e; v[hi] = fe; } else { pts[hi] = r; v[hi] = fr; } }
     else if (fr < v[o[n - 1]]) { pts[hi] = r; v[hi] = fr; } else { const q = fr < v[hi] ? 1.5 : 0.5, k = mix(pts[hi], mid, q), fk = f(k); used++; if (fk < Math.min(fr, v[hi])) { pts[hi] = k; v[hi] = fk; } else for (const i of o.slice(1)) { pts[i] = mix(pts[lo], pts[i], 0.5); v[i] = f(pts[i]); used++; } } }
   const b = v.indexOf(Math.min(...v)); return pts[b];
 }
-export function matchNA(c: Core, p0: EnginePreset, progress: (x: number) => void = () => {}, evals = 60): MatchResult {
+export function matchNA(c: Core, p0: EnginePreset, progress: (x: number) => void = () => {}, evals = 60, good = 2e-5): MatchResult {
   const t = targets(p0), clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)); let n = 0;
   const apply = (x: number[]) => { const p = structuredClone(p0), cam = p.valves.profiles[0]; // one unit of x is a usual uncertainty
     cam.intakeCloseABDC = +clamp(cam.intakeCloseABDC + 12 * x[0], 20, 120).toFixed(1); cam.exhaustOpenBBDC = +clamp(cam.exhaustOpenBBDC + 8 * x[0], 25, 90).toFixed(1); if (p.valves.profiles[1]?.name === "idle") p.valves.profiles[1] = idleCam(cam); p.intake.runnerLength = +clamp(p.intake.runnerLength * Math.exp(0.25 * x[1]), 0.08, 0.8).toFixed(4); p.intake.runnerDiameter = +clamp(p.intake.runnerDiameter * Math.exp(0.08 * x[2]), 0.015, 0.09).toFixed(4);
     p.frictionScale = +clamp(p.frictionScale * Math.exp(0.15 * x[3]), 0.55, 1.6).toFixed(3); p.headerDiameter = +clamp(p.headerDiameter * Math.exp(0.08 * x[4]), 0.02, 0.08).toFixed(4); return p; };
-  const x = simplex(q => { const p = apply(q); let e = 0; for (const [rpm, want] of t) e += (torqueAt(c, p, rpm) / want - 1) ** 2; progress(Math.min(1, ++n / evals)); return e + 1e-4 * q.reduce((s, v) => s + v * v, 0); }, 5, 0.7, evals);
+  const x = simplex(q => { const p = apply(q); let e = 0; for (const [rpm, want] of t) e += (torqueAt(c, p, rpm) / want - 1) ** 2; progress(Math.min(1, ++n / evals)); return e + 1e-4 * q.reduce((s, v) => s + v * v, 0); }, 5, 0.7, evals, good);
   const preset = apply(x), points = t.map(([rpm, want]) => ({ rpm, want, got: torqueAt(c, preset, rpm) })), notes = points.filter(q => Math.abs(q.got / q.want - 1) > 0.03).map(q => `At ${q.rpm} rpm the model reaches ${q.got.toFixed(0)} of ${q.want.toFixed(0)} Nm. A real engine may use variable valve timing or intake pipes of changing length there.`); return { preset, points, notes };
 }
 export const match = (c: Core, p: EnginePreset, progress?: (x: number) => void, spool?: [number, number]) => (p.induction.type !== "turbo" && p.induction.type !== "twincharged" ? matchNA(c, p, progress) : matchBoost(c, p, progress, false, spool));
+
+/** Supercharger: the pulley and the boost limit first, so that the engine reaches its highest torque. */
+function matchBlower(c: Core, p0: EnginePreset, progress: (x: number) => void): EnginePreset {
+  const t = targets(p0), [rpm, want] = t.reduce((a, b) => (b[1] > a[1] ? b : a)), at = (k: number) => { const p = structuredClone(p0), s = p.induction.stages!.find(q => q.type !== "turbo")!; s.ratio = +Math.min(20, s.ratio! * (s.type === "centrifugal" ? Math.sqrt(k) : k)).toPrecision(4); if (p.induction.boost) p.induction.boost = +Math.min(2.5, p.induction.boost * k ** 1.5).toFixed(3); return p; };
+  let a = 0.6, b = 1.8, best = p0, miss = Infinity; for (let i = 0; i < 6; i++) { const k = i ? Math.sqrt(a * b) : 1, p = at(k), got = torqueAt(c, p, rpm); if (Math.abs(got - want) < miss) { miss = Math.abs(got - want); best = p; } if (got < want) a = k; else b = k; progress((i + 1) / 6); if (miss < 0.01 * want) break; } return best;
+}
+/** For the engine builder: changes what the user has not published figures for until the engine gives the wanted torque and power, then fits its ignition. Takes about half a minute. */
+export function reach(c: Core, p: EnginePreset, progress: (x: number) => void = () => {}): MatchResult {
+  const turbo = p.induction.type === "turbo" || p.induction.type === "twincharged", blown = !turbo && p.induction.type !== "na", peak = Math.max(...targets(p).map(q => q[1])), full = targets(p).find(q => q[1] > 0.93 * peak)!;
+  const m = turbo ? matchBoost(c, p, x => progress(0.65 * x), false, full) : matchNA(c, blown ? matchBlower(c, p, x => progress(0.15 * x)) : p, x => progress((blown ? 0.15 : 0) + (blown ? 0.5 : 0.65) * x), 24, 2e-4 * targets(p).length);
+  progress(0.66); const k = matchKnock(c, m.preset, x => progress(0.66 + 0.34 * x)); return { ...m, preset: k.preset };
+}
 
 /** Knock resistance and base ignition map. The factor on the formula of spec 3.9 leaves the engine KNOCK_SPARE below knock at full load from KNOCK_FROM of the redline up, on the fuel its maker recommends.
  * Below that speed the gas has more time to ignite by itself, and the map moves the timing later, like the map of a real control unit. */
 export const KNOCK_SPARE = 0.8, KNOCK_FROM = 0.38;
 const ALTERNATING = 1.35; // a two-stroke has strong and weak cycles in turn, and the strong ones must not knock either
-export function matchKnock(c: Core, p0: EnginePreset): { preset: EnginePreset; worst: number; rpm: number } {
+export function matchKnock(c: Core, p0: EnginePreset, progress: (x: number) => void = () => {}): { preset: EnginePreset; worst: number; rpm: number } {
   const p = structuredClone(p0); if (p.ignition !== "si") return { preset: p, worst: 0, rpm: 0 }; const q = p.combustion; delete q.later; q.holdOut = 100;
   const lo = Math.max(1500, 1.4 * p.limits.idle), hi = p.limits.redline, mid = Math.max(lo + 500, KNOCK_FROM * hi); let worst = 0, at = 0; const index = (rpm: number) => { torqueAt(c, p, rpm); return c.get("knockIndex"); };
-  for (let k = 0; k <= 6; k++) { const rpm = mid + (hi - mid) * k / 6, x = 100 * index(rpm); if (x > worst) { worst = x; at = rpm; } }
+  for (let k = 0; k <= 6; k++) { const rpm = mid + (hi - mid) * k / 6, x = 100 * index(rpm); if (x > worst) { worst = x; at = rpm; } progress((k + 1) / 10); }
   q.holdOut = +(worst / KNOCK_SPARE * (p.kind === "piston2" ? ALTERNATING : 1)).toPrecision(3); const map: [number, number][] = [], base = q.ca50!;
-  for (const rpm of [lo, (2 * lo + mid) / 3, (lo + 2 * mid) / 3]) { let d = 0; q.ca50 = base; while (d < 14 && index(rpm) > KNOCK_SPARE + 0.02) q.ca50 = base + (d += 1); map.push([Math.round(rpm / 10) * 10, d]); }
+  for (const rpm of [lo, (2 * lo + mid) / 3, (lo + 2 * mid) / 3]) { let d = 0; q.ca50 = base; while (d < 14 && index(rpm) > KNOCK_SPARE + 0.02) q.ca50 = base + (d += 1); map.push([Math.round(rpm / 10) * 10, d]); progress(0.7 + map.length / 10); }
   q.ca50 = base; if (map.some(m => m[1] > 0)) q.later = [...map, [Math.round(mid / 10) * 10, 0]]; return { preset: p, worst, rpm: at };
 }

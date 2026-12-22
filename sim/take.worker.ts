@@ -1,0 +1,2 @@
+import { Core } from "./core.ts"; import { wasmBytes } from "./wasm.ts"; import { renderTake, type TakeOrder } from "./take.ts"; import { toInt16, wav } from "../audio/wav.ts";
+self.onmessage = async (e: MessageEvent<TakeOrder>) => { const c = await Core.create(wasmBytes()), r = renderTake(c, e.data, x => postMessage({ progress: x })), file = wav([[toInt16(r.left), toInt16(r.right)]], r.fs); postMessage({ file }, { transfer: [file.buffer] }); };

@@ -45,6 +45,7 @@ After a change in `core/`, rebuild the core with `npm run wasm`. This needs clan
 |---|---|---|
 | `npm run test:core` | Physics against theory and the reference, mass balance, idle, stop | 1 to 8 |
 | `npm run test:sound` | Engine orders, aliasing, limiter, clicks, turbo sounds, knock, moving parts, published torque and power of every engine | 11, 12, 13, 16, 17, 18 |
+| the same, files `builder*` and `export` | Built engines: every layout and kind of charging, 20 random engines, files, the search for torque and power, WAV files | |
 | `npm run build && TABLE=1 node tools/browser-check.ts` | The page in Chromium, picture against sound, and the table of spec 11.1 measured through the page | 6, 19 |
 | `npm run build && node tools/browser-check.ts 600` | Ten minutes in Chromium without sound gaps. Needs Playwright | 14 |
 
@@ -68,6 +69,25 @@ The page has a panel with one slider per sound source. 100 % is the constant in 
 - **Power curve**: a full throttle sweep in its own threads. Up to four engines stay on the chart, next to the published figures. The sweep uses the fuel and ignition chosen on the page, so one engine can be compared with itself on another fuel.
 - **Boost over time** for turbo and supercharged engines: the pressure against what the engine control wants, and the speed of the shaft. **Measure the lag** closes the throttle, opens it fully and reads the time to 90% of the boost.
 - **Fuel, ignition and temperatures** (for diesels the pilot injection): what is in the tank, how early the spark comes, and how warm the engine is. **Make it knock** sets poor fuel and early ignition without protection.
+
+## Build your own engine
+
+Pick the engine closest to the one you want and press **Build from this engine**. The copy is yours, the original stays as it was.
+
+- **Cylinders, air and fuel** change the engine as a whole: from a single to a V12, no turbo, one or two turbos, three kinds of supercharger, petrol or diesel. New parts get the size that is usual for such an engine (`presets/structure.ts`).
+- **Sizes** are in tabs: block, valves, cam timing, intake, turbo, exhaust, speed and weight, fuel and ignition. A running engine keeps running while you change them. The list is in `presets/knobs.ts`.
+- **Find the sizes** is for a car of which you only know torque and power. Enter both with their engine speeds, and the page tries turbine sizes, boost, cams and friction until the engine gives these figures on the dyno. It takes up to a minute and says so if they cannot be reached.
+- The page warns about sizes that do not fit, for example valves that touch each other or a rod that is too short. If the calculation still breaks down, the last engine that ran well comes back.
+
+Your engines are kept in the browser. **Save as a file** writes one as JSON, **Open an engine file** reads it back. The file holds a preset in the same form as the ones in `presets/`, plus the name of the engine it came from. Every value is checked when it is read.
+
+## Save the sound
+
+**Record what you hear** writes the sound of the page into a WAV file, up to ten minutes. **Compute this run** calculates a finished run without playing it: a start with idle, blips and full throttle, a pull to the redline, or a cold start. It uses your listening place and sound settings. The same runs work from the command line, also with an engine file from the page:
+
+```bash
+node tools/render.ts my-engine.json sound.wav behind street pull
+```
 
 ## Turbos and superchargers
 
@@ -115,13 +135,13 @@ The table in section 6 of the specification has the odd cylinders of the GM-type
 
 ## Status
 
-Milestones 1 to 10 of 12 are built. Not there yet:
+Milestones 1 to 11 of 12 are built. Not there yet:
 
-- Building your own engine, saving it and writing sound files from the page (milestone 11).
 - Quality settings that adapt to phones. If a device cannot keep up, the app only switches to coarser pipe cells.
 
 Known limits:
 
+- An engine you build has no measured figures to check it against. Close to the engine it came from it should be believable, far away from it only the physics speaks. A rotary can have one to four rotors and a turbo, a two-stroke keeps its single cylinder.
 - Heat to the coolant is only what passes through the cylinder walls. The exhaust ports are left out, so its share reads low (about 10%, real engines are usually above 20%) and the exhaust gas reads hot.
 - The compressors follow one general map, scaled to the size of each wheel. Makers do not publish theirs, so lag times are the model's own result and have no measured figure to compare with.
 - With real turbos the 2JZ and the diesel make a few percent more than their published peak: 247 kW against 239 and 119 kW against 110. The reference model itself gives 116.5 kW for the diesel.

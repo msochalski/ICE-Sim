@@ -50,6 +50,7 @@ void heat_walls(Engine*e);
 void heat_step(Engine*e);
 double cold_friction(double Toil);
 void engine_fuel(Engine*e);                                    /* after a change of octane */
+void engine_carry(Engine*e,const Cfg*c0,const Vol*pl,const Air*a);   /* after engine_init: goes on with the pressures of the engine that ran before */
 void air_prime(Engine*e);                                      /* start near the wanted boost: filled charge volumes, spinning turbos */
 void engine_stats(const Engine*e,const Totals*a,const Totals*b,Stats*s);   /* averages between two snapshots of the totals */
 double engine_mass(const Engine*e);

@@ -30,6 +30,16 @@ void engine_init(Engine*e,const Cfg*cfg,double fs,double dx){
     y->cam=c->switchRpm>0;}
   e->k.warmRate=1;engine_fuel(e);heat_set(e,T_WARM,T_METAL);
 }
+/* The engine keeps running while its data change. With outside pressure everywhere it would flare up, so the intake, the cylinders and the
+ * charge pipes start at the pressure they had, and turbos at the same tip speed. */
+void engine_carry(Engine*e,const Cfg*c0,const Vol*pl,const Air*a){
+  const Cfg*c=&e->c;double p=vol_p(pl),T=vol_T(pl);vol_init(&e->v[0],c->Vpl,GAMMA_IN,T,pl->Y/pl->m,p);
+  for(int k=0;k<c->ngrp;k++){const Pipe*q=&e->N.p[2*k];for(int i=q->s;i<q->s+q->n;i++){e->N.r[i]=(real)(p/RG/310);e->N.E[i]=(real)(p/(q->g-1));e->N.Y[i]=0;}}
+  if(c->kind!=KIND_TWO)for(int i=0;i<c->ncyl;i++){Cyl*y=&e->cy[i];double f=p/y->p;y->p*=f;y->m*=f;y->E*=f;y->pr=y->est=p;}
+  if(c->nch!=c0->nch||c->nstage!=c0->nstage)return;
+  for(int i=0;i<c->nch;i++)vol_init(&e->a.ch[i],c->Vch[i],1.4,vol_T(&a->ch[i]),a->ch[i].Y/a->ch[i].m,vol_p(&a->ch[i]));
+  for(int i=0;i<c->nstage;i++){Stage*s=&e->a.st[i];if(c->st[i].kind!=c0->st[i].kind)continue;*s=a->st[i];if(c->st[i].kind==ST_TURBO)s->w*=c0->st[i].rc/c->st[i].rc;}
+  e->a.closed=a->closed;e->a.I=a->I;e->a.pf=a->pf;e->a.pd=a->pd;e->a.gate=a->gate;}
 void engine_fuel(Engine*e){e->knScale=knock_scale(e->c.octane)/e->c.holdOut;}
 
 /* fuel for this cycle [kg]. Port injectors spray before the valve opens, so they work with an estimate of the air, and part of the fuel takes the detour over the port wall */

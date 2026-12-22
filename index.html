@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>ICE-Sim engine test bench</title>
-<meta name="claude:search" content="A real-time combustion engine simulator that runs in the browser. Pick one of 26 engines, from a Harley-Davidson V-twin and a BMW B48 to a V12 and a supercharged Hellcat V8, start it, press the throttle and listen: exhaust, intake and mechanical sound are computed live from the gas flow in the pipes. A 3D cutaway of the engine moves with the same simulation, in real time or slow motion. Turbos spin up with real lag, whistle, and flutter when the blow-off valve is left out. Fill in poor petrol and it knocks, start it at minus 10 degrees, or watch the headers glow at full load.">
+<meta name="claude:search" content="A real-time combustion engine simulator that runs in the browser. Pick one of 26 engines, from a Harley-Davidson V-twin and a BMW B48 to a V12 and a supercharged Hellcat V8, start it, press the throttle and listen: exhaust, intake and mechanical sound are computed live from the gas flow in the pipes. Or build your own: change cylinders, bore, stroke, cams, turbo and exhaust, or enter torque and power of your car, and save the engine and its sound as files. A 3D cutaway of the engine moves with the same simulation, in real time or slow motion. Turbos spin up with real lag, whistle, and flutter when the blow-off valve is left out. Fill in poor petrol and it knocks, start it at minus 10 degrees, or watch the headers glow at full load.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="./ui/style.css">
 </head>
@@ -51,6 +51,45 @@
       </div>
       <label class="target" for="target" hidden><span>Dyno speed <output id="targetOut">3000 rpm</output></span><input id="target" type="range" min="1000" max="8000" step="50" value="3000"></label>
       <p class="hint">Keyboard: E starts and stops, Space is full throttle, up and down arrows move the pedal.</p>
+    </div>
+  </section>
+
+  <section class="builder" id="builder">
+    <div class="head">
+      <h2>Build your own engine</h2>
+      <p>Start from any engine in the menu and change it: cylinders, bore and stroke, valves, cams, turbo, exhaust. You hear and see every change right away, while the engine runs.</p>
+      <div class="tools" id="buildStart"><button type="button" class="main" id="buildFrom">Build from this engine</button></div>
+      <div class="tools" id="buildOwn" hidden>
+        <label class="inline name" for="buildName"><span>Name</span><input id="buildName" type="text" maxlength="60" autocomplete="off" spellcheck="false"></label>
+        <button type="button" id="buildUndo">Undo</button><button type="button" id="buildRedo">Redo</button><button type="button" id="buildSave">Save as a file</button><button type="button" id="buildCopy">Make a copy</button><button type="button" id="buildDelete">Delete</button>
+      </div>
+      <div class="tools"><button type="button" class="quiet" id="buildOpen">Open an engine file</button><input id="buildFile" type="file" accept=".json,application/json" hidden></div>
+      <p id="buildNote" role="status"></p>
+    </div>
+    <div id="buildBody" hidden>
+      <div class="parts">
+        <label id="buildLayoutBox" for="buildLayout"><span>Cylinders</span><select id="buildLayout"></select></label>
+        <label id="buildRotorsBox" for="buildRotors"><span>Rotors</span><select id="buildRotors"></select></label>
+        <label id="buildAirBox" for="buildAir"><span>Air</span><select id="buildAir"></select></label>
+        <label id="buildFuelBox" for="buildFuel"><span>Fuel</span><select id="buildFuel"></select></label>
+        <label id="buildPipesBox" for="buildPipes"><span>Exhaust of both sides</span><select id="buildPipes"></select></label>
+      </div>
+      <div class="verdict"><dl id="buildFacts"></dl><ul id="buildRemarks" role="status"></ul></div>
+      <div class="tabs" id="buildTabs" role="radiogroup" aria-label="Group of sizes"></div>
+      <div id="buildKnobs"></div>
+      <fieldset id="reach">
+        <legend>You only know torque and power?</legend>
+        <p>Set displacement, compression and turbo above as well as you know them. The page then looks for the sizes nobody publishes, like the turbine, the boost at each speed or the cams, until the engine gives your figures on the dyno.</p>
+        <div class="figures">
+          <div><label for="reachTorque">Highest torque</label><span class="value"><input id="reachTorque" type="number" inputmode="decimal" min="1" max="9999"> Nm</span></div>
+          <div><label for="reachT1">from</label><span class="value"><input id="reachT1" type="number" inputmode="numeric" min="500" max="20000"></span><label for="reachT2">to</label><span class="value"><input id="reachT2" type="number" inputmode="numeric" min="500" max="20000"> rpm</span></div>
+          <div><label for="reachPower">Highest power</label><span class="value"><input id="reachPower" type="number" inputmode="decimal" min="1" max="9999"><select id="reachUnit" aria-label="Unit of power"><option>kW</option><option selected>PS</option><option>hp</option></select></span></div>
+          <div><label for="reachP1">from</label><span class="value"><input id="reachP1" type="number" inputmode="numeric" min="500" max="20000"></span><label for="reachP2">to</label><span class="value"><input id="reachP2" type="number" inputmode="numeric" min="500" max="20000"> rpm</span></div>
+        </div>
+        <div class="tools"><button type="button" class="main" id="reachGo">Find the sizes</button><progress id="reachBar" max="1" value="0" hidden></progress></div>
+        <p id="reachNote" role="status"></p>
+      </fieldset>
+      <details id="buildAsText"><summary>This engine as text</summary><p>Copy it to keep or share it. You can also paste the text of another engine here.</p><textarea id="buildText" rows="8" spellcheck="false" aria-label="The engine as text"></textarea><div class="tools"><button type="button" id="buildUseText">Add the engine in this text</button></div></details>
     </div>
   </section>
 
@@ -169,6 +208,17 @@
       <label class="check"><input id="small" type="checkbox"> I use phone or laptop speakers</label>
       <label class="check"><input id="variation" type="checkbox" checked> Cycles vary a little, like in a real engine</label>
     </form>
+  </section>
+
+  <section class="record">
+    <div class="intro">
+      <h2>Save the sound</h2>
+      <p>Record what you hear, or let the page compute a finished run of this engine with your sound settings. That works without playing it and without gaps, even on a slow device. Both give a WAV file in CD quality.<span id="zipHint" hidden> Here it comes inside a ZIP file, because this page may not save WAV files directly.</span></p>
+      <div class="tools"><button type="button" class="main" id="record">Record what you hear</button></div>
+      <div class="tools"><label class="inline" for="take"><span>Finished run</span><select id="take"></select></label><button type="button" id="render">Compute this run</button><progress id="renderBar" max="1" value="0" hidden></progress></div>
+      <p id="recordNote" role="status"></p>
+      <div class="tools" id="soundReady" hidden><audio id="playSound" controls></audio><button type="button" class="main" id="saveSound">Save the file</button></div>
+    </div>
   </section>
 
   <section class="tuning">

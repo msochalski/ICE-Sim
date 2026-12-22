@@ -2,13 +2,14 @@
 import { ALL_KNOBS, KNOBS, STEPS, factorOf, posOf, type Knob, type Tuning, type TuneKey } from "../audio/tuning.ts";
 import type { EnginePreset } from "../presets/schema.ts";
 import { PRESETS } from "../presets/index.ts";
+import { isOwn } from "./library.ts";
 const STORE = "ice-sim-tuning", $ = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.getElementById(id) as T;
 const round = (f: number) => Math.round(f * 100) / 100, percent = (f: number) => (f === 0 ? "off" : `${Math.round(f * 100)}%`);
 
 export class TuningPanel {
   private all: Record<string, Tuning> = {}; private id = ""; private comparing = false; private rows = new Map<TuneKey, { knob: Knob; input: HTMLInputElement; out: HTMLOutputElement; label: HTMLLabelElement }>();
   private apply: (t: Tuning) => void;
-  constructor(apply: (t: Tuning) => void) {
+  constructor(apply: (t: Tuning) => void, own: () => string[]) {
     this.apply = apply; this.restore();
     for (const [group, knobs] of KNOBS) {
       const f = document.createElement("fieldset"), l = document.createElement("legend"); l.textContent = group; f.append(l); $("knobs").append(f);
@@ -22,7 +23,7 @@ export class TuningPanel {
     }
     $("compare").onclick = () => { this.compare(!this.comparing); this.send(); };
     $("reset").onclick = () => { delete this.all[this.id]; this.compare(false); this.changed(); this.say("This engine is back at the starting sound."); };
-    $("toAll").onclick = () => { const t = this.all[this.id] ?? {}; for (const p of PRESETS) this.all[p.id] = { ...t }; this.compare(false); this.changed(); this.say("All engines now use these settings."); };
+    $("toAll").onclick = () => { const t = this.all[this.id] ?? {}; for (const id of [...PRESETS.map(p => p.id), ...own()]) this.all[id] = { ...t }; this.compare(false); this.changed(); this.say("All engines now use these settings."); };
     $("copy").onclick = () => this.copy();
   }
   engine(p: EnginePreset) { this.id = p.id; const boosted = !!p.induction.stages?.length, there: Partial<Record<TuneKey, boolean>> = { injectors: p.fuel.injection === "direct", ping: p.ignition !== "ci", valves: p.kind === "piston4", slap: p.kind !== "wankel", reed: p.kind === "piston2", chain: p.timingChainTeeth > 0 }; for (const [g, knobs] of KNOBS) if (g.startsWith("Turbo")) this.rows.get(knobs[0].key)!.label.closest("fieldset")!.hidden = !boosted; for (const k in there) this.rows.get(k as TuneKey)!.label.hidden = !there[k as TuneKey];  this.compare(false); this.changed(); this.say(""); }
@@ -35,7 +36,7 @@ export class TuningPanel {
     $("tuneText").hidden = true; this.send(); try { localStorage.setItem(STORE, JSON.stringify(this.all)); } catch { /* works without storage, the settings are then lost on reload */ }
   }
   private restore() {
-    try { const s = JSON.parse(localStorage.getItem(STORE) ?? "{}"); for (const p of PRESETS) for (const k of ALL_KNOBS) { const f = s?.[p.id]?.[k.key]; if (typeof f === "number" && f >= 0 && f <= 16) (this.all[p.id] ??= {})[k.key] = f; } } catch { /* nothing usable stored */ }
+    try { const s = JSON.parse(localStorage.getItem(STORE) ?? "{}"); for (const id of [...PRESETS.map(p => p.id), ...Object.keys(s ?? {}).filter(isOwn)]) for (const k of ALL_KNOBS) { const f = s?.[id]?.[k.key]; if (typeof f === "number" && f >= 0 && f <= 16) (this.all[id] ??= {})[k.key] = f; } } catch { /* nothing usable stored */ }
   }
   private async copy() {
     const used = Object.fromEntries(Object.entries(this.all).filter(([, t]) => Object.keys(t).length));

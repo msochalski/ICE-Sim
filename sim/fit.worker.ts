@@ -1,0 +1,2 @@
+import { Core } from "./core.ts"; import { wasmBytes } from "./wasm.ts"; import { reach } from "./match.ts"; import type { EnginePreset } from "../presets/schema.ts";
+self.onmessage = async (e: MessageEvent<EnginePreset>) => { const c = await Core.create(wasmBytes()); let told = 0; const m = reach(c, e.data, x => { if (x - told > 0.01) { told = x; postMessage({ progress: x }); } }); postMessage({ result: m }); };

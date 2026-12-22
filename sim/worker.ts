@@ -9,16 +9,20 @@ import { SoundLevel } from "./level.ts";
 
 export type ToWorker =
   | { type: "init"; sampleRate: number; preset: EnginePreset; shared?: SharedBuffers; port?: MessagePort }
-  | { type: "preset"; preset: EnginePreset } | { type: "quality"; quality: number } | { type: "control"; key: CtrlKey; value: number } | { type: "settings"; values: Settings } | { type: "pause"; on: boolean } | { type: "tune"; factors: Tuning } | { type: "watch"; on: boolean };
+  | { type: "preset"; preset: EnginePreset; rev: number } | { type: "change"; preset: EnginePreset; rev: number } | { type: "quality"; quality: number } | { type: "control"; key: CtrlKey; value: number } | { type: "settings"; values: Settings } | { type: "pause"; on: boolean } | { type: "tune"; factors: Tuning } | { type: "watch"; on: boolean };
 const BLOCK = 128;
 const FILL = { shared: 1920, messages: 2880, max: 6144 }; // frames kept ready: 40 ms, 60 ms, at most 128 ms
 const CALM = 60; // half seconds without trouble before the reserve shrinks by 5 ms again
 let core: Core, fs = 48000, preset: EnginePreset, quality = 0, autoQuality = 0, sh: Shared | null = null, port: MessagePort | null = null;
 let target = FILL.shared, produced = 0, played = 0, paused = false, pending: (() => void) | null = null, busy = 0, busyT0 = performance.now(), load = 0, under = 0, calm = 0, snapAt = 0, full = false, grownAt = 0;
 
+/** An engine from the builder can be anything. If the core refuses it, or its calculation breaks down, the last engine that ran well for a while comes back and the page is told. */
+let rev = 0, told = 0, /** what the core has loaded. preset is already the next one while the sound fades out */ inCore: EnginePreset, good: EnginePreset, frames = 0; const PROVEN = 3; // s
+function accept(keep: boolean) { try { core.load(preset, fs, level(), keep); inCore = preset; frames = 0; return true; } catch (e) { fall((e as Error).message); return false; } }
+function fall(why: string) { const lost = preset; if (good !== preset) preset = good; core.load(preset, fs, level(), false); inCore = preset; core.control("ignition", 0); core.control("starter", 0); frames = 0; for (const [k, x] of chosen) core.control(k, x); core.fadeTo(1); postMessage({ type: "failed", id: lost.id, rev, why, back: preset }); }
 /** Chosen on the page and lost when the core reads the preset again, so they are kept here. */
 const LASTING: readonly CtrlKey[] = ["relief", "knock", "limiter", "pops", "antilag", "advance", "launch", "warmRate", "octane", "lhv", "stoich", "latent"], chosen = new Map<CtrlKey, number>(); let startTemp: number | null = null;
-const reload = (keep = true) => { core.load(preset, fs, level(), keep); for (const [k, x] of chosen) core.control(k, x); if (startTemp !== null) core.control("temperature", startTemp); startTemp = null; core.fadeTo(1); };
+const reload = (keep = true) => { if (!accept(keep)) return; for (const [k, x] of chosen) core.control(k, x); if (startTemp !== null) core.control("temperature", startTemp); startTemp = null; core.fadeTo(1); };
 function set(k: CtrlKey, x: number) { const lasting = LASTING.includes(k); if (lasting) chosen.set(k, x); if (pending && (lasting || k === "temperature")) { if (!lasting) startTemp = x; return; } core.control(k, x); } // while the sound fades out, they wait for the reload
 const level = () => (autoQuality < 0 ? -1 : quality);
 /** Runs fn once the sound has faded out, so nothing clicks. */
@@ -29,8 +33,8 @@ const knobs = ALL_KNOBS.filter(k => k.index >= 0).map(k => ({ ...k, base: 0, now
 function glide() { for (const k of knobs) if (k.now !== k.want) { k.now += (k.want - k.now) * 0.12; if (Math.abs(k.now - k.want) < 1e-3) k.now = k.want; core.tune(k.index, k.base * k.now); } }
 function renderBlock(n: number) {
   glide();
-  const t = performance.now(); core.render(n); meter?.add(core.layers, n); busy += performance.now() - t;
-  if (pending && core.fade === 0) { const f = pending; pending = null; f(); }
+  const t = performance.now(); core.render(n); busy += performance.now() - t; if (!Number.isFinite(core.snapshot[0]) || !Number.isFinite(core.layers[0][n - 1]) || !Number.isFinite(core.layers[2][n - 1])) { fall("numbers without a meaning"); core.render(n); } else if (core.snapshot[0] > 200 && (frames += n) > PROVEN * fs) good = inCore; meter?.add(core.layers, n);
+  if (pending && core.fade === 0) { const f = pending; pending = null; f(); if (told !== rev) { told = rev; postMessage({ type: "loaded", rev }); } }
 }
 function account(now: number) {
   if (now - busyT0 < 500) return;
@@ -49,7 +53,7 @@ const extras = (ahead: number, frames: number) => [load, target / fs, level(), p
 let meter: SoundLevel | null = null;
 /** The picture wants the last full cycle a few times a second. */
 let watched = false, sentTable = 0;
-function showCycle(now: number) { if (watched && now - sentTable > 180) { sentTable = now; const t = core.table(); postMessage({ type: "table", id: preset.id, table: t }, { transfer: [t.cyl.buffer, t.pipe.buffer, t.vol.buffer] as ArrayBuffer[] }); } }
+function showCycle(now: number) { if (watched && now - sentTable > 180) { sentTable = now; const t = core.table(); postMessage({ type: "table", rev, table: t }, { transfer: [t.cyl.buffer, t.pipe.buffer, t.vol.buffer] as ArrayBuffer[] }); } }
 
 function loopShared() {
   const s = sh!; // stays in here so that the audio thread can wake it at once. Leaves when the page sends a command.
@@ -81,7 +85,7 @@ function pump() {
 self.onmessage = async (e: MessageEvent<ToWorker | { type: "under"; count: number }>) => {
   const m = e.data; if (m.type !== "init") handled++;
   if (m.type === "init") {
-    fs = m.sampleRate; meter = new SoundLevel(fs); preset = m.preset; core = await Core.create(wasmBytes()); for (const k of knobs) k.base = core.tuned(k.index); core.load(preset, fs, quality);
+    fs = m.sampleRate; meter = new SoundLevel(fs); preset = good = inCore = m.preset; core = await Core.create(wasmBytes()); for (const k of knobs) k.base = core.tuned(k.index); core.load(preset, fs, quality);
     // run silently at speed first, so the browser has compiled the fast version of the code before any sound is needed
     core.control("mode", 2); core.setSpeed(3000); core.control("target", 3000); for (let t = performance.now(); performance.now() - t < 250;) core.render(BLOCK);
     core.control("mode", 0); core.load(preset, fs, quality); core.fadeTo(1);
@@ -89,7 +93,8 @@ self.onmessage = async (e: MessageEvent<ToWorker | { type: "under"; count: numbe
     else { port = m.port!; target = FILL.messages; port.onmessage = q => { played = q.data; pump(); }; pump(); }
     postMessage({ type: "ready" });
   } else if (!core) return;
-  else if (m.type === "preset") { preset = m.preset; chosen.clear(); startTemp = null; autoQuality = 0; whenSilent(() => { core.control("ignition", 0); core.control("starter", 0); reload(false); postMessage({ type: "loaded", id: preset.id }); }); }
+  else if (m.type === "preset") { preset = m.preset; rev = m.rev; chosen.clear(); startTemp = null; autoQuality = 0; whenSilent(() => { core.control("ignition", 0); core.control("starter", 0); reload(false); }); }
+  else if (m.type === "change") { preset = m.preset; rev = m.rev; if (!pending) whenSilent(() => reload()); } // the engine keeps running. Several changes in a row need one reload
   else if (m.type === "quality") { quality = m.quality; autoQuality = 0; whenSilent(() => reload()); }
   else if (m.type === "control") set(m.key, m.value);
   else if (m.type === "settings") for (const k in m.values) set(k as CtrlKey, m.values[k as CtrlKey]!);

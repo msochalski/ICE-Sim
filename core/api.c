@@ -66,13 +66,13 @@ void EXPORT(fill_plenum)(void){double p=PATM*(1+(E.k.fixedBoost||C.nstage?cfg_bo
 /* n = numbers in cfg_buffer. quality -1: 48 kHz and 85 mm cells for slow devices, 0: 48 kHz and 50 mm, 1: 96 kHz and 25 mm. Two-strokes: 144 kHz and 17 mm, on slow devices 96 kHz and 25 mm. Keeps the controls.
  * keep = 1 also keeps the crank speed and the ECU state, for a change of quality while the engine runs. */
 int EXPORT(load)(int n,double sampleRate,int quality,int keep){
-  int err=cfg_parse(&C,cfgBuf,n);if(err)return err;
+  static Cfg before;before=C;int err=cfg_parse(&C,cfgBuf,n);if(err)return err;
   Controls k=E.k;Ecu u=E.u;double w=E.w;int had=ready;over=quality>0?2:1;outFs=sampleRate;
   double cell=quality>0?0.025:(quality<0?0.085:0.05)*48000/sampleRate;
   if(C.kind==KIND_TWO){over=quality<0?2:3;cell=0.05/over*48000/sampleRate;}   /* a tuned pipe needs a fine grid, and one cylinder is cheap */
   taps=over>2?47:31;
-  Heat h=E.h;engine_init(&E,&C,sampleRate*over,cell);
-  if(had&&keep){E.w=w;E.u=u;E.h=h;E.h.Q0=E.h.W0=E.h.t=E.h.burning=0;}if(had)E.k=k;else E.k=(Controls){.managed=1,.variation=1,.mode=MODE_FREE,.target=3000,.knock=KNOCK_GUARD,.warmRate=1};
+  Heat h=E.h;Vol pl=E.v[0];Air air=E.a;engine_init(&E,&C,sampleRate*over,cell);
+  if(had&&keep){if(w>0)engine_carry(&E,&before,&pl,&air);E.w=w;E.u=u;E.h=h;E.h.Q0=E.h.W0=E.h.t=E.h.burning=0;}if(had)E.k=k;else E.k=(Controls){.managed=1,.variation=1,.mode=MODE_FREE,.target=3000,.knock=KNOCK_GUARD,.warmRate=1};
   if(!keep)heat_set(&E,T_WARM,T_START);heat_walls(&E);
   /* A real engine has stood still for a while. Here cylinders, volumes and pipes start at different temperatures and need about a second
    * to even out, which sets off a faint ripple. Start the pipe gas at wall temperature and stay silent until the crank first moves. */

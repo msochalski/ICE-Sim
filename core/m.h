@@ -50,7 +50,9 @@ INL double m_sin(double rad){double s,c;m_sincosd(rad/DEG,&s,&c);return s;}
 INL double m_cos(double rad){double s,c;m_sincosd(rad/DEG,&s,&c);return c;}
 
 /* wrap an angle that is at most one cycle out of range into 0..720 */
-INL double wrap720(double a){while(a>=720)a-=720;while(a<0)a+=720;return a;}
+/* An angle that ran away (over 16 million degrees, infinite, not a number) becomes 0: counting it down would take forever, and the thread
+ * could not notice the breakdown. The bits are tested because fast math lets the compiler assume that such numbers never come. */
+INL double wrap720(double a){union{double d;uint64_t u;}v;v.d=a;if(((v.u>>52)&0x7ff)>1047)return 0;while(a>=720)a-=720;while(a<0)a+=720;return a;}
 
 /* 32-bit generator for noise and cycle variation */
 typedef struct{uint32_t s;}Rng;
