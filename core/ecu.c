@@ -16,6 +16,8 @@ const EcuCfg ECU={
   .hyst=120,           /* rpm  limiter hysteresis */
   .leanPedal=0.55,.richPedal=0.85, /* pedal range over which the mixture moves from stoichiometric to full load */
   .startAir=2.4,        /* -    idle air factor while starting */
+  .plateT=0.025,       /* s    the throttle motor as two lags of this length, so full travel takes about 0.1 s */
+  .airT=0.03,          /* s    lag of the idle air */
 };
 void ecu_init(Ecu*u,const Cfg*c){__builtin_memset(u,0,sizeof*u);u->afr=c->AFR;u->idleI=c->diesel?0.12:1.0;}
 
@@ -24,6 +26,8 @@ void ecu_step(Ecu*u,const Cfg*c,Controls*k,double w,double dt){
   u->rpmFast+=dt/(dt+0.008)*(rpm-u->rpmFast);u->rpmSlow+=dt/(dt+0.05)*(rpm-u->rpmSlow);
   u->accel+=dt/(dt+0.03)*((rpm-u->rpmSlow)/0.05-u->accel);      /* rpm/s */
   if(!k->managed){u->fuel=u->spark=k->ignition;u->area=ECU.refBypass+(1-ECU.refBypass)*x;u->load=clampd(x,.05,1);u->afr=c->AFR;u->dca50=0;return;}
+  /* the plate cannot jump. If it did, the sudden inflow would be heard as a click */
+  u->plate0+=dt/(dt+ECU.plateT)*(x-u->plate0);u->plate+=dt/(dt+ECU.plateT)*(u->plate0-u->plate);x=u->plate;
   /* synchronisation: forget the position when the crank stands still */
   if(w<1){u->syncDeg=0;u->synced=0;}else{u->syncDeg+=w/DEG*dt;if(u->syncDeg>ECU.syncDeg)u->synced=1;}
   if(!k->ignition)u->autoStart=0;
@@ -49,9 +53,9 @@ void ecu_step(Ecu*u,const Cfg*c,Controls*k,double w,double dt){
     double add=u->idleI*(1+(run?clampd(ECU.kp*rel,-0.4,0.8):0));
     if(rel<0)add+=ECU.dashpot*clampd(-rel-0.05,0,1);
     if(k->starter)add=dmax(add,ECU.startAir);
-    add*=ff;
+    u->air+=dt/(dt+ECU.airT)*(add*ff-u->air);
     double al=ECU.closedDeg+x*(90-ECU.closedDeg),plate=1-m_cos(al*DEG)/m_cos(ECU.closedDeg*DEG);  /* butterfly law */
-    u->area=clampd(ECU.bypass+add+plate,0,1);u->load=1;
+    u->area=clampd(ECU.bypass+u->air+plate,0,1);u->load=1;
     double t=clampd((x-ECU.leanPedal)/(ECU.richPedal-ECU.leanPedal),0,1);u->afr=c->AFRstoich+(c->AFR-c->AFRstoich)*t;
     double tgt=idling?clampd(ECU.retard+ECU.kspark*(u->rpmFast-c->idle)+ECU.dspark*u->accel,-3,38):0;
     u->dca50+=dt/(dt+0.02)*(tgt-u->dca50);

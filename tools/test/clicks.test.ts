@@ -12,6 +12,9 @@ class Rig { // the same chain as the app: core, ring, player with mixer
   mix(m: Partial<MixSettings>) { this.player.mixer.set({ ...DEFAULT_MIX, ...m }); }
 }
 const step = (x: number[], a: number, b: number) => { let m = 0; for (let i = Math.max(1, Math.floor(a * FS)); i < Math.min(x.length, b * FS); i++) m = Math.max(m, Math.abs(x[i] - x[i - 1])); return m; };
+/** Loudest sample above 4 kHz. The engine has little up there, so a click that hides in the loud low notes shows. */
+function high(x: number[], a: number, b: number) { const w = 2 * Math.PI * 4000 / FS, k = 1 - Math.exp(-w), z = [0, 0, 0, 0]; let m = 0; const i0 = Math.max(0, Math.floor((a - 0.02) * FS)), i1 = Math.floor(a * FS);
+  for (let i = i0; i < Math.min(x.length, b * FS); i++) { let v = x[i]; for (let s = 0; s < 4; s++) { z[s] += (v - z[s]) * k; v -= z[s]; } if (i > i1) m = Math.max(m, Math.abs(v)); } return m; }
 for (const id of ["i4_f20c", "v8_cross_ls3", "i4_diesel"]) test(`${id}: events do not click`, async t => {
   const r = await Rig.make(id), marks: [string, number][] = [], now = () => r.out.length / FS, mark = (n: string) => marks.push([n, now()]);
   r.run(0.3); const quiet = r.out.reduce((q, v) => Math.max(q, Math.abs(v)), 0); t.diagnostic(`peak before the start ${quiet.toExponential(1)}`); assert.ok(quiet < 1e-3, `not silent before the start: ${quiet}`);
@@ -23,5 +26,11 @@ for (const id of ["i4_f20c", "v8_cross_ls3", "i4_diesel"]) test(`${id}: events d
   for (const [n, s] of marks) { // what the engine itself does just before and just after the event sets the scale
     const got = step(r.out, s - 0.005, s + 0.08), own = Math.max(step(r.out, s - 0.4, s - 0.005), step(r.out, s + 0.08, s + 0.4)); assert.ok(got <= Math.max(own * 1.25, 0.05), `${n}: step ${got.toFixed(3)}, running ${own.toFixed(3)}`); }
   assert.ok(Math.max(...r.out.slice(-FS / 4).map(Math.abs)) < 0.01, "silent after the stop"); assert.ok(r.out.every(v => Number.isFinite(v) && Math.abs(v) <= 0.95), "stays below the limiter ceiling");
+});
+for (const id of ["i4_f20c", "v8_cross_ls3", "v8_flat_voodoo", "i6_turbo_2jz"]) test(`${id}: stamping on the pedal does not click`, async t => {
+  const r = await Rig.make(id); r.start(); r.run(4); let text = "", bad = "";
+  for (const [name, pedal, hold] of [["press", 1, 0.45], ["release", 0, 1.5], ["press", 0.5, 0.45], ["release", 0, 1]] as const) { const s = r.out.length / FS; r.c.control("pedal", pedal); r.run(hold);
+    const got = high(r.out, s, s + 0.1), own = Math.max(high(r.out, s - 0.4, s), high(r.out, s + 0.15, s + 0.45)); text += `${name} ${got.toFixed(3)} (engine ${own.toFixed(3)}) `; if (got > Math.max(own * 1.5, 0.02)) bad += `${name}: ${got.toFixed(3)} against ${own.toFixed(3)}; `; }
+  t.diagnostic(text); assert.equal(bad, "");
 });
 test("limiter holds the ceiling at full volume", async () => { const r = await Rig.make("v8_cross_ls3"); r.mix({ volume: 1, listener: "side" }); r.start(); r.run(1.5); r.c.control("pedal", 1); r.run(2); const m = r.out.reduce((q, v) => Math.max(q, Math.abs(v)), 0); assert.ok(m <= 0.95 && m > 0.3, `peak ${m.toFixed(3)}`); });
