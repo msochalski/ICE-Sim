@@ -1,6 +1,6 @@
 // Spec test 13: no clicks on start, stop, preset change, listener change, sound gap. A click is a sample step far above what the running engine makes itself.
 import test from "node:test"; import assert from "node:assert/strict";
-import { newCore, preset } from "../lib.ts"; import { Mixer, DEFAULT_MIX, type MixSettings } from "../../audio/mixer.ts"; import { Player } from "../../audio/player.ts"; import { RING, ringWrite } from "../../audio/ring.ts"; import { NLAY, type Core } from "../../sim/core.ts";
+import { newCore, preset } from "../lib.ts"; import { Mixer, DEFAULT_MIX, type MixSettings } from "../../audio/mixer.ts"; import { Player } from "../../audio/player.ts"; import { RING, ringWrite } from "../../audio/ring.ts"; import { ALL_KNOBS, STEPS, factorOf } from "../../audio/tuning.ts"; import { NLAY, type Core } from "../../sim/core.ts";
 const B = 128, FS = 48000;
 class Rig { // the same chain as the app: core, ring, player with mixer
   c!: Core; player = new Player(FS); data = new Float32Array(RING * NLAY); w = 0; out: number[] = []; pend: (() => void) | null = null; L = new Float32Array(B); R = new Float32Array(B);
@@ -32,5 +32,11 @@ for (const id of ["i4_f20c", "v8_cross_ls3", "v8_flat_voodoo", "i6_turbo_2jz"]) 
   for (const [name, pedal, hold] of [["press", 1, 0.45], ["release", 0, 1.5], ["press", 0.5, 0.45], ["release", 0, 1]] as const) { const s = r.out.length / FS; r.c.control("pedal", pedal); r.run(hold);
     const got = high(r.out, s, s + 0.1), own = Math.max(high(r.out, s - 0.4, s), high(r.out, s + 0.15, s + 0.45)); text += `${name} ${got.toFixed(3)} (engine ${own.toFixed(3)}) `; if (got > Math.max(own * 1.5, 0.02)) bad += `${name}: ${got.toFixed(3)} against ${own.toFixed(3)}; `; }
   t.diagnostic(text); assert.equal(bad, "");
+});
+test("every tuning slider at its limit stays stable, and back at 100% nothing has changed", async () => {
+  const play = async (f: number) => { const r = await Rig.make("v8_cross_ls3"), k = ALL_KNOBS.filter(q => q.index >= 0); k.forEach(q => r.c.tune(q.index, r.c.tuned(q.index) * f)); r.mix({ bass: f }); r.start(); r.run(2.5); r.c.control("pedal", 1); r.run(1.5); return r.out; };
+  const up = await play(factorOf(STEPS)), down = await play(factorOf(-STEPS - 1)), plain = await play(1), r = await Rig.make("v8_cross_ls3"); r.start(); r.run(2.5); r.c.control("pedal", 1); r.run(1.5);
+  for (const x of [up, down]) assert.ok(x.every(v => Number.isFinite(v) && Math.abs(v) <= 0.95)); assert.deepEqual(plain, r.out);
+  for (const q of ALL_KNOBS) assert.equal(q.index >= 0 && r.c.tuned(q.index) <= 0, false, q.key);
 });
 test("limiter holds the ceiling at full volume", async () => { const r = await Rig.make("v8_cross_ls3"); r.mix({ volume: 1, listener: "side" }); r.start(); r.run(1.5); r.c.control("pedal", 1); r.run(2); const m = r.out.reduce((q, v) => Math.max(q, Math.abs(v)), 0); assert.ok(m <= 0.95 && m > 0.3, `peak ${m.toFixed(3)}`); });

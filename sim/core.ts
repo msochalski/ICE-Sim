@@ -17,7 +17,7 @@ export const STATE = ["Off", "Running down", "Cranking", "Running", "Stalled"];
 type Exports = {
   memory: WebAssembly.Memory; cfg_buffer(): number; layers(): number; snapshot(): number;
   layer_count(): number; layer_stride(): number; snapshot_size(): number;
-  load(n: number, fs: number, quality: number, keep: number): number; control(id: number, x: number): void; set_speed(rpm: number): void; tune(i: number, v: number): void;
+  load(n: number, fs: number, quality: number, keep: number): number; control(id: number, x: number): void; set_speed(rpm: number): void; tune(i: number, v: number): void; tuned(i: number): number;
   set_fade(to: number, now: number): void; get_fade(): number; render(n: number): void;
 };
 export class Core {
@@ -43,6 +43,7 @@ export class Core {
   setSpeed(rpm: number) { this.x.set_speed(rpm); }
   /** Changes one constant of the table at the top of core/sound.c, by position. Only for tuning. */
   tune(i: number, v: number) { this.x.tune(i, v); }
+  tuned(i: number) { return this.x.tuned(i); }
   fadeTo(v: 0 | 1, now = false) { this.x.set_fade(v, +now); }
   get fade() { return this.x.get_fade(); }
   render(n: number) { this.x.render(n); }

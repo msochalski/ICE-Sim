@@ -21,6 +21,7 @@ typedef struct{
   double pc[MAXCYL],dp[MAXCYL],chn,stLevel,env;
 }Sound;
 void sound_tune(int i,double v);                               /* change one constant of the table in sound.c, for the tuning tools */
+double sound_tuned(int i);
 void sound_init(Sound*s,const Engine*e);
 void sound_step(Sound*s,const Engine*e,double*out);            /* call once after every engine_step, out[NLAY] */
 #endif

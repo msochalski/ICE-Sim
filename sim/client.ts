@@ -5,6 +5,7 @@ import { Player } from "../audio/player.ts";
 import { ringWrite } from "../audio/ring.ts";
 import { NLAY } from "./core.ts";
 import { DEFAULT_MIX, type MixSettings } from "../audio/mixer.ts";
+import type { Tuning } from "../audio/tuning.ts";
 import type { EnginePreset } from "../presets/schema.ts";
 import workletUrl from "../audio/worklet.ts?worker&url";
 import PhysicsWorker from "./worker.ts?worker&inline";
@@ -14,7 +15,7 @@ export class SimClient {
   ctx: AudioContext | null = null; analyser: AnalyserNode | null = null; ready = false;
   readonly health: Health = { load: 0, buffer: 0, underruns: 0, quality: 0, mode: "messages", loudness: 0, limiter: 1 };
   private worker: Worker | null = null; private node: AudioWorkletNode | null = null; private player: Player | null = null;
-  private shared: Shared | null = null; private snap: Float64Array = new Float64Array(SNAP_SIZE + SNAP_EXTRA); private mix = structuredClone(DEFAULT_MIX); private preset: EnginePreset;
+  private shared: Shared | null = null; private snap: Float64Array = new Float64Array(SNAP_SIZE + SNAP_EXTRA); private mix = structuredClone(DEFAULT_MIX); private preset: EnginePreset; private factors: Tuning = {};
   onLoaded: () => void = () => {};
   constructor(preset: EnginePreset) { this.preset = preset; this.place(preset); }
 
@@ -37,7 +38,7 @@ export class SimClient {
     this.sendMix();
     worker.postMessage({ type: "init", sampleRate: ctx.sampleRate, preset: this.preset, shared: buffers, port }, port ? [port] : []);
     if (ctx.state !== "running") await ctx.resume();
-    await isReady; this.ready = true;
+    await isReady; this.ready = true; this.post({ type: "tune", factors: this.factors });
     document.addEventListener("visibilitychange", () => this.hide(document.hidden));
   }
   /** Fallback for pages where AudioWorklet is blocked. */
@@ -60,6 +61,8 @@ export class SimClient {
   quality(q: number) { this.post({ type: "quality", quality: q }); }
   private place(p: EnginePreset) { this.mix.exhaustPos = p.exhaust.flatMap(e => (e.type === "outlet" ? [e.position] : [])); this.mix.intakePos = p.intake.position; }
   setMix(s: Partial<MixSettings>) { Object.assign(this.mix, s); this.sendMix(); }
+  /** Factors on the sound constants, 1 = starting value. */
+  tune(f: Tuning) { this.factors = f; this.setMix({ bass: f.bass ?? 1 }); if (this.ready) this.post({ type: "tune", factors: f }); }
   private sendMix() { this.node?.port.postMessage({ type: "mix", settings: this.mix }); this.player?.mixer.set(structuredClone(this.mix)); }
   /** Hidden tab: stop cleanly, and carry on from the same state later. */
   private async hide(on: boolean) { if (on) { await this.ctx!.suspend(); this.post({ type: "pause", on }); } else { this.post({ type: "pause", on }); await this.ctx!.resume(); } }

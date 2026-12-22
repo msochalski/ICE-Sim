@@ -3,6 +3,7 @@ import { SimClient } from "../sim/client.ts";
 import type { MixSettings } from "../audio/mixer.ts";
 import { Dial } from "./dial.ts";
 import { Spectrum } from "./spectrum.ts";
+import { TuningPanel } from "./tuning.ts";
 
 const $ = <T extends Element = HTMLInputElement>(id: string) => document.getElementById(id) as unknown as T;
 let preset = PRESETS[0]; const sim = new SimClient(preset);
@@ -21,7 +22,9 @@ const ROWS: Row[] = [
 const cells = ROWS.map(([label, unit]) => { const d = document.createElement("div"), t = document.createElement("dt"), b = document.createElement("dd"), n = document.createTextNode("\u2013"), u = document.createElement("small"); t.textContent = label; u.textContent = unit; b.append(n, u); d.append(t, b); $<HTMLElement>("stats").append(d); return n; });
 
 for (const p of PRESETS) $<HTMLSelectElement>("engine").add(new Option(p.name, p.id));
+const tuning = new TuningPanel(f => sim.tune(f));
 function show() {
+  tuning.engine(preset.id, preset.fuel.injection === "direct");
   $<HTMLElement>("about").textContent = `${preset.description}.`; dial.scale(preset.limits.redline, preset.limits.limiterRpm);
   target.min = String(Math.ceil((preset.limits.idle + 100) / 50) * 50); target.max = String(preset.limits.redline); if (+target.value > preset.limits.redline) target.value = String(preset.limits.redline); setTarget();
 }

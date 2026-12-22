@@ -6,17 +6,18 @@ export type Listener = "behind" | "front" | "side" | "bay" | "cabin";
 export type Surroundings = "open" | "street" | "garage";
 export interface MixSettings {
   volume: number; exhaust: number; intake: number; mechanical: number; turbo: number; // 0..1.5, 1 = as computed
-  listener: Listener; surroundings: Surroundings; smallSpeakers: boolean;
+  listener: Listener; surroundings: Surroundings; smallSpeakers: boolean; bass: number; // factor on everything below BASS_HZ
   exhaustPos: Vec3[]; intakePos: Vec3; blockPos: Vec3;
 }
 export const DEFAULT_MIX: MixSettings = {
-  volume: 0.5, exhaust: 1, intake: 1, mechanical: 1, turbo: 1, listener: "behind", surroundings: "street", smallSpeakers: false,
+  volume: 0.5, exhaust: 1, intake: 1, mechanical: 1, turbo: 1, listener: "behind", surroundings: "street", smallSpeakers: false, bass: 1,
   exhaustPos: [[0.45, -2.2, 0.3]], intakePos: [0.35, 1.75, 0.7], blockPos: [0, 1.35, 0.6],
 };
 const SOUND_SPEED = 343;       // m/s
 const EAR = 0.09;              // m from the middle of the head
 const GROUND = 0.85;           // reflection factor of asphalt at grazing angles
 const DC_HZ = 18, DC_HZ_SMALL = 95; // high-pass corner, full range and small speakers
+const BASS_HZ = 120;
 const FADE_S = 0.02;           // s, fade when the scene changes and on start and stop
 const REF_PA = 0.6;            // Pa, level the automatic gain steers towards (about 90 dB)
 const AGC_SHARE = 0.5;         // corrects half of the level difference in dB, so loud still feels loud
@@ -108,7 +109,7 @@ export class Mixer {
   private s: MixSettings = DEFAULT_MIX; private next: MixSettings | null = null; private fade = 0; private w = 0;
   private src = [new Source(), new Source(), new Source(), new Source()]; private room: Room;
   private dc: Biquad[] = []; private cab: Biquad[] = []; private hpL = new Biquad(); private hpR = new Biquad(); private inCabin = false;
-  private g = new Float64Array(5); private side = 0; private sideLp = 0; private level: number; private agc = 1;
+  private g = new Float64Array(6).fill(0); private lowL = 0; private lowR = 0; private side = 0; private sideLp = 0; private level: number; private agc = 1;
   private dl = new Float32Array(LOOKAHEAD); private dr = new Float32Array(LOOKAHEAD); private peak = new Float32Array(LOOKAHEAD); private lw = 0; private lim = 1;
   private hold = 1; private holdN = 0; private bassL = 0; private bassR = 0; private readonly fs: number;
   /** Largest limiter reduction since it was last read, for the level display. */
@@ -131,11 +132,11 @@ export class Mixer {
   }
   /** layers: exhaust A, exhaust B, intake, mechanical, combustion, turbo in Pa at 1 m. Missing layers count as silence. */
   process(layers: Float32Array[], L: Float32Array, R: Float32Array, n = L.length) {
-    const { src, g, fs } = this, step = 1 / (FADE_S * fs), gk = 1 / (0.03 * fs), ak = 1 / (AGC_S * fs), rel = 1 / (0.12 * fs), sk = 2 * Math.PI * 250 / fs;
+    const { src, g, fs } = this, step = 1 / (FADE_S * fs), gk = 1 / (0.03 * fs), ak = 1 / (AGC_S * fs), rel = 1 / (0.12 * fs), sk = 2 * Math.PI * 250 / fs, bk = 2 * Math.PI * BASS_HZ / fs;
     for (let i = 0; i < n; i++) {
       if (this.next) { this.fade -= step; if (this.fade <= 0) { this.fade = 0; this.apply(this.next); this.next = null; } } else if (this.fade < 1) this.fade = Math.min(1, this.fade + step);
       const s = this.s, w = this.w = (this.w + 1) & (DL - 1);
-      g[0] += (s.exhaust - g[0]) * gk; g[1] += (s.intake - g[1]) * gk; g[2] += (s.mechanical - g[2]) * gk; g[3] += (s.turbo - g[3]) * gk; g[4] += (s.volume * s.volume - g[4]) * gk;
+      g[0] += (s.exhaust - g[0]) * gk; g[1] += (s.intake - g[1]) * gk; g[2] += (s.mechanical - g[2]) * gk; g[3] += (s.turbo - g[3]) * gk; g[4] += (s.volume * s.volume - g[4]) * gk; g[5] += (s.bass - 1 - g[5]) * gk; // g[5] is the change of the bass
       const z = i & 1 ? 1e-15 : -1e-15; // inaudible, keeps the filters out of the slow denormal range during silence
       src[0].push(this.dc[0].run(layers[0][i] + z) * g[0] + z, w); src[1].push(this.dc[1].run(layers[1][i] + z) * g[0] + z, w);
       src[2].push(this.dc[2].run(layers[2][i] + z) * g[1] + z, w); src[3].push(this.dc[3].run((layers[3][i] + layers[4][i]) * g[2] + layers[5][i] * g[3] + z) + z, w);
@@ -144,6 +145,7 @@ export class Mixer {
       this.room.run((l + r) * 0.5, w); l += this.room.l; r += this.room.r;
       if (s.smallSpeakers) { // tiny speakers cannot move at 30 to 90 Hz. Rectified bass adds its harmonics, and the ear fills in the rest
         this.bassL += (l - this.bassL) * 0.014; this.bassR += (r - this.bassR) * 0.014; l += 1.2 * Math.abs(this.bassL); r += 1.2 * Math.abs(this.bassR); }
+      this.lowL += (l - this.lowL) * bk; this.lowR += (r - this.lowR) * bk; l += this.lowL * g[5]; r += this.lowR * g[5];
       l = this.hpL.run(l); r = this.hpR.run(r);
       // automatic gain listens above 250 Hz, roughly like the ear does, so deep idle pulses do not turn everything down
       const m = (l + r) * 0.5; this.sideLp += (m - this.sideLp) * sk; const a = m - this.sideLp; this.side += (a * a * 6 - this.side) * ak * 6;

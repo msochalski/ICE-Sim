@@ -3,11 +3,12 @@ import { Core, CTRL, SNAP_SIZE, type CtrlKey } from "./core.ts";
 import { wasmBytes } from "./wasm.ts";
 import { NLAY } from "./core.ts";
 import { H, openShared, ringWrite, type Shared, type SharedBuffers } from "../audio/ring.ts";
+import { ALL_KNOBS, type Tuning } from "../audio/tuning.ts";
 import type { EnginePreset } from "../presets/schema.ts";
 
 export type ToWorker =
   | { type: "init"; sampleRate: number; preset: EnginePreset; shared?: SharedBuffers; port?: MessagePort }
-  | { type: "preset"; preset: EnginePreset } | { type: "quality"; quality: number } | { type: "control"; key: CtrlKey; value: number } | { type: "pause"; on: boolean };
+  | { type: "preset"; preset: EnginePreset } | { type: "quality"; quality: number } | { type: "control"; key: CtrlKey; value: number } | { type: "pause"; on: boolean } | { type: "tune"; factors: Tuning };
 const BLOCK = 128;
 const FILL = { shared: 1920, messages: 2880, max: 6144 }; // frames kept ready: 40 ms, 60 ms, at most 128 ms
 const CALM = 60; // half seconds without trouble before the reserve shrinks by 5 ms again
@@ -19,7 +20,11 @@ const level = () => (autoQuality < 0 ? -1 : quality);
 /** Runs fn once the sound has faded out, so nothing clicks. */
 const whenSilent = (fn: () => void) => { pending = fn; core.fadeTo(0); };
 
+/** The knobs: starting value, factor now and factor wanted. They glide, so turning one does not click. */
+const knobs = ALL_KNOBS.filter(k => k.index >= 0).map(k => ({ ...k, base: 0, now: 1, want: 1 }));
+function glide() { for (const k of knobs) if (k.now !== k.want) { k.now += (k.want - k.now) * 0.12; if (Math.abs(k.now - k.want) < 1e-3) k.now = k.want; core.tune(k.index, k.base * k.now); } }
 function renderBlock(n: number) {
+  glide();
   const t = performance.now(); core.render(n); busy += performance.now() - t;
   if (pending && core.fade === 0) { const f = pending; pending = null; f(); }
 }
@@ -68,7 +73,7 @@ function pump() {
 self.onmessage = async (e: MessageEvent<ToWorker | { type: "under"; count: number }>) => {
   const m = e.data; if (m.type !== "init") handled++;
   if (m.type === "init") {
-    fs = m.sampleRate; preset = m.preset; core = await Core.create(wasmBytes()); core.load(preset, fs, quality);
+    fs = m.sampleRate; preset = m.preset; core = await Core.create(wasmBytes()); for (const k of knobs) k.base = core.tuned(k.index); core.load(preset, fs, quality);
     // run silently at speed first, so the browser has compiled the fast version of the code before any sound is needed
     core.control("mode", 2); core.setSpeed(3000); core.control("target", 3000); for (let t = performance.now(); performance.now() - t < 250;) core.render(BLOCK);
     core.control("mode", 0); core.load(preset, fs, quality); core.fadeTo(1);
@@ -80,5 +85,6 @@ self.onmessage = async (e: MessageEvent<ToWorker | { type: "under"; count: numbe
   else if (m.type === "quality") { quality = m.quality; autoQuality = 0; whenSilent(() => reload()); }
   else if (m.type === "control") core.control(m.key, m.value);
   else if (m.type === "under") { if (m.count !== under) react(m.count); }
+  else if (m.type === "tune") for (const k of knobs) k.want = m.factors[k.key] ?? 1;
   else if (m.type === "pause") { const was = paused; paused = m.on; full = false; if (was && !paused) { if (sh) again.port2.postMessage(0); else pump(); } }
 };

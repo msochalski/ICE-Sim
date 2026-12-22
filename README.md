@@ -54,6 +54,10 @@ node tools/render.ts v8_cross_ls3 v8.wav behind street
 
 Places to listen from: behind, front, side, bay, cabin. Surroundings: open, street, garage.
 
+## Tune the sound
+
+The page has a panel with one slider per sound source. 100 % is the constant in the table at the top of `core/sound.c`, and each engine keeps its own settings in the browser. **Copy my settings** gives the values as text. The list of sliders is in `audio/tuning.ts`.
+
 ## Status
 
 Milestones 1 to 4 of 12 are built. Not there yet:

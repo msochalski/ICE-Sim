@@ -43,6 +43,7 @@ void EXPORT(control)(int id,double x){switch(id){
   case 0:E.k.ignition=x!=0;break;case 1:if(x!=0)E.u.autoStart=1;else E.u.autoStart=0;break;
   case 2:if(E.k.mode!=(int)x)E.dynoI=0;E.k.mode=(int)x;break;case 3:E.k.variation=x!=0;break;case 4:E.k.pedal=x;break;case 5:E.k.target=x;break;case 6:E.k.managed=x!=0;break;}}
 void EXPORT(tune)(int i,double v){sound_tune(i,v);}
+double EXPORT(tuned)(int i){return sound_tuned(i);}
 void EXPORT(set_fade)(double to,int now){fadeTo=to;if(now)fade=to;}
 double EXPORT(get_fade)(void){return fade;}
 

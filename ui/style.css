@@ -33,3 +33,10 @@ footer{border-top:1px solid var(--line);padding-block:16px 28px;color:var(--soft
 [hidden]{display:none!important}
 @media(max-width:1000px){.bench{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px 28px}.bench header{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}.bench header p{grid-column:1/-1}.sound{grid-template-columns:minmax(0,1fr)}dl{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:600px){.bench,.bench header{grid-template-columns:minmax(0,1fr)}.dial svg{max-width:340px}dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tuning{background:var(--panel);display:grid;gap:24px;padding-block:32px}.intro{display:grid;gap:14px}.intro p{color:var(--soft);max-width:68ch}.intro p:empty{display:none}
+.tools{display:flex;flex-wrap:wrap;gap:10px}.tools button{padding:0 18px}.tools button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#161312)}
+textarea{font:14px/1.45 ui-monospace,monospace;width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+#knobs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 48px;align-items:start}#knobs fieldset{border:0;margin:0;padding:0;display:grid;gap:12px}#knobs legend{font-weight:700;font-size:18px;padding:0 0 8px}
+#knobs label{display:grid;grid-template-columns:minmax(0,1fr) auto}#knobs small{grid-column:1/-1;font-size:14px;color:var(--soft)}#knobs input{grid-column:1/-1;height:36px}#knobs output{font-variant-numeric:tabular-nums}#knobs label.changed output{font-weight:700;color:var(--accent)}
+#knobs.compare{opacity:.5}
+@media(max-width:900px){#knobs{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){#knobs{grid-template-columns:minmax(0,1fr)}}

@@ -7,11 +7,10 @@ static struct{
   double inJet,inLP;   /* throttle hiss Pa per N, intake low-pass Hz */
   double valve,injector,slap,comb,chain,starter;
   double through;      /* -  share of the pulses in front of the muffler that passes straight through it */
+  double rhoHz;        /* Hz  corner of the density low-pass at the tailpipe mouth */
+  double combSqueeze,combGain;  /* -  0 keeps the full level range of the combustion noise, 1 removes it; - */
 }K={.steepen=4.0e-6,.jet=0.05,.jetLP=1000,.jetHP=200,.shell=6e-7,.inJet=0.02,.inLP=3500,
-    .valve=0.22,.injector=0.10,.slap=4.0e-8,.comb=9.0e-12,.chain=0.025,.starter=0.12,.through=0.05};
-#define RHO_HZ       250.0    /* Hz  corner of the density low-pass at the tailpipe mouth */
-#define COMB_SQUEEZE 0.4      /* -  0 keeps the full level range, 1 removes it */
-#define COMB_GAIN    150.0    /* -  */
+    .valve=0.22,.injector=0.10,.slap=4.0e-8,.comb=9.0e-12,.chain=0.025,.starter=0.12,.through=0.05,.rhoHz=250,.combSqueeze=0.4,.combGain=150};
 /* modes: Hz, Q, relative strength */
 static const double SHELL_M[NSHELL][3]={{330,8,.25},{560,12,.45},{890,16,.7},{1310,20,.9},{1870,22,1},{2590,24,1},{3510,24,.9},{4730,22,.7}};
 static const double VALVE_M[NVALVE][3]={{2150,9,.7},{3370,11,1},{4980,13,.8},{7200,14,.5}};
@@ -25,6 +24,7 @@ static void reso_set(Reso*r,const double*m,double fs){
 INL double reso(Reso*r,double x){double y=r->b*x+1e-30+r->a1*r->y1+r->a2*r->y2;r->y2=r->y1;r->y1=y;return y;}
 
 void sound_tune(int i,double v){((double*)&K)[i]=v;}
+double sound_tuned(int i){return((double*)&K)[i];}
 
 void sound_init(Sound*s,const Engine*e){
   __builtin_memset(s,0,sizeof*s);s->fs=e->fs;s->rng.s=77;
@@ -59,7 +59,7 @@ void sound_step(Sound*s,const Engine*e,double*out){
   for(int o=0;o<c->nout;o++){
     /* d(mass flow)/dt at the mouth. When the flow reverses, dense cold air follows hot gas. That jump in density moves no extra
      * air outside, so it must not be heard as a click: the density is low-passed, the gas speed is not. */
-    double A=s->aOut[o],v=e->velOut[o];if(m_abs(v)>0.5)s->rho[o]+=(clampd(e->mdotOut[o]/(A*v),0.1,1.4)-s->rho[o])*(2*PI*RHO_HZ/fs);
+    double A=s->aOut[o],v=e->velOut[o];if(m_abs(v)>0.5)s->rho[o]+=(clampd(e->mdotOut[o]/(A*v),0.1,1.4)-s->rho[o])*(2*PI*K.rhoHz/fs);
     double q=s->rho[o]*A*v,pe=rad*(q-s->q[o])*fs;s->q[o]=q;
     /* pulses that pass straight through the muffler, steepened on their way down the long pipe */
     if(s->mid[o]>=0){const Pipe*mp=&e->N.p[s->mid[o]];double m=mid_flow(s,e,o);s->mean[o]+=(m-s->mean[o])*(8/fs);
@@ -106,5 +106,5 @@ void sound_step(Sound*s,const Engine*e,double*out){
     mech+=K.starter*s->stLevel*(0.35*sn+0.3*2*sn*cs+0.35*a+0.25*s->chn)*(0.4+e->Tstart/c->stT);}
   out[LAY_MECH]=mech;
   /* the structure compresses the very wide range between idle and full load */
-  cb*=K.comb;s->env+=(cb*cb-s->env)*(4/fs);out[LAY_COMB]=cb*COMB_GAIN*dmin(1,rpm/150)*m_exp(-COMB_SQUEEZE*0.5*m_log((s->env+1e-9)/(2e-5*2e-5)));
+  cb*=K.comb;s->env+=(cb*cb-s->env)*(4/fs);out[LAY_COMB]=cb*K.combGain*dmin(1,rpm/150)*m_exp(-K.combSqueeze*0.5*m_log((s->env+1e-9)/(2e-5*2e-5)));
 }
