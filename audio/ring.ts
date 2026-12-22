@@ -6,7 +6,7 @@ export const RING = 8192;           // frames, power of two
 export const H = { Write: 0, Read: 1, Underruns: 2, Command: 3, Size: 8 } as const; // Int32 slots. Command counts the messages sent to the worker
 export interface Shared { head: Int32Array; data: Float32Array; snap: Float64Array; ctrl: Float64Array }
 export type SharedBuffers = { head: SharedArrayBuffer; data: SharedArrayBuffer; snap: SharedArrayBuffer; ctrl: SharedArrayBuffer };
-export const CTRL_SIZE = 16, SNAP_EXTRA = 6; // extra snapshot numbers: load of the physics thread, target fill, quality, then for the picture: time written in ms, sound buffered then in s, frames written
+export const CTRL_SIZE = 16, SNAP_EXTRA = 7; // extra snapshot numbers: load of the physics thread, target fill, quality, then for the picture: time written in ms, sound buffered then in s, frames written
 export function makeShared(): SharedBuffers {
   return { head: new SharedArrayBuffer(4 * H.Size), data: new SharedArrayBuffer(4 * RING * NLAY), snap: new SharedArrayBuffer(8 * (SNAP_SIZE + SNAP_EXTRA)), ctrl: new SharedArrayBuffer(8 * CTRL_SIZE) };
 }

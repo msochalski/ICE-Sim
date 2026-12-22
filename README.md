@@ -35,6 +35,7 @@ After a change in `core/`, rebuild the core with `npm run wasm`. This needs clan
 | `presets/` | The engines as JSON, SI units |
 | `sim/` | WASM loading and the physics thread |
 | `audio/` | Ring buffer, mixer, audio thread |
+| `render/` | The 3D engine |
 | `ui/` | The page |
 | `tools/` | Tests, spectrum tools, WAV rendering |
 
@@ -43,7 +44,8 @@ After a change in `core/`, rebuild the core with `npm run wasm`. This needs clan
 | Command | What it checks | Spec tests |
 |---|---|---|
 | `npm run test:core` | Physics against theory and the reference, mass balance, idle, stop | 1 to 8 |
-| `npm run test:sound` | Engine orders, aliasing, limiter, clicks | 11, 12, 13 |
+| `npm run test:sound` | Engine orders, aliasing, limiter, clicks, moving parts, published torque and power of every engine | 11, 12, 13, 16, 17, 18 |
+| `npm run build && TABLE=1 node tools/browser-check.ts` | The page in Chromium, picture against sound, and the table of spec 11.1 measured through the page | 6, 19 |
 | `npm run build && node tools/browser-check.ts 600` | Ten minutes in Chromium without sound gaps. Needs Playwright | 14 |
 
 Write an engine to a sound file:
@@ -58,16 +60,40 @@ Places to listen from: behind, front, side, bay, cabin. Surroundings: open, stre
 
 The page has a panel with one slider per sound source. 100 % is the constant in the table at the top of `core/sound.c`, and each engine keeps its own settings in the browser. **Copy my settings** gives the values as text. The list of sliders is in `audio/tuning.ts`.
 
+## What the page shows
+
+- **The engine in 3D**, built from the same numbers as the physics. Real time, slow motion or one frozen cycle. In real time the picture follows the sound you are hearing, not the calculation that runs a little ahead of it.
+- **Measurements** averaged over whole engine cycles, and where the energy of the fuel goes.
+- **Graphs of one cycle**: pressure over crank angle and over volume, valve lift, gas flow through the valves.
+- **Power curve**: a full throttle sweep in its own threads. Up to four engines stay on the chart, next to the published figures.
+
+## Engines
+
+19 engines, listed in `presets/index.ts`. Five come from the specification. The other 14 are described in `presets/specs.ts` with their published figures and where these come from:
+
+```bash
+node tools/make-presets.ts i4_b48_30i
+```
+
+This writes `presets/i4_b48_30i.json`. It starts from usual values for an engine of that size and then fits what makers do not publish: the boost of turbo engines, or cam timing, runner size, header size and friction of the others. Published torque and power are met within 4%. So the figures at these points are fitted, not predicted. What the engine does away from them is the model's own result.
+
+`[K]` in a source means a typical value from general knowledge, without a source.
+
+The table in section 6 of the specification has the odd cylinders of the GM-type V6 and V8 on the wrong side: cylinders 1 and 8 of the V8 would sit on one crank pin at opposite ends of the engine. `presets/layouts.ts` swaps the sides and says so.
+
 ## Status
 
-Milestones 1 to 4 of 12 are built. Not there yet:
+Milestones 1 to 7 of 12 are built. Not there yet:
 
-- The turbo. Until milestone 8 the 2JZ and the diesel get their boost from a simple ramp and make no turbo sound.
-- Knock, wear and faults, the 3D view, gearbox and car.
+- The turbo itself. Until milestone 8 the turbo engines follow a set boost curve with a fixed delay and make no turbo sound.
+- Knock, coolant and oil temperature, and the detailed engine control unit (milestone 9).
+- Rotary, two-stroke and a truck diesel (milestone 10), and building your own engine (milestone 11).
 - Quality settings that adapt to phones. If a device cannot keep up, the app only switches to coarser pipe cells.
 
 Known limits:
 
+- Heat to the coolant is only what passes through the cylinder walls. The exhaust ports are left out, so its share reads low (about 10%, real engines are usually above 20%) and the exhaust gas reads hot.
+- Variable valve timing has two positions, one for idle and one for the rest. Valvetronic and twin-scroll turbines are not modelled.
 - The ten minute test without sound gaps has not passed yet. On the shared cloud machine used for development the processor sometimes runs the physics up to three times slower for about a second, and then the V8 falls behind. It still has to be run on a normal laptop.
 - Residual gas at idle is high on the V8 (55 to 69 %). The reference kernel behaves the same way, so it was left alone.
 - All sound constants at the top of `core/sound.c` are starting points. They still need tuning by ear.

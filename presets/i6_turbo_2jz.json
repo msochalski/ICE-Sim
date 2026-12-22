@@ -12,12 +12,54 @@
   "pinOffset": 0
  },
  "cylinders": [
-  {"bankAngle": 0, "firingAngle": 0, "bankIndex": 0, "axial": 0, "headerLength": 0.18, "collector": "col0"},
-  {"bankAngle": 0, "firingAngle": 480, "bankIndex": 0, "axial": 1, "headerLength": 0.18, "collector": "col0"},
-  {"bankAngle": 0, "firingAngle": 240, "bankIndex": 0, "axial": 2, "headerLength": 0.18, "collector": "col0"},
-  {"bankAngle": 0, "firingAngle": 600, "bankIndex": 0, "axial": 3, "headerLength": 0.18, "collector": "col0"},
-  {"bankAngle": 0, "firingAngle": 120, "bankIndex": 0, "axial": 4, "headerLength": 0.18, "collector": "col0"},
-  {"bankAngle": 0, "firingAngle": 360, "bankIndex": 0, "axial": 5, "headerLength": 0.18, "collector": "col0"}
+  {
+   "bankAngle": 0,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.18,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 480,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.18,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 240,
+   "bankIndex": 0,
+   "axial": 2,
+   "headerLength": 0.18,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 600,
+   "bankIndex": 0,
+   "axial": 3,
+   "headerLength": 0.18,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 120,
+   "bankIndex": 0,
+   "axial": 4,
+   "headerLength": 0.18,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 360,
+   "bankIndex": 0,
+   "axial": 5,
+   "headerLength": 0.18,
+   "collector": "col0"
+  }
  ],
  "valves": {
   "intake": {
@@ -47,7 +89,11 @@
   "plenumVolume": 0.006,
   "throttleDiameter": 0.075,
   "noiseShare": 0.04,
-  "position": [0.35, 1.75, 0.7]
+  "position": [
+   0.35,
+   1.75,
+   0.7
+  ]
  },
  "headerDiameter": 0.038,
  "exhaust": [
@@ -123,14 +169,38 @@
   {
    "id": "out0",
    "type": "outlet",
-   "position": [0.45, -2.2, 0.3]
+   "position": [
+    0.45,
+    -2.2,
+    0.3
+   ]
   }
  ],
  "induction": {
   "type": "turbo",
   "chargeTemp": 320,
-  "boost": 0.75,
-  "rampRpm": [1500, 3600]
+  "boostCurve": [
+   [
+    1500,
+    0.0
+   ],
+   [
+    2025,
+    0.1172
+   ],
+   [
+    2550,
+    0.375
+   ],
+   [
+    3075,
+    0.6328
+   ],
+   [
+    3600,
+    0.75
+   ]
+  ]
  },
  "fuel": {
   "type": "petrol",
@@ -164,11 +234,17 @@
  "timingChainTeeth": 24,
  "reference": {
   "torque": [
-   [4000, 427]
+   [
+    4000,
+    427
+   ]
   ],
   "power": [
-   [5600, 239]
+   [
+    5600,
+    239
+   ]
   ],
-  "source": "Published figures of the Toyota 2JZ-GTE, US version, spec source S26. Runs at a fixed boost until the turbo shaft is built."
+  "source": "Published figures of the Toyota 2JZ-GTE, US version, mvpmotorsports.com and motorreviewer.com. The boost follows a set curve until the turbo itself is simulated."
  }
 }

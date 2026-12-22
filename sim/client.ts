@@ -11,10 +11,10 @@ import type { EnginePreset } from "../presets/schema.ts";
 import workletUrl from "../audio/worklet.ts?worker&url";
 import PhysicsWorker from "./worker.ts?worker&inline";
 
-export interface Health { load: number; buffer: number; underruns: number; quality: number; mode: "shared memory" | "messages" | "messages (page audio)"; loudness: number; limiter: number }
+export interface Health { load: number; buffer: number; underruns: number; quality: number; mode: "shared memory" | "messages" | "messages (page audio)"; loudness: number; limiter: number; /** dB(A), all sound sources together at 1 m */ level: number }
 export class SimClient {
   ctx: AudioContext | null = null; analyser: AnalyserNode | null = null; ready = false;
-  readonly health: Health = { load: 0, buffer: 0, underruns: 0, quality: 0, mode: "messages", loudness: 0, limiter: 1 };
+  readonly health: Health = { load: 0, buffer: 0, underruns: 0, quality: 0, mode: "messages", loudness: 0, limiter: 1, level: 0 };
   private worker: Worker | null = null; private node: AudioWorkletNode | null = null; private player: Player | null = null;
   private shared: Shared | null = null; private snap: Float64Array = new Float64Array(SNAP_SIZE + SNAP_EXTRA); private mix = structuredClone(DEFAULT_MIX); preset: EnginePreset; private factors: Tuning = {};
   onLoaded: () => void = () => {};
@@ -73,7 +73,7 @@ export class SimClient {
   /** Call once per frame, then read values with get(). */
   update() {
     if (this.shared) { const s = this.shared.snap, at = SNAP_SIZE + 3; for (let i = 0; i < 4; i++) { const t = s[at]; this.copy.set(s); if (s[at] === t) break; } this.snap = this.copy; } // copied again if the other thread was just writing
-    this.health.load = this.snap[SNAP_SIZE]; this.health.buffer = this.snap[SNAP_SIZE + 1]; this.health.quality = this.snap[SNAP_SIZE + 2];
+    this.health.load = this.snap[SNAP_SIZE]; this.health.buffer = this.snap[SNAP_SIZE + 1]; this.health.quality = this.snap[SNAP_SIZE + 2]; this.health.level = this.snap[SNAP_SIZE + 6];
   }
   get(k: SnapKey) { return this.snap[SNAP.indexOf(k)]; }
   /** Crank angle in degrees, without limit, that can be heard at this moment. */

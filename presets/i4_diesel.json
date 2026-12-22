@@ -12,10 +12,38 @@
   "pinOffset": 0
  },
  "cylinders": [
-  {"bankAngle": 0, "firingAngle": 0, "bankIndex": 0, "axial": 0, "headerLength": 0.12, "collector": "col0"},
-  {"bankAngle": 0, "firingAngle": 540, "bankIndex": 0, "axial": 1, "headerLength": 0.12, "collector": "col0"},
-  {"bankAngle": 0, "firingAngle": 180, "bankIndex": 0, "axial": 2, "headerLength": 0.12, "collector": "col0"},
-  {"bankAngle": 0, "firingAngle": 360, "bankIndex": 0, "axial": 3, "headerLength": 0.12, "collector": "col0"}
+  {
+   "bankAngle": 0,
+   "firingAngle": 0,
+   "bankIndex": 0,
+   "axial": 0,
+   "headerLength": 0.12,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 540,
+   "bankIndex": 0,
+   "axial": 1,
+   "headerLength": 0.12,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 180,
+   "bankIndex": 0,
+   "axial": 2,
+   "headerLength": 0.12,
+   "collector": "col0"
+  },
+  {
+   "bankAngle": 0,
+   "firingAngle": 360,
+   "bankIndex": 0,
+   "axial": 3,
+   "headerLength": 0.12,
+   "collector": "col0"
+  }
  ],
  "valves": {
   "intake": {
@@ -45,7 +73,11 @@
   "plenumVolume": 0.003,
   "throttleDiameter": 0.055,
   "noiseShare": 0.03,
-  "position": [0.35, 1.75, 0.7]
+  "position": [
+   0.35,
+   1.75,
+   0.7
+  ]
  },
  "headerDiameter": 0.032,
  "exhaust": [
@@ -121,14 +153,38 @@
   {
    "id": "out0",
    "type": "outlet",
-   "position": [0.45, -2.2, 0.3]
+   "position": [
+    0.45,
+    -2.2,
+    0.3
+   ]
   }
  ],
  "induction": {
   "type": "turbo",
   "chargeTemp": 325,
-  "boost": 1.2,
-  "rampRpm": [900, 1700]
+  "boostCurve": [
+   [
+    900,
+    0.0
+   ],
+   [
+    1100,
+    0.1875
+   ],
+   [
+    1300,
+    0.6
+   ],
+   [
+    1500,
+    1.0125
+   ],
+   [
+    1700,
+    1.2
+   ]
+  ]
  },
  "fuel": {
   "type": "diesel",
@@ -162,10 +218,16 @@
  "timingChainTeeth": 26,
  "reference": {
   "torque": [
-   [1750, 340]
+   [
+    1750,
+    340
+   ]
   ],
   "power": [
-   [3500, 110]
+   [
+    3500,
+    110
+   ]
   ],
   "source": "Target for the 150 PS class of 2.0 diesels, from general knowledge, not from one source."
  }

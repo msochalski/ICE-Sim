@@ -6,8 +6,9 @@ import type { SimClient } from "../sim/client.ts";
 import type { EnginePreset } from "../presets/schema.ts";
 const $ = <E extends Element = HTMLInputElement>(id: string) => document.getElementById(id) as unknown as E, wrap = (a: number, m: number) => ((a % m) + m) % m;
 type Mode = "real" | "slow" | "cycle";
-export const strokeName = (a: number, burned: number) => (a < 180 ? "Power" : a < 360 ? "Exhaust" : a < 540 ? "Intake" : burned > 0 ? "Ignition" : "Compression");
+export const strokeName = (a: number, burned: number) => (a < 180 ? "Power" : a < 360 ? "Exhaust" : a < 540 ? "Intake" : a > 630 && burned > 0 ? "Ignition" : "Compression");
 export class Stage {
+  /** the cycle on screen */ table: CycleTable | null = null; /** its crank angle, or null in real time, when it moves too fast to follow */ get shownAngle() { return this.mode === "real" ? null : wrap(this.angle, 720); }
   readonly view: EngineView | null = null; error = ""; /** crank angle on screen */ angle = 0;
   private sim: SimClient; private mode: Mode = "real"; private playing = true; private heard = 0; private last = 0; private frozen: CycleTable | null = null; private cards: { box: HTMLElement; stroke: Text; bar: HTMLElement; p: Text }[] = []; private tick = 0; private gaps = 0; private cam = 0;
   private pose: Pose = { deg: 0, table: null, running: false, cam: 0, plate: 0, spark: 10, cranking: false, rpm: 0 };
@@ -35,7 +36,7 @@ export class Stage {
     const s = this.sim, rpm = s.get("rpm"), turning = Math.abs(rpm) > 20, heard = s.audibleAngle(); let moved = heard - this.heard; this.heard = heard; const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (Math.abs(moved) > 3000) moved = 0;
     const factor = +$<HTMLSelectElement>("speed").value; let table = turning ? s.cycle : null;
     if (this.mode === "real") this.angle = heard; else if (this.mode === "slow") { if (this.playing) this.angle += moved / factor; } else { this.frozen ??= s.cycle; table = this.frozen; if (this.playing && table) this.angle += Math.max(600, rpm) * 6 * dt / factor; }
-    const o = this.pose; o.deg = this.angle; o.table = table; o.running = this.mode === "cycle" ? !!table : s.state === "Running" || (s.state === "Cranking" && s.get("fuelRate") > 0); o.cam = this.mode === "cycle" ? this.cam : s.get("cam"); o.plate = s.get("plate"); o.spark = s.get("spark"); o.cranking = s.state === "Cranking"; o.rpm = this.mode === "cycle" ? 0 : rpm;
+    this.table = table; const o = this.pose; o.deg = this.angle; o.table = table; o.running = this.mode === "cycle" ? !!table : s.state === "Running" || (s.state === "Cranking" && s.get("fuelRate") > 0); o.cam = this.mode === "cycle" ? this.cam : s.get("cam"); o.plate = s.get("plate"); o.spark = s.get("spark"); o.cranking = s.state === "Cranking"; o.rpm = this.mode === "cycle" ? 0 : rpm;
     if (s.health.underruns > this.gaps) this.view?.relieve(now); this.gaps = s.health.underruns; this.view?.draw(o, now, this.mode === "real");
     if (this.tick++ % (this.mode === "real" ? 12 : 3) === 0) this.numbers(table);
   }

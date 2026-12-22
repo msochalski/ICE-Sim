@@ -5,6 +5,7 @@ import { NLAY } from "./core.ts";
 import { H, SNAP_EXTRA, openShared, ringWrite, type Shared, type SharedBuffers } from "../audio/ring.ts";
 import { ALL_KNOBS, type Tuning } from "../audio/tuning.ts";
 import type { EnginePreset } from "../presets/schema.ts";
+import { SoundLevel } from "./level.ts";
 
 export type ToWorker =
   | { type: "init"; sampleRate: number; preset: EnginePreset; shared?: SharedBuffers; port?: MessagePort }
@@ -25,7 +26,7 @@ const knobs = ALL_KNOBS.filter(k => k.index >= 0).map(k => ({ ...k, base: 0, now
 function glide() { for (const k of knobs) if (k.now !== k.want) { k.now += (k.want - k.now) * 0.12; if (Math.abs(k.now - k.want) < 1e-3) k.now = k.want; core.tune(k.index, k.base * k.now); } }
 function renderBlock(n: number) {
   glide();
-  const t = performance.now(); core.render(n); busy += performance.now() - t;
+  const t = performance.now(); core.render(n); meter?.add(core.layers, n); busy += performance.now() - t;
   if (pending && core.fade === 0) { const f = pending; pending = null; f(); }
 }
 function account(now: number) {
@@ -41,7 +42,8 @@ function react(u: number) {
   if (u > under && load > 0.85 && autoQuality === 0) { autoQuality = -1; if (!pending) whenSilent(() => reload()); }
   under = u;
 }
-const extras = (ahead: number, frames: number) => [load, target / fs, level(), performance.timeOrigin + performance.now(), ahead / fs, frames];
+const extras = (ahead: number, frames: number) => [load, target / fs, level(), performance.timeOrigin + performance.now(), ahead / fs, frames, meter?.dB ?? 0];
+let meter: SoundLevel | null = null;
 /** The picture wants the last full cycle a few times a second. */
 let watched = false, sentTable = 0;
 function showCycle(now: number) { if (watched && now - sentTable > 180) { sentTable = now; const t = core.table(); postMessage({ type: "table", id: preset.id, table: t }, { transfer: [t.cyl.buffer, t.pipe.buffer, t.vol.buffer] as ArrayBuffer[] }); } }
@@ -76,7 +78,7 @@ function pump() {
 self.onmessage = async (e: MessageEvent<ToWorker | { type: "under"; count: number }>) => {
   const m = e.data; if (m.type !== "init") handled++;
   if (m.type === "init") {
-    fs = m.sampleRate; preset = m.preset; core = await Core.create(wasmBytes()); for (const k of knobs) k.base = core.tuned(k.index); core.load(preset, fs, quality);
+    fs = m.sampleRate; meter = new SoundLevel(fs); preset = m.preset; core = await Core.create(wasmBytes()); for (const k of knobs) k.base = core.tuned(k.index); core.load(preset, fs, quality);
     // run silently at speed first, so the browser has compiled the fast version of the code before any sound is needed
     core.control("mode", 2); core.setSpeed(3000); core.control("target", 3000); for (let t = performance.now(); performance.now() - t < 250;) core.render(BLOCK);
     core.control("mode", 0); core.load(preset, fs, quality); core.fadeTo(1);

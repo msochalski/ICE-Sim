@@ -5,28 +5,21 @@ import { Dial } from "./dial.ts";
 import { Spectrum } from "./spectrum.ts";
 import { TuningPanel } from "./tuning.ts";
 import { Stage } from "./stage.ts";
+import { Measure } from "./measure.ts";
+import { DynoPanel } from "./dyno.ts";
 
 const $ = <T extends Element = HTMLInputElement>(id: string) => document.getElementById(id) as unknown as T;
 let preset = PRESETS[0]; const sim = new SimClient(preset);
 const dial = new Dial($<SVGSVGElement>("dial")), spec = new Spectrum($<HTMLCanvasElement>("spectrum"), $<HTMLElement>("read"));
 const start = $<HTMLButtonElement>("start"), stop = $<HTMLButtonElement>("stop"), floor = $<HTMLButtonElement>("floor"), pedal = $("pedal"), target = $("target"), latch = $("latch");
 
-// numbers shown below the dial: label, unit, value. Averages over whole cycles come from the core.
-type Row = [string, string, () => string]; const v = sim.get.bind(sim), on = () => v("cycleRpm") > 0;
-const num = (x: number, d = 0) => (on() && Number.isFinite(x) ? x.toFixed(d).replace("-", "\u2212") : "\u2013");
-const ROWS: Row[] = [
-  ["Torque", "Nm", () => num(v("torque"))], ["Power", "kW", () => num(v("power") / 1000, 1)], ["Volumetric efficiency", "%", () => num(v("ve") * 100)],
-  ["Peak pressure", "bar", () => num(v("pmax"))], ["Manifold pressure", "bar", () => num(v("map") / 1e5, 2)], ["Lambda", "", () => (v("fuelRate") > 0 ? num(v("lambda"), 2) : "\u2013")],
-  ["Exhaust gas", "\u00b0C", () => num(v("texh") - 273)], ["Fuel flow", "g/s", () => num(v("fuelRate") * 1000, 2)], ["Fuel per kWh", "g", () => (v("power") > 2000 && v("fuelRate") > 0 ? num(v("bsfc")) : "\u2013")],
-  ["Brake efficiency", "%", () => (v("power") > 2000 && v("fuelRate") > 0 ? num(v("bte"), 1) : "\u2013")], ["Mean pressure (BMEP)", "bar", () => num(v("bmep"), 1)], ["Residual gas", "%", () => num(v("resid") * 100)],
-];
-const cells = ROWS.map(([label, unit]) => { const d = document.createElement("div"), t = document.createElement("dt"), b = document.createElement("dd"), n = document.createTextNode("\u2013"), u = document.createElement("small"); t.textContent = label; u.textContent = unit; b.append(n, u); d.append(t, b); $<HTMLElement>("stats").append(d); return n; });
+const v = sim.get.bind(sim);
 
 for (const g of GROUPS) { const o = document.createElement("optgroup"); o.label = g.name; o.append(...g.presets.map(p => new Option(p.name, p.id))); $("engine").append(o); }
-const stage = new Stage(sim);
+const stage = new Stage(sim), measure = new Measure(sim), dyno = new DynoPanel(sim);
 const tuning = new TuningPanel(f => sim.tune(f));
 function show() {
-  stage.engine(preset);
+  stage.engine(preset); measure.engine(preset); dyno.engine(preset);
   tuning.engine(preset.id, preset.fuel.injection === "direct");
   $<HTMLElement>("about").textContent = `${preset.description}.`; dial.scale(preset.limits.redline, preset.limits.limiterRpm);
   target.min = String(Math.ceil((preset.limits.idle + 100) / 50) * 50); target.max = String(preset.limits.redline); if (+target.value > preset.limits.redline) target.value = String(preset.limits.redline); setTarget();
@@ -72,15 +65,15 @@ $("variation").onchange = () => sim.control("variation", +$("variation").checked
 
 show(); sendMix(); let tick = 0;
 function frame(now = performance.now()) {
-  sim.update(); stage.frame(now); const state = sim.state;
+  sim.update(); stage.frame(now); measure.frame(now, stage.table, stage.shownAngle); const state = sim.state;
   dial.set(v("rpm"), Math.max(0, Math.round((v("state") === 3 ? v("cycleRpm") : v("rpm")) / 10) * 10), v("cut") === 1 && state === "Running" ? "Rev limiter" : state);
   spec.draw(sim.analyser, v("rpm"), preset.cylinders.length);
   if (tick++ % 8 === 0) {
-    ROWS.forEach((r, i) => { const t = r[2](); if (cells[i].data !== t) cells[i].data = t; });
+    measure.numbers(); dyno.frame();
     const running = state === "Running" || state === "Cranking"; if (!starting) start.disabled = running; stop.disabled = !(wanted || running);
     if (sim.ready) { const h = sim.health; message(`Physics uses ${(h.load * 100).toFixed(0)}% of one processor core. Sound buffer ${(h.buffer * 1000).toFixed(0)} ms, ${h.underruns} gaps, passed through ${h.mode}.${h.quality < 0 && +quality.value >= 0 ? " This device is slow, so the light detail level is active." : ""}`); }
   }
   requestAnimationFrame(frame);
 }
 frame();
-Object.assign(globalThis, { sim, stage }); // for automated browser tests
+Object.assign(globalThis, { sim, stage, measure, dyno }); // for automated browser tests

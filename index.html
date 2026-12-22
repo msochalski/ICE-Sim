@@ -54,7 +54,48 @@
     </div>
   </section>
 
-  <section class="readouts" aria-label="Measurements"><dl id="stats"></dl></section>
+  <section class="readouts" aria-label="Measurements">
+    <div id="stats"></div>
+    <div class="energy">
+      <h2>Where the fuel's energy goes</h2>
+      <div id="balance" class="off" aria-hidden="true"></div>
+      <ul id="balanceList"></ul>
+    </div>
+  </section>
+
+  <section class="cycle">
+    <div class="head">
+      <h2>Inside one cylinder</h2>
+      <p>One full cycle, which is two turns of the crank. In slow motion or one cycle, the red line shows where the engine above stands.</p>
+      <label class="inline" for="cylPick"><span>Show</span><select id="cylPick"></select></label>
+      <label class="check"><input id="logScale" type="checkbox"> Log scale for pressure and volume</label>
+    </div>
+    <figure><figcaption>Pressure over crank angle</figcaption><canvas id="gPressure" aria-label="Cylinder pressure over crank angle"></canvas></figure>
+    <figure><figcaption>Pressure over volume</figcaption><canvas id="gVolume" aria-label="Cylinder pressure over volume"></canvas></figure>
+    <figure><figcaption>Valve lift</figcaption><canvas id="gLift" aria-label="Valve lift over crank angle"></canvas><ul class="keylist" id="lgLift"></ul></figure>
+    <figure><figcaption>Gas through the valves</figcaption><canvas id="gFlow" aria-label="Gas flow through the valves over crank angle"></canvas><ul class="keylist" id="lgFlow"></ul></figure>
+  </section>
+
+  <section class="sweep">
+    <div class="head">
+      <h2>Power curve</h2>
+      <p>The dyno holds one speed after another at full throttle. Curves stay here, so you can choose another engine and compare. It works while the engine is off, too.</p>
+      <div class="tools">
+        <button id="sweep" type="button">Measure the power curve</button>
+        <label class="inline" for="sweepDetail"><span>Detail</span><select id="sweepDetail"><option value="0">Normal, quick</option><option value="1">High, slower</option></select></label>
+        <label class="inline" for="units"><span>Units</span><select id="units"><option value="kW">Nm and kW</option><option value="PS">Nm and PS</option><option value="hp">lb-ft and hp</option></select></label>
+      </div>
+      <p id="sweepNote" aria-live="polite"></p>
+    </div>
+    <ul class="keylist" id="lgDyno"></ul>
+    <figure><figcaption>Torque</figcaption><canvas id="gTorque" aria-label="Torque over engine speed"></canvas></figure>
+    <figure><figcaption>Power</figcaption><canvas id="gPower" aria-label="Power over engine speed"></canvas></figure>
+    <div id="sweepTables" hidden>
+      <div class="scroll"><table><caption>Published figures against this simulation</caption><thead><tr><th scope="col">Engine</th><th scope="col">Speed</th><th scope="col">Published</th><th scope="col">Simulated</th><th scope="col">Difference</th></tr></thead><tbody id="compareRows"></tbody></table></div>
+      <details><summary>All measured speeds</summary><div class="scroll"><table><thead><tr><th scope="col">Engine</th><th scope="col">Speed, rpm</th><th scope="col" id="thTorque">Torque, Nm</th><th scope="col" id="thPower">Power, kW</th><th scope="col">Volumetric efficiency</th><th scope="col">Highest pressure, bar</th><th scope="col">Fuel, g per kWh</th><th scope="col">Exhaust gas, &deg;C</th></tr></thead><tbody id="sweepRows"></tbody></table></div></details>
+    </div>
+    <p id="source"></p>
+  </section>
 
   <section class="sound">
     <div class="chart">
