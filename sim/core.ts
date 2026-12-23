@@ -39,6 +39,7 @@ export class Core {
   /** One view per sound layer, valid for the first n samples after render(n). Pascal at 1 m. */
   readonly layers: Float32Array[]; readonly snapshot: Float64Array;
   private x: Exports; private cylinders = 0; private groups = 0; private two = false; private volumes = 0; private pipes: number[] = [];
+  /** pipe cells of the loaded engine */ get cells() { return this.x.cells(); }
   private constructor(x: Exports) {
     this.x = x; const b = x.memory.buffer, p = x.layers(), st = x.layer_stride();
     if (x.layer_count() !== NLAY || st !== MAX_BLOCK || x.snapshot_size() !== SNAP_SIZE) throw new Error("core.wasm does not match sim/core.ts, rebuild it");

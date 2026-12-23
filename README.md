@@ -46,6 +46,7 @@ After a change in `core/`, rebuild the core with `npm run wasm`. This needs clan
 | `npm run test:core` | Physics against theory and the reference, mass balance, idle, stop | 1 to 8 |
 | `npm run test:sound` | Engine orders, aliasing, limiter, clicks, turbo sounds, knock, moving parts, published torque and power of every engine | 11, 12, 13, 16, 17, 18 |
 | the same, files `builder*` and `export` | Built engines: every layout and kind of charging, 20 random engines, files, the search for torque and power, WAV files | |
+| the same, files `light`, `pace`, `effort`, `lighten`, `device` | Light detail stays the same engine, the picture finds its quality, the load forecast, the simplified 3D parts, the device test | |
 | `npm run build && TABLE=1 node tools/browser-check.ts` | The page in Chromium, picture against sound, and the table of spec 11.1 measured through the page | 6, 19 |
 | `npm run build && node tools/browser-check.ts 600` | Ten minutes in Chromium without sound gaps. Needs Playwright | 14 |
 
@@ -88,6 +89,18 @@ Your engines are kept in the browser. **Save as a file** writes one as JSON, **O
 ```bash
 node tools/render.ts my-engine.json sound.wav behind street pull
 ```
+
+## Phones and slow computers
+
+The sound always goes first, then the picture. Both adapt by themselves:
+
+- **Physics.** Three detail levels: high (96 kHz, 25 mm cells), normal (48 kHz, 50 mm) and light (24 kHz, 85 mm). Light needs about a third of the computing time of normal. The page measures how fast the device is and estimates the load of an engine from its number of pipe cells before the engine starts (`sim/effort.ts`). If more than 70% of a processor core is expected, it starts one level lower. When there is room again, it goes back up.
+- **Picture.** `render/pace.ts` aims at 60 pictures per second: fewer blur samples first, then fewer pixels. The quality comes back when there is time. A screen that runs at 30 pictures per second anyway keeps its quality.
+- **Small screens.** Start, speed and throttle sit in a bar at the bottom, so you can see the engine while you drive it. The place of the thumb on the throttle button sets how far it opens.
+
+**Does it run well here?** on the page runs three engines for a minute and reports pictures per second, sound gaps and load.
+
+The pipes are calculated four cells at a time (`core/simd.h`), and so are the pipe ends (`pipe_volumes` in `core/pipe.c`).
 
 ## Turbos and superchargers
 
@@ -135,9 +148,7 @@ The table in section 6 of the specification has the odd cylinders of the GM-type
 
 ## Status
 
-Milestones 1 to 11 of 12 are built. Not there yet:
-
-- Quality settings that adapt to phones. If a device cannot keep up, the app only switches to coarser pipe cells.
+All 12 milestones are built.
 
 Known limits:
 
@@ -150,7 +161,8 @@ Known limits:
 - Knock does no damage, and it does not heat the piston. A real engine would not survive minutes of what the page allows.
 - The base ignition map, the mixture and the launch and anti-lag settings are typical values. Makers do not publish theirs.
 - Variable valve timing has two positions, one for idle and one for the rest. Valvetronic and twin-scroll turbines are not modelled.
-- The ten minute test without sound gaps has not passed yet. On the shared cloud machine used for development the processor sometimes runs the physics up to three times slower for about a second, and then the V8 falls behind. It still has to be run on a normal laptop.
+- No real phone or laptop was available during development. Measured were computing times, a phone layout in Chromium and a processor slowed down 2.5 times. **Does it run well here?** on the page gives the figures of your own device. The ten minute test has passed without a gap on a shared cloud machine, with the V8 and without the 3D picture, because that machine has no graphics chip.
+- Light detail damps sharp waves more. Averaged over three speeds the engines are up to 3 dB quieter than at normal detail, at single speeds up to 5 dB, and high detail is louder than normal by about the same. Torque at full load stays within 3%. The two-stroke is the exception: its torque drops off about 500 rpm earlier at the top.
 - The two-stroke needs three times finer time steps than the other engines, so its single cylinder takes about as much computing as a V8. Its torque still changes by about 3% with steps half as long, more than the 2% the specification allows, so its test has a limit of 4%. Three of its fitted values sit at the edge of what is believable: how well the ports keep fresh and burned gas apart, a narrow exhaust port, and low friction. Between the two published points the curve was fitted to typical values, not to a measurement.
 - The two-stroke's exhaust valve switches at a fixed speed, and its gearbox and balance shaft are left out.
 - The oil burned by the rotary and the two-stroke is not counted. The blue smoke of the two-stroke is only drawn.

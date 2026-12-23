@@ -100,7 +100,7 @@ void air_step(Engine*e,double Ath,double demand){
         q->bypass+=dt/(dt+BYPASS_T)*(o-q->bypass);double f=flow(s->bypass*q->bypass,from->p,from->T,to->p,to->T,1.4);move(e,from,to,f,from->T);}}
     q->ang+=q->w*dt/(2*PI);if(q->ang>=1)q->ang-=(double)(long)q->ang;}
   /* throttle */
-  {const Node*x=ND(c->thrFrom),*y=ND(c->thrTo);double f=flow(Ath,x->p,x->T,y->p,y->T,1.4);move(e,x,y,f,x->T);e->mdotIn=f;}
+  {const Node*x=ND(c->thrFrom),*y=ND(c->thrTo);double d=x->p-y->p,T=d>0?x->T:y->T,f=flow_end(flow(Ath,x->p,x->T,y->p,y->T,1.4),d,1.4*RG*T*((x->v?1/x->v->V:0)+(y->v?1/y->v->V:0)),e->dt);move(e,x,y,f,x->T);e->mdotIn=f;}
   /* relief valve: the pressure behind the throttle holds it shut, so it opens when the driver lets go under boost */
   a->mdotRelief=a->jetRelief=0;
   if(c->relief!=RV_NONE&&c->thrFrom>0){const Node*x=ND(c->thrFrom),*air=ND(NODE_AIR);double o=x->p>PATM?clampd((x->p-ND(NODE_PLENUM)->p-c->reliefDp)/(0.2*c->reliefDp),0,1):0;

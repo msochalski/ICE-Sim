@@ -2,13 +2,14 @@
 import { Mixer } from "./mixer.ts";
 import { NLAY } from "../sim/core.ts";
 import { RING, ringRead } from "./ring.ts";
+const READY = 1536; // frames, 32 ms. The first sound waits until there is a reserve
 export class Player {
   readonly mixer: Mixer; underruns = 0; started = false;
   private lay = Array.from({ length: NLAY }, () => new Float32Array(1024)); private last = new Float32Array(NLAY); private gain = 0;
   constructor(fs: number) { this.mixer = new Mixer(fs); }
   /** Plays n frames, returns how many were taken from the ring. During a gap the last value fades out, and the sound fades back in afterwards. */
   play(data: Float32Array, read: number, available: number, L: Float32Array, R: Float32Array): number {
-    const n = L.length, take = Math.min(n, Math.max(0, available));
+    if (!this.started && available < READY) available = 0; const n = L.length, take = Math.min(n, Math.max(0, available));
     if (take > 0) { ringRead(data, read, this.lay, take); this.started = true; }
     if (this.started && take < n) this.underruns++;
     for (let l = 0; l < NLAY; l++) {

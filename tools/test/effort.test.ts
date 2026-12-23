@@ -1,0 +1,6 @@
+import { test } from "node:test"; import assert from "node:assert/strict"; import { effort, Forecast } from "../../sim/effort.ts"; import { newCore } from "../lib.ts"; import { PRESETS } from "../../presets/index.ts";
+test("the load of a heavy engine is known from a light one", async () => {
+  const c = await newCore(), get = (id: string) => PRESETS.find(p => p.id === id)!, time = (id: string, level: number) => { c.load(get(id), 48000, level); c.control("mode", 2); c.setSpeed(4000); c.control("target", 4000); c.control("ignition", 1); c.control("pedal", 1); for (let i = 0; i < 60; i++) c.render(512); let best = 1e9; for (let r = 0; r < 25; r++) { const t = performance.now(); for (let i = 0; i < 6; i++) c.render(512); best = Math.min(best, performance.now() - t); } return best / (6 * 512 / 48); };
+  time("i4_b48_20i", 0); const f = new Forecast(); c.load(get("i4_b48_20i"), 48000, 0); f.learn(time("i4_b48_20i", 0), effort(get("i4_b48_20i"), 0, c.cells));
+  for (const [id, level] of [["v12_s70", 0], ["v8_cross_ls3", 0], ["v12_s70", -1], ["i2_cp2", 0], ["t1_rotax_max", 0], ["v10_s85", 1]] as const) { const real = time(id, level), told = f.load(effort(get(id), level, c.cells)); console.log(id, level, `expected ${(told * 100).toFixed(1)}%, measured ${(real * 100).toFixed(1)}%`); assert.ok(told > real * 0.6 && told < real * 1.9, `${id} ${level}`); }
+});

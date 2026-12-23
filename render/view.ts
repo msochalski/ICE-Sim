@@ -28,6 +28,8 @@ export class EngineView {
     canvas.addEventListener("pointerdown", () => { o.enableZoom = true; }); canvas.addEventListener("pointerleave", () => { o.enableZoom = false; }); // the wheel scrolls the page until the engine has been touched
     canvas.addEventListener("webglcontextrestored", () => { this.dirty = true; });
   }
+  /** What draws the picture, as far as the browser tells. */
+  get chip(): string { const g = this.r.getContext(), x = g.getExtension("WEBGL_debug_renderer_info"); return String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); }
   setEngine(p: EnginePreset, keepCamera = false) {
     if (this.engine) { this.scene.remove(this.engine.root); this.engine.dispose(); }
     const made = this.engine = p.kind === "wankel" ? new Rotary3D(p) : p.kind === "piston2" ? new TwoStroke3D(p) : new Engine3D(p); this.heavy = keepCamera; /* while a size is being dragged the new engine has to appear quickly */ if (!keepCamera) lighten(made.root); made.setHousing(this.housing); made.setPipes(this.pipesOn); this.scene.add(made.root); if (!keepCamera) this.look("engine"); this.dirty = true; this.madeAt = performance.now();

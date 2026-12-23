@@ -21,6 +21,10 @@ INL double flow(double CdA,double pa,double Ta,double pb,double Tb,double g){
   double d=pa-pb,ad=m_abs(d),s=ad<DP_LIN?m_sqrt(ad*(1/DP_LIN)):1;
   return d>=0?s*nozzle(CdA,pa,Ta,pb,g):-s*nozzle(CdA,pb,Tb,pa,g);}
 
+/* The same flow f, driven by the pressure difference d, but with the difference that is left at the end of the step. dpdm = how fast d shrinks per kg moved [Pa/kg].
+ * With f^2 = S*d and d_end = d - f*dt*dpdm this is a quadratic equation. A wide opening into a small volume would otherwise move too much in one step and then back again, a loud tone at half the step rate. */
+INL double flow_end(double f,double d,double dpdm,double dt){double ad=m_abs(d);if(ad<1e-9)return f;double q=m_abs(f)*dpdm*dt/(2*ad);return f*(m_sqrt(1+q*q)-q);}
+
 #define VALVE_CD    0.66      /* -  discharge coefficient on geometric area [T] */
 #define CURTAIN_K   0.95      /* -  usable part of the curtain area */
 #define THROAT_K    0.82      /* -  usable part of the valve head area */

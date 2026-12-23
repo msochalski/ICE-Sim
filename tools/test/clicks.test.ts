@@ -3,10 +3,10 @@ import test from "node:test"; import assert from "node:assert/strict";
 import { newCore, preset } from "../lib.ts"; import { Mixer, DEFAULT_MIX, type MixSettings } from "../../audio/mixer.ts"; import { Player } from "../../audio/player.ts"; import { RING, ringWrite } from "../../audio/ring.ts"; import { ALL_KNOBS, STEPS, factorOf } from "../../audio/tuning.ts"; import { NLAY, type Core } from "../../sim/core.ts";
 const B = 128, FS = 48000;
 class Rig { // the same chain as the app: core, ring, player with mixer
-  c!: Core; player = new Player(FS); data = new Float32Array(RING * NLAY); w = 0; out: number[] = []; pend: (() => void) | null = null; L = new Float32Array(B); R = new Float32Array(B);
-  static async make(id: string) { const r = new Rig(); r.c = await newCore(); r.c.load(preset(id), FS); r.c.fadeTo(1); return r; }
+  c!: Core; player = new Player(FS); data = new Float32Array(RING * NLAY); w = 0; r = 0; out: number[] = []; pend: (() => void) | null = null; L = new Float32Array(B); R = new Float32Array(B);
+  static async make(id: string) { const r = new Rig(); r.c = await newCore(); r.c.load(preset(id), FS); r.c.fadeTo(1); for (; r.w < 1920; r.w += B) { r.c.render(B); ringWrite(r.data, r.w, r.c.layers, B); } return r; } // the reserve that the page keeps too
   run(s: number, gap = false) { for (let i = 0; i < s * FS; i += B) { if (!gap) { this.c.render(B); ringWrite(this.data, this.w, this.c.layers, B); this.w += B; if (this.pend && this.c.fade === 0) { this.pend(); this.pend = null; } }
-    this.player.play(this.data, this.w - (gap ? 0 : B), gap ? 0 : B, this.L, this.R); this.out.push(...this.L); } }
+    this.r += this.player.play(this.data, this.r, gap ? 0 : this.w - this.r, this.L, this.R); this.out.push(...this.L); } }
   swap(id: string) { this.pend = () => { this.c.control("ignition", 0); this.c.load(preset(id), FS); this.c.fadeTo(1); }; this.c.fadeTo(0); }
   start() { this.c.control("ignition", 1); this.c.control("starter", 1); }
   mix(m: Partial<MixSettings>) { this.player.mixer.set({ ...DEFAULT_MIX, ...m }); }
@@ -18,7 +18,7 @@ function high(x: number[], a: number, b: number) { const w = 2 * Math.PI * 4000 
 for (const id of ["i4_f20c", "v8_cross_ls3", "i4_diesel", "i4_b48_30i", "r2_renesis", "t1_rotax_max"]) test(`${id}: events do not click`, async t => {
   const r = await Rig.make(id), marks: [string, number][] = [], now = () => r.out.length / FS, mark = (n: string) => marks.push([n, now()]);
   r.run(0.3); const quiet = r.out.reduce((q, v) => Math.max(q, Math.abs(v)), 0); t.diagnostic(`peak before the start ${quiet.toExponential(1)}`); assert.ok(quiet < 1e-3, `not silent before the start: ${quiet}`);
-  mark("starter"); r.start(); r.run(3); r.c.control("pedal", 0.6); r.run(1.2); const a = now(); r.run(0.5); const normal = step(r.out, a, now());
+  mark("starter"); r.start(); r.run(3); r.c.control("pedal", 0.6); r.run(1.2); const a = now(); r.run(0.5); const normal = step(r.out, a, now()); assert.ok(normal > 1e-4, "nothing can be heard");
   mark("listener"); r.mix({ listener: "bay" }); r.run(0.4); mark("room"); r.mix({ listener: "bay", surroundings: "garage" }); r.run(0.4); r.mix({}); r.run(0.4);
   mark("gap in the sound"); r.run(0.02, true); mark("after the gap"); r.run(0.4);
   mark("engine change at speed"); r.swap("v8_flat_voodoo"); r.run(0.5); r.start(); r.run(2); mark("key off"); r.c.control("ignition", 0); r.run(4.5);

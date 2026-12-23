@@ -121,7 +121,7 @@ void engine_step(Engine*e){
   if(shaft)air_step(e,Ath,demand);
   else{                                                        /* no compressor, or a set pressure in front of the throttle like engine_ref.c */
     e->boost=c->boost>0?cfg_boost(c,engine_rpm(e)):0;e->psrc=PATM*(1+e->boost);
-    double pp=vol_p(pl),Tp=vol_T(pl),mt=flow(Ath,e->psrc,c->Tint,pp,Tp,1.4);
+    double pp=vol_p(pl),Tp=vol_T(pl),mt=flow_end(flow(Ath,e->psrc,c->Tint,pp,Tp,1.4),e->psrc-pp,pl->g*RG*c->Tint/pl->V,dt);
     pl->dm+=mt;pl->dE+=mt*1004.5*(mt>0?c->Tint:Tp);pl->dY+=mt>0?0:mt*pl->Y/pl->m;e->mdotIn=mt;t->massIn+=mt*dt;}
   /* pipe ends at volumes and in the open */
   pipe_volumes(N,e->nend,e->vend,e->v);

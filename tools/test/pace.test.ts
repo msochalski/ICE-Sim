@@ -6,6 +6,7 @@ test("a fast device keeps full quality", () => { const p = new Pacer(); assert.o
 test("a slow device reaches 60 pictures a second with fewer blur samples first", () => { const p = new Pacer(); assert.ok(run(p, 60, cost(3, 1, 3.5)) > 55); assert.equal(STEPS[p.at].pixels, 1); assert.ok(STEPS[p.at].samples < 8); });
 test("a very slow device also gives up pixels", () => { const p = new Pacer(); assert.ok(run(p, 60, cost(4, 2, 16)) > 55); assert.ok(STEPS[p.at].pixels < 1); });
 test("a screen that stands at 30 pictures a second keeps its quality", () => { const p = new Pacer(); run(p, 30, () => 2, 30); assert.equal(p.at, 0); });
+test("a device that is slow whatever is drawn stays at the lightest picture", () => { const p = new Pacer(); run(p, 60, () => 230); assert.equal(p.at, STEPS.length - 1); });
 test("quality comes back when there is time again, and does not swing", () => {
   const p = new Pacer(); run(p, 10, cost(4, 2, 16)); const low = p.at; assert.ok(low > 3); run(p, 60, cost(2, 0.3, 0.5)); assert.equal(p.at, 0);
   const q = new Pacer(), slow = cost(3, 1, 3.5); run(q, 60, slow); let changes = 0, last = q.at; for (let i = 0; i < 120; i++) { run(q, 1, slow); if (q.at !== last) changes++; last = q.at; } assert.ok(changes <= 6, `${changes} changes in two minutes`);

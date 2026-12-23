@@ -2,6 +2,7 @@ import { GROUPS, PRESETS } from "../presets/index.ts";
 import type { EnginePreset } from "../presets/schema.ts";
 import { Library, isOwn } from "./library.ts";
 import { Builder } from "./builder.ts";
+import { DeviceTest } from "./device.ts";
 import { Recorder } from "./record.ts";
 import { chambers, turnsPerCycle } from "../presets/chambers.ts";
 import { SimClient } from "../sim/client.ts";
@@ -36,6 +37,7 @@ function change(p: EnginePreset, big: boolean) {
   sim.change(p); show(big ? "parts" : "sizes");
 }
 const recorder = new Recorder(sim, () => control.settings, () => sim.start());
+const device = new DeviceTest(sim, drive, { find: id => library.find(id), open: p => { open(p); menu.value = p.id; }, free: () => { drive.free(); setPedal(0); }, view: () => stage.view, wanted: () => +quality.value });
 const builder = new Builder(library, { menu: fillMenu, open: p => { open(p); menu.value = p.id; }, change });
 sim.onFailed = back => { preset = back; menu.value = back.id; show(); builder.failed(back); };
 function open(p: EnginePreset) { preset = p; library.last = p.id; wanted = false; if (!latch.checked) setPedal(0); sim.load(p); show(); builder.engine(p); }
@@ -94,7 +96,7 @@ $("variation").onchange = () => sim.control("variation", +$("variation").checked
 
 fillMenu(); show(); builder.engine(preset); sendMix(); let tick = 0;
 function frame(now = performance.now()) {
-  sim.update(); stage.frame(now); measure.frame(now, stage.table, stage.shownAngle); boost.frame(now); control.frame(now); const state = sim.state;
+  sim.update(); stage.frame(now); measure.frame(now, stage.table, stage.shownAngle); boost.frame(now); control.frame(now); device.frame(now); const state = sim.state;
   dial.set(v("rpm"), Math.max(0, Math.round((v("state") === 3 ? v("cycleRpm") : v("rpm")) / 10) * 10), v("cut") === 1 && state === "Running" ? "Rev limiter" : state);
   spec.draw(sim.analyser, v("rpm"), chambers(preset).length * 2 / turnsPerCycle(preset), now);
   if (tick++ % 8 === 0) {
@@ -106,4 +108,4 @@ function frame(now = performance.now()) {
   requestAnimationFrame(frame);
 }
 frame();
-Object.assign(globalThis, { sim, stage, measure, dyno, boost, control, builder, library, recorder, spec, dial }); // for automated browser tests
+Object.assign(globalThis, { sim, stage, measure, dyno, boost, control, builder, library, recorder, spec, dial, device }); // for automated browser tests
