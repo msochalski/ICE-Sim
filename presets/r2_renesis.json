@@ -8,8 +8,8 @@
   "eccentricity": 0.015,
   "radius": 0.105,
   "width": 0.08,
-  "apexGap": 2.981e-7,
-  "heat": 0.9345,
+  "apexGap": 2.5e-7,
+  "heat": 1,
   "burned": 0.97,
   "ports": [
    {
@@ -17,7 +17,7 @@
     "side": "intake",
     "opens": 3,
     "closes": 65,
-    "area": 0.0004819,
+    "area": 0.0004612,
     "ramp": 60
    },
    {
@@ -25,7 +25,7 @@
     "side": "intake",
     "opens": 12,
     "closes": 36,
-    "area": 0.0006133,
+    "area": 0.000587,
     "ramp": 60,
     "onRpm": 3750
    },
@@ -34,7 +34,7 @@
     "side": "intake",
     "opens": 38,
     "closes": 80,
-    "area": 0.0004928,
+    "area": 0.0004717,
     "ramp": 50,
     "onRpm": 6250
    },
@@ -43,7 +43,7 @@
     "side": "exhaust",
     "opens": 50,
     "closes": 3,
-    "area": 0.0009211,
+    "area": 0.0012,
     "ramp": 60
    }
   ]
@@ -61,7 +61,7 @@
    "firingAngle": 0,
    "bankIndex": 0,
    "axial": 0,
-   "headerLength": 0.3645,
+   "headerLength": 0.25,
    "collector": "col0"
   },
   {
@@ -69,11 +69,11 @@
    "firingAngle": 180,
    "bankIndex": 0,
    "axial": 1,
-   "headerLength": 0.3645,
+   "headerLength": 0.25,
    "collector": "col0"
   }
  ],
- "headerDiameter": 0.04594,
+ "headerDiameter": 0.04864,
  "valves": {
   "intake": {
    "count": 3,
@@ -97,8 +97,8 @@
   "floatRpm": 10340
  },
  "intake": {
-  "runnerLength": 0.3352,
-  "runnerDiameter": 0.04502,
+  "runnerLength": 0.3164,
+  "runnerDiameter": 0.044,
   "plenumVolume": 0.004,
   "throttleDiameter": 0.075,
   "noiseShare": 0.3,
@@ -187,9 +187,28 @@
  },
  "combustion": {
   "ca50": 30,
-  "burnBase": 75.07,
+  "burnBase": 70,
   "burnPerKrpm": 3,
-  "holdOut": 1.7, "later": [[1500,14],[2140,9],[2780,3],[3420,0]], "variation": 1
+  "holdOut": 1.63,
+  "later": [
+   [
+    1500,
+    14
+   ],
+   [
+    2140,
+    9
+   ],
+   [
+    2780,
+    3
+   ],
+   [
+    3420,
+    0
+   ]
+  ],
+  "later": [[1500,14],[2140,8],[2780,3],[3420,0]], "variation": 1
  },
  "limits": {
   "idle": 800,
@@ -199,7 +218,7 @@
  },
  "inertia": 0.11,
  "reciprocatingMass": 0,
- "frictionScale": 0.42,
+ "frictionScale": 0.47,
  "wallTemp": 450,
  "ringLeakArea": 0,
  "starter": {

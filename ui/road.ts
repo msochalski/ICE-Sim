@@ -24,6 +24,6 @@ export class Road {
   frame() {
     if (!this.on) return; const v = (k: "gear" | "to100" | "speed" | "fuelRate") => this.sim.get(k), g = this.gear(), auto = $("gearAuto").checked, kmh = v("speed") * 3.6, t = v("to100");
     put("carSpeed", this.speed); put("carGear", g ? String(g) : "N"); put("carWish", !auto && g !== this.asked ? `${this.asked || "N"} goes in when the car is slow enough` : ""); put("carSprint", t ? `${t.toFixed(1)} s` : "\u2013");
-    const density = this.p.ignition === "ci" ? 0.835 : 0.745 /* kg per litre */; put("carUse", kmh > 5 ? `${Math.min(99, v("fuelRate") * 3600 / density / kmh * 100).toFixed(1)}` : "\u2013");
+    const density = this.p.ignition === "ci" ? 0.835 : 0.745 /* kg per litre */, use = v("fuelRate") * 3600 / density / kmh * 100; put("carUse", kmh > 5 ? use < 99 ? use.toFixed(1) : "99+" : "\u2013");
   }
 }
