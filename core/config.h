@@ -12,7 +12,9 @@
 #define MAXCH   2             /* volumes between the air filter and the plenum: charge pipes and intercooler */
 #define MAXSTAGE 3            /* compressors of any kind */
 #define CFG_MAGIC   1129466181.0
-#define CFG_VERSION 6.0
+#define CFG_VERSION 7.0
+#define MAXNECK 2             /* side resonators */
+#define MAXTAP  2             /* places in the middle of an exhaust pipe where parts hang on its side. They count as volumes after the real ones */
 #define MAXPORT 8            /* ports of a rotary engine */
 #define MAXGEAR 12
 #define MAXSEC  8             /* cones and tubes of one expansion chamber */
@@ -23,7 +25,9 @@ enum{KIND_FOUR=0,KIND_ROTARY=1,KIND_TWO=2};
 /* A port of a rotary engine: opens and closes at a chamber angle [deg, 0 = firing TDC, 720 per cycle], effective area fully open [m2], angle it needs to open, and the engine speed
  * above which its valve lets gas through (0 = always) */
 typedef struct{int exhaust;double open,close,area,ramp,onRpm;}PortCfg;
-typedef struct{int from,fromIx,to,toIx;double L,D,g,Tw,T0,y0,cell;}ExPipeCfg;  /* cell = cell size relative to the engine's */
+/* cell = cell size relative to the engine's, wool = damping of an absorptive muffler m2/s, valve = 1: the exhaust valve sits at its left end */
+typedef struct{int from,fromIx,to,toIx;double L,D,g,Tw,T0,y0,cell,wool;int valve;}ExPipeCfg;
+typedef struct{int a,b;double A,L;}NeckCfg;                    /* a side resonator: exhaust volume b hangs on volume a by a short neck, area m2 and length m with end corrections */
 typedef struct{double V,g,T0,y0;}VolCfg;
 /* A turbine between exhaust volumes a and b. CdA and Tratio are only for the bench with fixed boost, where turbine and open wastegate are one
  * nozzle. area = the turbine as a nozzle, areaMin = with closed vanes (equal to area without vanes), gate = fully open wastegate [m2, Cd included] */
@@ -49,6 +53,8 @@ typedef struct{
   int ni,ne;double Di,De;CamCfg cam[2];double switchRpm;       /* cam[1] is used below switchRpm (0 = single profile) */
   double Lin,Din,Vpl,Dthr,intakeGain;                          /* runner, plenum, throttle; intakeGain = share of intake noise that leaves the airbox */
   int nvol,npipe,nori,nout;VolCfg vol[MAXVOL];ExPipeCfg pipe[MAXEXP];OrificeCfg ori[MAXORI];
+  int ntap,tapPipe[MAXTAP];double tapAt[MAXTAP];               /* which pipe, and where on it 0..1 */
+  int nneck;NeckCfg neck[MAXNECK];double flapRpm;int hasFlap;              /* the exhaust valve opens above this speed or at much throttle */
   double boost,Tint;                                           /* highest boost, bar gauge/1; charge temperature K on the bench with fixed boost */
   int nboost;double boostRpm[MAXBOOST],boostBar[MAXBOOST];     /* full load boost over speed, straight lines between points: what the boost control aims for */
   int nch,nstage,thrFrom,thrTo;double Vch[MAXCH];StageCfg st[MAXSTAGE];

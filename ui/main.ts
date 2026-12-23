@@ -37,12 +37,14 @@ function change(p: EnginePreset, big: boolean) {
   const bare = (q: EnginePreset) => JSON.stringify({ ...q, name: "" }), named = bare(p) === bare(preset); preset = p; if (named) { sim.preset = p; dyno.engine(p); return; }
   sim.change(p); show(big ? "parts" : "sizes");
 }
-const recorder = new Recorder(sim, () => control.settings, () => sim.start());
+const recorder = new Recorder(sim, () => ({ ...control.settings, ...flapNow() }), () => sim.start());
 const device = new DeviceTest(sim, drive, { find: id => library.find(id), open: p => { open(p); menu.value = p.id; }, free: () => { drive.free(); setPedal(0); }, view: () => stage.view, wanted: () => +quality.value });
 const builder = new Builder(library, { menu: fillMenu, open: p => { open(p); menu.value = p.id; }, change });
 sim.onFailed = back => { preset = back; menu.value = back.id; show(); builder.failed(back); };
 function open(p: EnginePreset) { preset = p; library.last = p.id; wanted = false; if (!latch.checked) setPedal(0); sim.load(p); show(); builder.engine(p); }
+const flapNow = () => (preset.exhaustParts?.valve ? { flap: +$<HTMLSelectElement>("flap").value } : {});
 function show(kept: "" | "sizes" | "parts" = "") {
+  $<HTMLElement>("flapBox").hidden = !preset.exhaustParts?.valve; if (!kept) $<HTMLSelectElement>("flap").value = "0";
   stage.engine(preset, kept === "sizes"); measure.engine(preset); dyno.engine(preset); boost.engine(preset); control.engine(preset, !!kept);
   tuning.engine(preset); road.engine(preset, !!kept);
   $<HTMLElement>("about").textContent = `${preset.description ? `${isOwn(preset.id) ? "Built from: " : ""}${preset.description}.` : ""}${preset.kind === "wankel" ? " The picture pulls the rotors apart along the shaft, so you can see all of them." : ""}`; dial.scale(preset.limits.redline, preset.limits.limiterRpm);
@@ -56,7 +58,7 @@ let wanted = false, starting = false;
 async function ignition(go: boolean) {
   if (go) {
     if (starting) return; starting = true; start.disabled = true;
-    try { await sim.start(); sim.control("variation", +$("variation").checked); sim.control("mode", +mode()); setPedal(+pedal.value); setTarget(); boost.sendRelief(); control.send(); road.send(); if (+quality.value) sim.quality(+quality.value); sim.control("ignition", 1); sim.control("starter", 1); wanted = true; }
+    try { await sim.start(); sim.control("variation", +$("variation").checked); sim.control("mode", +mode()); setPedal(+pedal.value); setTarget(); boost.sendRelief(); control.send(); road.send(); sim.settings(flapNow()); if (+quality.value) sim.quality(+quality.value); sim.control("ignition", 1); sim.control("starter", 1); wanted = true; }
     catch (e) { message(`The sound could not start: ${(e as Error).message}`); start.disabled = false; }
     starting = false;
   } else { sim.control("starter", 0); sim.control("ignition", 0); wanted = false; }
@@ -97,6 +99,7 @@ target.oninput = setTarget;
 const LEVELS = ["volume", "exhaust", "intake", "mechanical", "turbo"] as const;
 const sendMix = () => { const m: Partial<MixSettings> = { listener: $<HTMLSelectElement>("listener").value as MixSettings["listener"], surroundings: $<HTMLSelectElement>("surroundings").value as MixSettings["surroundings"], smallSpeakers: $("small").checked }; for (const k of LEVELS) m[k] = +$(k).value / 100; sim.setMix(m); roadside(); };
 function roadside() { $<HTMLElement>("listenerNote").hidden = $<HTMLSelectElement>("listener").value !== "roadside" || mode() === "3"; }
+$<HTMLSelectElement>("flap").onchange = () => sim.settings(flapNow());
 for (const id of [...LEVELS, "listener", "surroundings", "small"]) $(id).addEventListener("input", sendMix);
 $("variation").onchange = () => sim.control("variation", +$("variation").checked); quality.onchange = () => { if (sim.ready) sim.quality(+quality.value); };
 

@@ -15,7 +15,8 @@ export const SNAP = ["rpm", "cycleRpm", "torque", "power", "imep", "pmep", "fmep
   // share of the fuel that leaves unburned, flames at the tailpipes 0..1, cycles that did not fire, 1 = pops 2 = anti-lag
   "knockIndex", "knocks", "knockRetard", "knockForce", "coolant", "oil", "metal", "cold", "trim", "lambdaControl", "afterburn", "unburned", "flame", "flame2", "misfires", "stunt",
   // the car: m/s, gear (0 = neutral), clutch 0 open..1 closed, m since it moved off, m/s2, s since then, s to 100 km/h (0 = not reached)
-  "speed", "gear", "clutch", "travel", "pull", "runTime", "to100", "cylP0"] as const;
+  "speed", "gear", "clutch", "travel", "pull", "runTime", "to100",
+  "flap" /* exhaust valve, 0 shut..1 open */, "cylP0"] as const;
 export type SnapKey = typeof SNAP[number];
 export const SNAP_SIZE = SNAP.length - 1 + 16;
 /** Layout of the cycle table in core/api.c. Cylinder rows are 1 degree apart, pipe rows 8 degrees. */
@@ -23,7 +24,7 @@ export const TAB = { fields: 6, p: 0, T: 1, burn: 2, burned: 3, flowIn: 4, flowE
 /** cyl[(deg * nc + cylinder) * TAB.fields + field], pipe[row * cells + cell], vol[row * nv + volume] with volume 0 = plenum. Row = global crank angle. */
 export interface CycleTable { nc: number; cells: number; nv: number; cyl: Float32Array; pipe: Float32Array; vol: Float32Array; start: number[]; count: number[]; /** two-stroke: rows of the crankcase, with p, T, reed opening as burn, exhaust valve as burned, flow through the reed as flowIn */ under?: Float32Array }
 export const CTRL = { ignition: 0, starter: 1, mode: 2, variation: 3, pedal: 4, target: 5, managed: 6, relief: 7, fixedBoost: 8, quick: 9,
-  knock: 10, limiter: 11, pops: 12, antilag: 13, advance: 14, launch: 15, warmRate: 16, temperature: 17, octane: 18, lhv: 19, stoich: 20, latent: 21, metal: 22, pilot: 23, gear: 24, autoShift: 25, brake: 26, slope: 27 } as const;
+  knock: 10, limiter: 11, pops: 12, antilag: 13, advance: 14, launch: 15, warmRate: 16, temperature: 17, octane: 18, lhv: 19, stoich: 20, latent: 21, metal: 22, pilot: 23, gear: 24, autoShift: 25, brake: 26, slope: 27, flap: 28 } as const;
 export type CtrlKey = keyof typeof CTRL;
 export type Settings = Partial<Record<CtrlKey, number>>;
 export const STATE = ["Off", "Running down", "Cranking", "Running", "Stalled"];

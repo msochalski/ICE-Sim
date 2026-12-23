@@ -9,7 +9,7 @@ int net_add(PipeNet*N,double L,double D,double dxT,double g,double Tw,double T0,
   int n=(int)(L/dxT+0.5),most=(int)(L/(FASTEST*N->dt));if(n<4)n=4;if(n>most)n=most;if(n<2)n=2;   /* no wave may cross more than one cell in a step */
   int s=N->nc?N->nc+1:0;                                       /* leave one gap cell */
   if(N->np>=MAXPIPE||s+n+CELL_PAD>=MAXCELL)return -1;
-  Pipe*p=&N->p[N->np];p->s=s;p->n=n;p->L=L;p->D=D;p->A=p->Ae[0]=p->Ae[1]=PI*D*D/4;p->dx=L/n;p->g=g;
+  Pipe*p=&N->p[N->np];p->s=s;p->n=n;p->L=L;p->D=D;p->A=p->Ae[0]=p->Ae[1]=PI*D*D/4;p->dx=L/n;p->g=g;p->open=1;p->wool=0;
   double dt=N->dt,cp=g*RG/(g-1);
   for(int i=s;i<=s+n+CELL_PAD;i++){                            /* the gap cell after this pipe, and a few more that fill up the last groups of four */
     int in=i<s+n;
@@ -93,6 +93,13 @@ INL void step(PipeNet*restrict N,const int tap){
     vstore(N->r+i,R);vstore(N->m+i,M*(one-f+f*f));vstore(N->Y+i,Y0+K*dY+tiny);
     vstore(N->E+i,e+vload(N->kh+i)*R*(au+vset(8))*(vload(N->Tw+i)-T));}   /* the kinetic energy lost to friction stays as heat */
 }
+/* The wool evens out differences in gas speed between neighbouring cells, like a very thick gas would. A wave loses nu k^2/2 of its amplitude per second. Solved implicitly, so it is stable
+ * for any strength. Momentum is kept, and the energy the wave loses becomes heat, because the total energy of the cell stays. */
+void pipe_wool(PipeNet*N,int ip){
+  const Pipe*p=&N->p[ip];if(!(p->wool>0))return;const int n=p->n,s=p->s;const double q=p->wool*N->dt/(p->dx*p->dx);double c[MAXCELL/2],d[MAXCELL/2];if(n>MAXCELL/2)return;
+  for(int i=0;i<n;i++){const double r=N->r[s+i],a=i?q*0.5*(r+N->r[s+i-1]):0,b=i<n-1?q*0.5*(r+N->r[s+i+1]):0,den=r+a+b-(i?a*c[i-1]:0);c[i]=b/den;d[i]=(N->m[s+i]+(i?a*d[i-1]:0))/den;}
+  double u=0;for(int i=n-1;i>=0;i--){u=d[i]+(i<n-1?c[i]*u:0);N->m[s+i]=(real)(u*N->r[s+i]);}
+}
 void net_step(PipeNet*N){if(N->tapered)step(N,1);else step(N,0);}
 
 /* Velocities below are positive OUT of the pipe. Outgoing wave: p* + rho c v* = J.
@@ -129,6 +136,18 @@ double net_mass(const PipeNet*N){double M=0;for(int j=0;j<N->np;j++){const Pipe*
 
 void vol_init(Vol*v,double V,double g,double T,double y,double p){v->V=V;v->g=g;v->m=p*V/RG/T;v->E=p*V/(g-1);v->Y=y*v->m;v->X=0;v->dm=v->dE=v->dY=v->dX=0;}
 void vol_step(Vol*v,double dt){v->m=dmax(v->m+dt*v->dm,1e-7);v->E=dmax(v->E+dt*v->dE,1);v->Y=clampd(v->Y+dt*v->dY,0,v->m);v->X=clampd(v->X+dt*v->dX,0,v->m-v->Y);v->dm=v->dE=v->dY=v->dX=0;}
+void tap_read(const PipeNet*N,int ip,int cell,Vol*v){
+  const Pipe*p=&N->p[ip];const int i=p->s+cell;const double V=N->ca[i]*p->dx,r=N->r[i],u=N->m[i]/r;v->V=V;v->g=p->g;v->m=r*V;v->E=dmax(500/(p->g-1),N->E[i]-0.5*r*u*u)*V;v->Y=N->Y[i]*V;v->X=N->X[i]*V;v->dm=v->dE=v->dY=v->dX=0;}
+/* gas that leaves takes its speed along, gas that enters from the side has none in the direction of the pipe */
+void tap_write(PipeNet*N,int ip,int cell,Vol*v){
+  const Pipe*p=&N->p[ip];const int i=p->s+cell;const double k=N->dt/v->V,u=N->m[i]/N->r[i],out=dmin(0,v->dm);
+  N->r[i]=(real)dmax(0.02,N->r[i]+k*v->dm);N->m[i]+=(real)(k*out*u);N->E[i]+=(real)(k*(v->dE+0.5*u*u*out));N->Y[i]+=(real)(k*v->dY);N->X[i]+=(real)(k*v->dX);}
+/* The gas in the neck of a side resonator is a mass that swings on the spring of the gas in the volume behind it. Spec 7.5: f = c/(2 pi) sqrt(A/(V L)) */
+#define NECK_LOSS 1.5         /* -  dynamic pressures lost when gas enters and leaves the neck */
+void neck_step(Vol*a,Vol*b,double A,double L,double*flow,double dt){
+  double f=*flow;const Vol*s=f>0?a:b;f=(f+dt*A/L*(vol_p(a)-vol_p(b)))/(1+dt*NECK_LOSS/2*m_abs(f)*s->V/(s->m*A*L));
+  *flow=f=clampd(f,-0.2*b->m/dt,0.2*a->m/dt);s=f>0?a:b;const double h=f*s->g*RG/(s->g-1)*vol_T(s),y=f*s->Y/s->m,x=f*s->X/s->m;
+  a->dm-=f;a->dE-=h;a->dY-=y;a->dX-=x;b->dm+=f;b->dE+=h;b->dY+=y;b->dX+=x;}
 /* the same boundary as pipe_reservoir */
 void pipe_volumes(PipeNet*N,int n,const VolEnd*q,Vol*vol){
   real vp[MAXVOL_ENDS],vt[MAXVOL_ENDS],vy[MAXVOL_ENDS];int last=0;for(int k=0;k<n;k++)if(q[k].vol>last)last=q[k].vol;
@@ -151,5 +170,8 @@ void pipe_volumes(PipeNet*N,int n,const VolEnd*q,Vol*vol){
       ps=vsel(out,ps,pi);rs=vsel(out,rs,pi/(RT*e));vs=vsel(out,vs,-V);ys=vsel(out,ys,vload(a[8]));}
     real f[4][4];const vec m=rs*vs;vstore(f[0],m);vstore(f[1],m*vs+ps);vstore(f[2],vs*(g*gi*ps+half*m*vs));vstore(f[3],m*ys);
     for(int j=0;j<4&&k+j<n;j++){const VolEnd*o=&q[k+j];Pipe*p=&N->p[o->pipe];Vol*w=&vol[o->vol];double*F=p->f[o->end],s=o->end?1:-1,A=p->Ae[o->end],m=f[0][j],x=m*(m>0?N->X[end_cell(p,o->end)]/N->r[end_cell(p,o->end)]:w->X/w->m);
-      F[0]=s*m;F[1]=f[1][j];F[2]=s*f[2][j];F[3]=s*f[3][j];F[4]=s*x;w->dm+=A*m;w->dE+=A*f[2][j];w->dY+=A*f[3][j];w->dX+=A*x;}}
+      F[0]=s*m;F[1]=f[1][j];F[2]=s*f[2][j];F[3]=s*f[3][j];F[4]=s*x;double o1=1;
+      if(p->open<1&&!o->end){o1=p->open;double q[4];pipe_prim(N,end_cell(p,0),q);const double wall=q[2]-m_sqrt(p->g*q[2]*q[0])*q[1];   /* a valve that is partly open: part of the end is a wall */
+        F[0]*=o1;F[2]*=o1;F[3]*=o1;F[4]*=o1;F[1]=o1*F[1]+(1-o1)*dmax(2000,wall);}
+      w->dm+=o1*A*m;w->dE+=o1*A*f[2][j];w->dY+=o1*A*f[3][j];w->dX+=o1*A*x;}}
 }

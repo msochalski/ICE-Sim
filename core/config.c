@@ -13,7 +13,9 @@ int cfg_parse(Cfg*c,const double*x,int n){
   c->Lin=NX;c->Din=NX;c->Vpl=NX;c->Dthr=NX;c->intakeGain=NX;
   c->nvol=NI;if(c->nvol>MAXVOL-1)return 4;for(int i=0;i<c->nvol;i++){VolCfg*v=&c->vol[i];v->V=NX;v->g=NX;v->T0=NX;v->y0=NX;}
   c->npipe=NI;if(c->npipe>MAXEXP)return 5;
-  for(int i=0;i<c->npipe;i++){ExPipeCfg*p=&c->pipe[i];p->from=NI;p->fromIx=NI;p->to=NI;p->toIx=NI;p->L=NX;p->D=NX;p->g=NX;p->Tw=NX;p->T0=NX;p->y0=NX;p->cell=NX;}
+  for(int i=0;i<c->npipe;i++){ExPipeCfg*p=&c->pipe[i];p->from=NI;p->fromIx=NI;p->to=NI;p->toIx=NI;p->L=NX;p->D=NX;p->g=NX;p->Tw=NX;p->T0=NX;p->y0=NX;p->cell=NX;p->wool=NX;p->valve=NI;}
+  c->ntap=NI;if(c->ntap>MAXTAP||c->nvol+c->ntap>MAXVOL-1)return 20;for(int i=0;i<c->ntap;i++){c->tapPipe[i]=NI;c->tapAt[i]=NX;}
+  c->nneck=NI;if(c->nneck>MAXNECK)return 19;for(int i=0;i<c->nneck;i++){NeckCfg*k=&c->neck[i];k->a=NI;k->b=NI;k->A=NX;k->L=NX;}c->flapRpm=NX;
   c->nori=NI;if(c->nori>MAXORI)return 6;for(int i=0;i<c->nori;i++){OrificeCfg*o=&c->ori[i];o->a=NI;o->b=NI;o->CdA=NX;o->Tratio=NX;o->stage=NI;o->area=NX;o->areaMin=NX;o->gate=NX;}
   c->nout=NI;if(c->nout>MAXOUT)return 7;
   c->boost=NX;c->Tint=NX;c->nboost=NI;if(c->nboost>MAXBOOST)return 11;for(int i=0;i<c->nboost;i++){c->boostRpm[i]=NX;c->boostBar[i]=NX;}
@@ -38,6 +40,7 @@ int cfg_parse(Cfg*c,const double*x,int n){
   if(bad||x!=e)return bad?9:10;
   const int rot=c->kind==KIND_ROTARY;c->ngrp=rot?c->ncyl/3:c->ncyl;if(rot&&c->ncyl%3)return 17;for(int i=0;i<c->ncyl;i++)c->grp[i]=rot?i/3:i;
   c->turn=rot?2/3.:1;c->cycDeg=c->kind==KIND_TWO?360:720;c->cycRev=c->cycDeg/c->turn/360;
+  c->hasFlap=0;for(int i=0;i<c->npipe;i++)c->hasFlap|=c->pipe[i].valve;
   c->Veq=(rot?3*m_sqrt(3)*c->ecc*c->rotR*c->rotW:PI/4*c->B*c->B*c->S)*c->ncyl*2/c->cycRev;
   if(c->injTime>0)c->injRate=c->Veq/c->ncyl*PATM/RG/c->Tint*(1+c->boost)/c->AFR/c->injTime;return 0;
 }

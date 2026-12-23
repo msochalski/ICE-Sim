@@ -47,6 +47,12 @@ export interface TwoStroke {
 /** Common rail diesel. */
 export interface DieselInjection { duration: number /* s for the full load quantity */; pilot: number /* kg per injection */; pilotLead: number /* s before the main injection */; start: number /* main injection, deg after TDC, negative before it */; advancePerKrpm: number /* deg earlier per 1000 rpm */; mixing: number /* s, how fast fuel and air mix */ }
 
+/** Extra parts in every line of the exhaust, spec 7.5. They need a first pipe called mid0 and mufflers called muffA0 and muffB0. */
+export interface ExhaustParts {
+  resonator?: { volume: number /* m3 */; neckLength: number; neckDiameter: number } /* a closed can on a short neck */; sidePipe?: { length: number; diameter: number } /* closed at its end */;
+  place?: number /* where the two hang on the first pipe, 0 front..1 back, 0.5 if missing */; wool?: number /* 0..1, damping wool around the pipes of the mufflers */; valve?: { opensAt: number /* rpm */ } /* opens a way around the last muffler */;
+}
+
 /** What the engine has to move, spec 4.6. */
 export interface Vehicle {
   name: string; mass: number /* kg, with driver */; dragArea: number /* m2, drag coefficient times frontal area */; rolling: number /* rolling resistance coefficient */; wheelRadius: number /* m */;
@@ -78,7 +84,7 @@ export interface EnginePreset {
   frictionScale: number; wallTemp: number; ringLeakArea: number;
   starter: { stallTorque: number /* Nm at the crank */; freeRpm: number; ringGearTeeth: number };
   timingChainTeeth: number;
-  vehicle?: Vehicle /* a middle-sized car if missing */;
+  exhaustParts?: ExhaustParts; vehicle?: Vehicle /* a middle-sized car if missing */;
   reference: { torque: [number, number][]; power: [number, number][]; source: string };
 }
 

@@ -2,6 +2,7 @@
 #define STEEP_U  0.00194       /* s/m (gamma+1)/2/c at 600 m/s: length/(c+u) instead of its straight-line approximation, which exaggerates fast gas */
 #define PIPE_T   0.0020        /* s   travel time of a weak pulse through these 1.2 m of pipe at 600 m/s */
 #define WARP_S   0.0025        /* s   most that a part of a pulse can be moved forward or back by its own speed */
+#define HOT_C 500.0            /* m/s  speed of sound in the gas of a muffler */
 #define ROUND_HZ 9000.0        /* Hz  friction at the pipe wall rounds the front of a pulse, also a shock [T] */
 #define PHI_TORN 0.036        /* -  surge line, as in turbo.c */
 /* All values here are starting points for tuning by ear [T]. Levels are pascal at 1 m. */
@@ -51,10 +52,12 @@ void sound_init(Sound*s,const Engine*e){
   for(int i=0;i<NSLAP;i++)reso_set(&s->slap[i],SLAP_M[i],s->fs);
   for(int i=0;i<NBLOCK;i++)reso_set(&s->block[i],BLOCK_M[i],s->fs);
   /* The volume just before each outlet drives the shell of that muffler. Walk upstream to the first pipe after the collector. */
-  for(int o=0;o<e->c.nout;o++){s->mid[o]=-1;s->aOut[o]=1e-3;int vol=-1;
-    for(int i=0;i<e->c.npipe;i++){const ExPipeCfg*p=&e->c.pipe[i];if(p->to==END_OUTLET&&p->toIx==o){s->aOut[o]=PI/4*p->D*p->D;vol=p->fromIx;s->outVol[o]=vol+1;}}
+  for(int o=0;o<e->c.nout;o++){s->mid[o]=-1;s->aOut[o]=1e-3;int vol=-1;double wool=0;
+    for(int i=e->c.npipe-1;i>=0;i--){const ExPipeCfg*p=&e->c.pipe[i];if(p->to==END_OUTLET&&p->toIx==o&&!p->valve){s->aOut[o]=PI/4*p->D*p->D;vol=p->fromIx;s->outVol[o]=vol+1;wool=p->wool*p->L;}}
     for(int guard=0;guard<MAXEXP&&vol>=0;guard++){int up=-1;for(int i=0;i<e->c.npipe;i++)if(e->c.pipe[i].to==END_VOLUME&&e->c.pipe[i].toIx==vol)up=i;
-      if(up<0)break;s->mid[o]=2*e->c.ngrp+up;vol=e->c.pipe[up].from==END_VOLUME?e->c.pipe[up].fromIx:-1;}}
+      if(up<0)break;{const ExPipeCfg*w=&e->c.pipe[up];wool+=w->wool*w->L;}s->mid[o]=2*e->c.ngrp+up;vol=e->c.pipe[up].from==END_VOLUME?e->c.pipe[up].fromIx:-1;}
+    /* the pulses that pass straight through lose their high notes in the wool too: half the amplitude is left where nu k^2 L/(2c) = ln 2 */
+    double f=wool>0?HOT_C/(2*PI)*m_sqrt(2*HOT_C*0.693/wool):1e9;s->round[o]=1/m_sqrt(1/(ROUND_HZ*ROUND_HZ)+1/(f*f));}
 }
 INL double mid_flow(const Sound*s,const Engine*e,int o){const Pipe*p=&e->N.p[s->mid[o]];return p->f[1][0]*p->Ae[1];}
 /* add an impulse at a position between two samples (third order Lagrange), so clicks do not jitter with the sample grid */
@@ -108,7 +111,7 @@ void sound_step(Sound*s,const Engine*e,double*out){
       double pos=dmax(2,PIPE_T*fs-s->adv[o]);int k=(int)pos;double f=pos-k;
 #define B(j) s->buf[o][(s->wi-k-(j))&(WARP-1)]
       double y0=B(-1),y1=B(0),y2=B(1),y3=B(2),y=y1+0.5*f*(y2-y0+f*(2*y0-5*y1+4*y2-y3+f*(3*(y1-y2)+y3-y0)));
-      {double k=1-m_exp(-2*PI*ROUND_HZ/fs);s->sm[o][0]+=(y-s->sm[o][0])*k;y=s->sm[o][1]+=(s->sm[o][0]-s->sm[o][1])*k;}
+      {double k=1-m_exp(-2*PI*s->round[o]/fs);s->sm[o][0]+=(y-s->sm[o][0])*k;y=s->sm[o][1]+=(s->sm[o][0]-s->sm[o][1])*k;}
       pe+=K.through*rad*(y-s->wp[o])*fs;s->wp[o]=y;}
     /* jet noise inside each pulse */
     double n=rng_uni(&s->rng);s->nz1[o]+=(n-s->nz1[o])*dmin(1,2*PI*K.jetLP/fs);s->nz2[o]+=(s->nz1[o]-s->nz2[o])*(2*PI*K.jetHP/fs);

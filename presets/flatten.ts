@@ -2,7 +2,9 @@
 import type { EnginePreset } from "./schema.ts";
 import { validatePreset } from "./schema.ts"; import { plainCar } from "./cars.ts";
 
-const MAGIC = 1129466181, VERSION = 6;
+const MAGIC = 1129466181, VERSION = 7;
+const WOOL = 20; // m2/s, full damping wool. Takes about 14 dB per metre off a note of 750 Hz in hot gas and 1.5 dB off one of 250 Hz [T]
+const END = 0.73; // end correction of both ends of a resonator neck together, in diameters
 const PORT_CELLS = 1; // cell size of exhaust pipes relative to the engine's
 
 export function flattenPreset(p: EnginePreset): Float64Array {
@@ -25,8 +27,17 @@ export function flattenPreset(p: EnginePreset): Float64Array {
     x.push(c.intakeOpenBTDC * turn, c.intakeCloseABDC * turn, c.exhaustOpenBBDC * turn, c.exhaustCloseATDC * turn, c.intakeLift, c.exhaustLift);
   const i = p.intake;
   x.push(i.runnerLength, i.runnerDiameter, i.plenumVolume, i.throttleDiameter, i.noiseShare);
-  x.push(vols.length); for (const e of vols) x.push(e.volume, e.gamma, e.initTemp, 1);
-  x.push(pipes.length); for (const e of pipes) x.push(...end(e.from), ...end(e.to), e.length, e.diameter, e.gamma, e.wallTemp, e.initTemp, 1, PORT_CELLS);
+  // The extra parts come last, so everything that belongs to p.exhaust keeps its place in the tables of the core
+  const extra = p.exhaustParts ?? {}, wool = (id: string) => (/^(link|tail)\d$/.test(id) ? WOOL * (extra.wool ?? 0) : 0), lines = pipes.filter(e => /^mid\d$/.test(e.id)).map(e => ({ mid: e, i: e.id.slice(3) })), res = extra.resonator, side = extra.sidePipe, necks: number[][] = [], more: number[][] = [];
+  const taps = vols.length + (res ? lines.length : 0), hang = res || side ? lines : []; // places on the first pipe where the resonator and the side pipe hang
+  if (res) lines.forEach((l, k) => necks.push([taps + k, vols.length + k, Math.PI / 4 * res.neckDiameter ** 2, res.neckLength + END * res.neckDiameter]));
+  for (const [k, l] of lines.entries()) { const tail = pipes.find(e => e.id === `tail${l.i}`), a = vol(`muffA${l.i}`), m = l.mid;
+    if (side) more.push([0, taps + k, 2, 0, side.length, side.diameter, m.gamma, m.wallTemp, m.initTemp, 1, PORT_CELLS, 0, 0]);
+    if (extra.valve && tail && a >= 0) more.push([0, a, ...end(tail.to), 0.25 + tail.length, tail.diameter, tail.gamma, tail.wallTemp, tail.initTemp, 1, PORT_CELLS, 0, 1]); }
+  x.push(vols.length + necks.length); for (const e of vols) x.push(e.volume, e.gamma, e.initTemp, 1); for (const _ of necks) x.push(res!.volume, 1.33, 500, 1);
+  x.push(pipes.length + more.length); for (const e of pipes) x.push(...end(e.from), ...end(e.to), e.length, e.diameter, e.gamma, e.wallTemp, e.initTemp, 1, PORT_CELLS, wool(e.id), 0); for (const q of more) x.push(...q);
+  x.push(hang.length, ...hang.flatMap(l => [pipes.indexOf(l.mid), extra.place ?? 0.5]));
+  x.push(necks.length, ...necks.flat(), extra.valve?.opensAt ?? 0);
   x.push(turbines.length); for (const e of turbines) x.push(vol(e.from), vol(e.to), e.effectiveArea, e.tempRatio, (p.induction.stages ?? []).findIndex(q => q.id === e.stage), e.area ?? e.effectiveArea, e.minArea ?? e.area ?? e.effectiveArea, e.wastegateArea ?? 0);
   x.push(outs.length);
   const b = p.induction, bc = b.boostCurve ?? [], ch = b.charge ?? [], st = b.stages ?? [];

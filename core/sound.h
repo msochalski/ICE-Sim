@@ -13,7 +13,7 @@ typedef struct{double a1,a2,b,y1,y2;}Reso;                     /* one ringing mo
 typedef struct{
   double fs;int primed;Rng rng;
   double rho[MAXOUT],aOut[MAXOUT],nz1[MAXOUT],nz2[MAXOUT],adv[MAXOUT],mean[MAXOUT],wp[MAXOUT],pv[MAXOUT],pd[MAXOUT],sm[MAXOUT][2];
-  double buf[MAXOUT][WARP];int wi;Reso shell[MAXOUT][NSHELL];int outVol[MAXOUT],mid[MAXOUT];            /* last muffler volume and the first pipe after the collector, per outlet */
+  double buf[MAXOUT][WARP];int wi;Reso shell[MAXOUT][NSHELL];int outVol[MAXOUT],mid[MAXOUT];double round[MAXOUT];            /* last muffler volume and the first pipe after the collector, per outlet */
   double q[MAXOUT];
   double mi,inz,ilp;
   double pend[4][4];                                           /* impulses waiting for the next samples: valve, injector, slap */

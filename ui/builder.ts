@@ -36,9 +36,11 @@ export class Builder {
     if (old.join() !== have.join()) nav.replaceChildren(...have.map(g => { const l = el("label"), i = el("input"); i.type = "radio"; i.name = "buildGroup"; i.value = g; i.onchange = () => { this.group = g; this.table(); }; l.append(i, el("span", g)); return l; }));
     for (const i of nav.querySelectorAll("input")) i.checked = i.value === this.group; this.table();
   }
-  private table() {
-    const knobs = knobsFor(this.p).filter(k => k.group === this.group), box = $<HTMLElement>("buildKnobs"); if (this.rows.length === knobs.length && this.rows.every((r, i) => r.knob === knobs[i])) { this.values(); return; }
-    this.rows = knobs.map(k => this.row(k)); box.replaceChildren(...this.rows.map(r => r.box)); this.values();
+  private table(using?: Element) {
+    const knobs = knobsFor(this.p).filter(k => k.group === this.group), box = $<HTMLElement>("buildKnobs"); if (this.rows.length === knobs.length && this.rows.every((r, i) => r.knob === knobs[i])) { this.values(using); return; }
+    // fields that stay are left where they are, so a slider can be held while others come and go
+    const old = this.rows; this.rows = knobs.map(k => old.find(r => r.knob === k) ?? this.row(k)); for (const r of old) if (!this.rows.includes(r)) r.box.remove();
+    this.rows.forEach((r, i) => { if (box.children[i] !== r.box) box.insertBefore(r.box, box.children[i] ?? null); }); this.values(using);
   }
   private row(k: Knob): Row {
     const box = el("div", "", "size"), label = el("label", k.label), id = `size-${k.id}`; label.htmlFor = id; const line = el("div", "", "value");
@@ -50,7 +52,7 @@ export class Builder {
   /** Writes the values into the fields, except into the one being used. */
   private values(using?: Element) {
     for (const r of this.rows) { const x = shown(r.knob, this.p), k = r.knob; if (r.num !== using) r.num.value = String(x); if (!r.bar || r.bar === using) continue; // the slider covers the useful range around the value, the field takes everything
-      const lo = +r.bar.min, hi = +r.bar.max, fits = r.bar.dataset.set && x > lo + (hi - lo) * 0.02 && x < hi - (hi - lo) * 0.02; if (!fits) { const wide = k.min < 0 || k.max / Math.max(1e-9, k.min) < 3, a = wide ? k.min : Math.max(k.min, x * 0.55), b = wide ? k.max : Math.min(k.max, x * 1.7), n = Math.max(k.step, k.step * Math.floor((b - a) / k.step / 1000)); r.bar.min = String(+(Math.floor(a / k.step) * k.step).toFixed(4)); r.bar.max = String(+(Math.ceil(b / k.step) * k.step).toFixed(4)); r.bar.step = String(+n.toFixed(4)); r.bar.dataset.set = "1"; }
+      const lo = +r.bar.min, hi = +r.bar.max, fits = r.bar.dataset.set && x > lo + (hi - lo) * 0.02 && x < hi - (hi - lo) * 0.02; if (!fits) { const wide = k.min <= 0 || k.max / Math.max(1e-9, k.min) < 3, a = wide ? k.min : Math.max(k.min, x * 0.55), b = wide ? k.max : Math.min(k.max, x * 1.7), n = Math.max(k.step, k.step * Math.floor((b - a) / k.step / 1000)); r.bar.min = String(+(Math.floor(a / k.step) * k.step).toFixed(4)); r.bar.max = String(+(Math.ceil(b / k.step) * k.step).toFixed(4)); r.bar.step = String(+n.toFixed(4)); r.bar.dataset.set = "1"; }
       r.bar.value = String(x); r.bar.setAttribute("aria-valuetext", `${x} ${k.unit ?? ""}`); }
   }
   private facts() {
@@ -58,7 +60,7 @@ export class Builder {
     const notes = review(this.p), ul = $<HTMLElement>("buildRemarks"); ul.replaceChildren(...(notes.length ? notes.map(m => { const li = el("li", m.text); li.dataset.level = m.level; return li; }) : [Object.assign(el("li", "These sizes fit together."), {})])); if (!notes.length) (ul.firstChild as HTMLElement).dataset.level = "ok";
   }
   // ---- changes
-  private turn(k: Knob, x: number, using?: Element) { const q = turn(this.p, k.id, x); if (JSON.stringify(q) === JSON.stringify(this.p)) return; this.from ??= this.p; this.p = q; this.values(using); this.facts(); clearTimeout(this.timer); this.timer = window.setTimeout(() => this.flush(), WAIT); }
+  private turn(k: Knob, x: number, using?: Element) { const q = turn(this.p, k.id, x); if (JSON.stringify(q) === JSON.stringify(this.p)) return; this.from ??= this.p; this.p = q; this.table(using); this.facts(); clearTimeout(this.timer); this.timer = window.setTimeout(() => this.flush(), WAIT); }
   /** Hands over what has changed, unless the engine cannot run like that. Then the picture and the sound stay as they are until it fits again. */
   private flush() {
     clearTimeout(this.timer); this.timer = 0; const was = this.from; if (!was) return; if (review(this.p).some(m => m.level === "bad")) { this.say("The engine cannot run with these sizes. What you see and hear is still the one before."); return; }

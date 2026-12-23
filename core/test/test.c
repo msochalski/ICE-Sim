@@ -45,6 +45,23 @@ static int t4(void){int f=0;double L=.8,D=.042;for(int k=0;k<2;k++){double fs=k?
     for(double q=ref*.7;q<ref*1.3;q+=ref*.0005){double a=0,b=0;for(int s=0;s<n;s++){double h=.5-.5*cos(2*PI*s/n);a+=h*sig[s]*cos(2*PI*q*s/fs);b+=h*sig[s]*sin(2*PI*q*s/fs);}if(a*a+b*b>best){best=a*a+b*b;fb=q;}}
     f|=check(fabs(fb/ref-1)<.05,"4  closed-open pipe, %g mm cells: resonance %.2f Hz, theory %.2f Hz, error %.2f%% (limit 5%%)",dx*1000,fb,ref,100*(fb/ref-1));}
   return f;}
+/* Spec 7.5: parts at the side of the exhaust. A pipe carries a note into a small volume and another one leads on; the part hangs on the volume. Returns the pressure swing in the volume. kind 0 nothing, 1 resonator, 2 closed side pipe */
+static double shunt(int kind,double hz,double V,double A,double Ln,double Ls){
+  const double fs=96000,dt=1/fs,T=700,D=.06;static Vol v[2];net_init(&N,dt);net_add(&N,1,D,.025,1.33,T,T,1);net_add(&N,12,D,.025,1.33,T,T,1);if(kind==2)net_add(&N,Ls,.05,.025,1.33,T,T,1);for(int i=0;i<=N.nc;i++)N.kh[i]=0;
+  vol_init(&v[0],8e-4,1.33,T,1,PATM);vol_init(&v[1],V,1.33,T,1,PATM);VolEnd q[3]={{0,1,0},{1,0,0},{2,0,0}};double fl=0,a=0,b=0;const int n=(int)(fs*.03);
+  for(int s=0;s<2*n;s++){pipe_massflow(&N,0,0,3*sin(2*PI*hz*s*dt)*dmin(1,s*dt*200),T,1);pipe_reservoir(&N,1,1,PATM,T,1);if(kind==2)pipe_massflow(&N,2,1,0,T,1);pipe_volumes(&N,kind==2?3:2,q,v);if(kind==1)neck_step(&v[0],&v[1],A,Ln,&fl,dt);
+    net_step(&N);vol_step(&v[0],dt);vol_step(&v[1],dt);if(s>=n){double p=vol_p(&v[0])-PATM,h=.5-.5*cos(2*PI*(s-n)/n);a+=h*p*cos(2*PI*hz*s*dt);b+=h*p*sin(2*PI*hz*s*dt);}}
+  return hypot(a,b);}
+static int notch(void){
+  const double c=sqrt(1.33*RG*700),V=3e-3,A=PI/4*.04*.04,L=.08,fr=c/(2*PI)*sqrt(A/(V*L)),Ls=.6,fp=c/(4*Ls);int f=0;
+  for(int kind=1;kind<3;kind++){double f0=kind==1?fr:fp,lo=1e9,at=0;for(double r=.8;r<1.21;r+=.02){double x=shunt(kind,f0*r,V,A,L,Ls)/shunt(0,f0*r,V,A,L,Ls);if(x<lo){lo=x;at=f0*r;}}double off=shunt(kind,f0*.4,V,A,L,Ls)/shunt(0,f0*.4,V,A,L,Ls);
+    f|=check(fabs(at/f0-1)<.05&&lo<.25&&off>.5,"7.5 %s takes %.0f dB out at %.0f Hz, formula %.0f Hz (limit 5%%), %.1f dB far below it",kind==1?"side resonator":"side pipe",-20*log10(lo),at,f0,20*log10(off));}
+  return f;}
+static double wave_after(double hz,double wool,double L){const double fs=96000,T=700;net_init(&N,1/fs);net_add(&N,16,.06,.025,1.33,T,T,1);for(int i=0;i<=N.nc;i++)N.kh[i]=0;N.p[0].wool=wool;double a=0,b=0;int cell=(int)(L/N.p[0].dx);
+  for(int s=0;s<(int)(fs*.028);s++){pipe_massflow(&N,0,0,.5*sin(2*PI*hz*s/fs)*dmin(1,s/fs*200),T,1);pipe_reservoir(&N,0,1,PATM,T,1);net_step(&N);pipe_wool(&N,0);if(s>fs*.018){double h=.5-.5*cos(2*PI*(s/fs-.018)/.01);a+=h*press(cell)*cos(2*PI*hz*s/fs);b+=h*press(cell)*sin(2*PI*hz*s/fs);}}return hypot(a,b);}
+static int wool(void){int f=0;const double c=sqrt(1.33*RG*700);double far[2]={0,0};for(int i=0;i<3;i++){const double hz=i==0?250:i==1?500:1000,nu=5,L1=1,L2=3,g=wave_after(hz,nu,L2)/wave_after(hz,nu,L1)/(wave_after(hz,0,L2)/wave_after(hz,0,L1)),k=2*PI*hz/c,want=8.686*nu*k*k/2/c*(L2-L1),got=-20*log10(g);if(i<2)far[i]=got;
+    f|=check(fabs(got-want)<.15*want+.1,"7.5 damping wool: %.0f Hz loses %.2f dB in 2 m, formula %.2f dB",hz,got,want);}
+  return f|check(far[1]>3*far[0],"7.5 damping wool takes the high notes: %.2f dB at 250 Hz, %.2f dB at 500 Hz",far[0],far[1]);}
 static int t5(void){int f=0;for(int k=0;k<2;k++){double fs=k?96000:48000,dx=k?.025:.05;net_init(&N,1/fs);net_add(&N,8,.05,dx,1.4,300,300,0);for(int i=0;i<=N.nc;i++)N.kf[i]=N.kh[i]=0;
     add_pulse(&N.p[0],2,1.5,1000);int a=(int)(5/N.p[0].dx);double inc=0,ref=0;
     for(int s=0;s<fs*.032;s++){pipe_massflow(&N,0,0,0,300,0);pipe_reservoir(&N,0,1,PATM,300,0);net_step(&N);double x=press(a);if(s<fs*.0125)inc=fmax(inc,x);else ref=fmin(ref,x);}
@@ -204,7 +221,7 @@ static int pilot(const char*id,double rpm){int f=0;double rise[3],delay[3],lam[3
   f|=check(lam[0]>=9&&rise[1]>1.3*rise[0],"12 %-12s pressure rises by %.1f bar per degree, without pilot injection by %.1f. That jump is the clatter",id,rise[0],rise[1]);
   return f|check(delay[2]>1.2*delay[1]&&delay[1]>.1&&delay[1]<2,"12 %-12s ignition delay %.2f ms warm, %.2f ms with metal at -10 C",id,delay[1],delay[2]);}
 int main(int n,char**a){setvbuf(stdout,0,_IOLBF,0);const char*c=n>1?a[1]:"list";
-  if(!strcmp(c,"list")){puts("rotary\nscavenge\ntunedpipe\nexhaustvalve\npilot i4_diesel 1500\npilot i6_d13k 1100\nhalving r2_renesis 5500 48000 .05\nhalving t1_rotax_max 9000 144000 .0166667\nhalving t1_rotax_max 11500 144000 .0166667\ngeometry\nmotoring\npulse\nresonance\nopenend");
+  if(!strcmp(c,"list")){puts("notch\nwool\nrotary\nscavenge\ntunedpipe\nexhaustvalve\npilot i4_diesel 1500\npilot i6_d13k 1100\nhalving r2_renesis 5500 48000 .05\nhalving t1_rotax_max 9000 144000 .0166667\nhalving t1_rotax_max 11500 144000 .0166667\ngeometry\nmotoring\npulse\nresonance\nopenend");
     for(int i=0;i<NROW;i++)printf("table %d\n",i);for(int i=0;i<NROW;i++)printf("fidelity %d\n",i);
     puts("halving i4_f20c 7500 96000 .025\nhalving i4_f20c 7500 48000 .05\nhalving v8_cross_ls3 4600 48000 .05\nhalving v8_flat_voodoo 7500 48000 .05\nhalving i6_turbo_2jz 5600 48000 .05\nhalving i4_diesel 1750 48000 .05");
     puts("shaft i4_b48_30i 3000\nshaft i4_diesel 1750\nshaft flat4_ej257 5000\nlag i4_b48_30i 2000 .7 3\nlag i4_b48_30i 4000 .15 1\nlag i6_turbo_2jz 4500 .15 1.5\nlag i4_diesel 1750 .2 2.5\nlag flat4_ej257 3500 .4 3.5\nlag i4_tsi_twin 2000 .05 1.5\nlag i4_tsi_twin 4500 .1 1.5\nsurge i4_b48_30i 3500\nsurge i5_audi_tfsi 4000\nsequential\ncharger v8_hellcat 4800\ncharger v8_lt4 6000\ncharger i4_ninja_h2 10500\nsquare");
@@ -212,7 +229,7 @@ int main(int n,char**a){setvbuf(stdout,0,_IOLBF,0);const char*c=n>1?a[1]:"list";
     for(int i=0;i<NID;i++)printf("cold %s\n",IDS[i]);
     for(int i=0;i<NID;i++)printf("mass %s\nidle %s\nsteps %s\nstop %s\n",IDS[i],IDS[i],IDS[i],IDS[i]);return 0;}
   if(!strcmp(c,"geometry"))return geometry();if(!strcmp(c,"motoring"))return t1();if(!strcmp(c,"pulse"))return t3();if(!strcmp(c,"resonance"))return t4();if(!strcmp(c,"openend"))return t5();
-  if(!strcmp(c,"rotary"))return rotary();if(!strcmp(c,"scavenge"))return scavenge();if(!strcmp(c,"tunedpipe"))return tunedPipe();if(!strcmp(c,"exhaustvalve"))return exhaustValve();
+  if(!strcmp(c,"notch"))return notch();if(!strcmp(c,"wool"))return wool();if(!strcmp(c,"rotary"))return rotary();if(!strcmp(c,"scavenge"))return scavenge();if(!strcmp(c,"tunedpipe"))return tunedPipe();if(!strcmp(c,"exhaustvalve"))return exhaustValve();
   if(!strcmp(c,"sequential"))return sequential();if(!strcmp(c,"square"))return square();
   if(!strcmp(c,"knockformula"))return knockFormula();
   if(n>3){double r=atof(a[3]);if(!strcmp(c,"pilot"))return pilot(a[2],r);if(!strcmp(c,"knock"))return knockEngine(a[2],r);if(!strcmp(c,"shaft"))return shaftBalance(a[2],r);if(!strcmp(c,"lag"))return lag(a[2],r,atof(a[4]),atof(a[5]));if(!strcmp(c,"surge"))return surge(a[2],r);if(!strcmp(c,"charger"))return charger(a[2],r);}

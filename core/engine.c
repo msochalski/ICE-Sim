@@ -9,6 +9,16 @@
 #define GAMMA_EX    1.33      /* -  exhaust pipes */
 #define WALL_IN 330.0         /* K  intake runner wall */
 
+#define FLAP_S    0.25        /* s  time the exhaust valve needs */
+#define FLAP_PEDAL 0.7        /* -  it also opens at this much throttle */
+static void necks_and_valve(Engine*e){
+  const Cfg*c=&e->c;const double dt=e->dt;
+  for(int i=0;i<c->nneck;i++){const NeckCfg*k=&c->neck[i];neck_step(&e->v[k->a+1],&e->v[k->b+1],k->A,k->L,&e->neck[i],dt);}
+  if(!c->hasFlap)return;const double n=engine_rpm(e),h=e->flapOn?0.92:1;
+  e->flapOn=e->k.flap==1||(e->k.flap==0&&(n>c->flapRpm*h||(e->k.pedal>FLAP_PEDAL*h&&n>c->idle*1.3)));e->flap=clampd(e->flap+(e->flapOn?dt:-dt)/FLAP_S,0,1);
+  for(int i=0;i<c->npipe;i++)if(c->pipe[i].valve)e->N.p[2*c->ngrp+i].open=e->flap*e->flap*(3-2*e->flap);
+}
+
 void engine_init(Engine*e,const Cfg*cfg,double fs,double dx){
   __builtin_memset(e,0,sizeof*e);e->c=*cfg;const Cfg*c=&e->c;
   e->fs=fs;e->dt=1/fs;e->each=fs<36000?2:4;e->nc=c->ncyl;e->rng.s=1;e->k.managed=1;ecu_init(&e->u,c);car_init(&e->car,c);
@@ -21,7 +31,9 @@ void engine_init(Engine*e,const Cfg*cfg,double fs,double dx){
     else net_add(&e->N,c->Lex[i],c->Dex,dx*c->headerCell,GAMMA_EX,T_METAL,900,1);}
   for(int i=0;i<c->npipe;i++){const ExPipeCfg*p=&c->pipe[i];
     double L=p->L+c->endCorr*p->D/2*((p->from==END_OUTLET)+(p->to==END_OUTLET));
-    net_add(&e->N,L,p->D,dx*p->cell,p->g,p->Tw,p->T0,p->y0);}
+    net_add(&e->N,L,p->D,dx*p->cell,p->g,p->Tw,p->T0,p->y0);Pipe*q=&e->N.p[e->N.np-1];q->wool=p->wool;if(p->valve)q->open=0;}
+  for(int i=c->npipe-1;i>=0;i--)if(c->pipe[i].to==END_OUTLET)e->aOut[c->pipe[i].toIx]=e->N.p[2*c->ngrp+i].Ae[1];
+  for(int i=0;i<c->ntap;i++){const Pipe*p=&e->N.p[2*c->ngrp+c->tapPipe[i]];int k=(int)(c->tapAt[i]*p->n);e->tap[i]=k<1?1:k>p->n-2?p->n-2:k;}
   vol_init(&e->v[0],c->Vpl,GAMMA_IN,c->Tint,0,PATM);
   for(int i=0;i<c->nvol;i++){const VolCfg*v=&c->vol[i];vol_init(&e->v[i+1],v->V,v->g,v->T0,v->y0,PATM);}
   for(int i=0;i<c->ncyl;i++){const int k=2*c->grp[i];if(c->grp[i]==(i?c->grp[i-1]:-1))continue;e->vend[e->nend++]=(VolEnd){(short)k,0,0};e->vend[e->nend++]=(VolEnd){(short)(k+1),1,(short)(c->col[i]+1)};}
@@ -124,12 +136,14 @@ void engine_step(Engine*e){
     double pp=vol_p(pl),Tp=vol_T(pl),mt=flow_end(flow(Ath,e->psrc,c->Tint,pp,Tp,1.4),e->psrc-pp,pl->g*RG*c->Tint/pl->V,dt);
     pl->dm+=mt;pl->dE+=mt*1004.5*(mt>0?c->Tint:Tp);pl->dY+=mt>0?0:mt*pl->Y/pl->m;e->mdotIn=mt;t->massIn+=mt*dt;}
   /* pipe ends at volumes and in the open */
+  for(int i=0;i<c->ntap;i++)tap_read(N,2*c->ngrp+c->tapPipe[i],e->tap[i],&e->v[1+c->nvol+i]);
   pipe_volumes(N,e->nend,e->vend,e->v);
-  for(int o=0;o<c->nout;o++)e->mdotOut[o]=e->jet[o]=0;
+  necks_and_valve(e);
+  for(int o=0;o<c->nout;o++)e->mdotOut[o]=e->jet[o]=e->velOut[o]=0;
   for(int i=0;i<c->npipe;i++){const ExPipeCfg*p=&c->pipe[i];int ip=2*c->ngrp+i;
     for(int end=0;end<2;end++){int k=end?p->to:p->from,ix=end?p->toIx:p->fromIx;
       if(k==END_VOLUME)continue;
-      if(k==END_OUTLET){e->velOut[ix]=pipe_reservoir(N,ip,end,PATM,TATM,0);const Pipe*q=&N->p[ip];double s=(end?1:-1)*q->Ae[end],o=s*q->f[end][0],w[4];
+      if(k==END_OUTLET){const Pipe*q=&N->p[ip];e->velOut[ix]+=pipe_reservoir(N,ip,end,PATM,TATM,0)*q->Ae[end]/e->aOut[ix];double s=(end?1:-1)*q->Ae[end],o=s*q->f[end][0],w[4];
         pipe_prim(N,end_cell(q,end),w);e->mdotOut[ix]+=o;e->jet[ix]+=w[0]*w[1]*w[1]*q->Ae[end];t->massOut+=o*dt;}
       else pipe_massflow(N,ip,end,0,300,0);}}
   for(int i=0;i<c->nori;i++){const OrificeCfg*o=&c->ori[i];Vol*a=&e->v[o->a+1],*b=&e->v[o->b+1];
@@ -141,7 +155,9 @@ void engine_step(Engine*e){
   if(c->kind==KIND_ROTARY)apex_leak(e);
   for(int i=0;i<e->nc;i++){if(c->kind==KIND_TWO)cylinder_two(e,i,dth,dt);else cylinder(e,i,dth,dt,&T1,&T2);pm+=e->cy[i].pmaxLast;}
   if(c->kind==KIND_ROTARY)for(int k=0;k<c->ngrp;k++){double*q=e->pf[k];pipe_port(N,2*k,1,q[0],q[1],q[2],0);pipe_port(N,2*k+1,0,q[3],q[4],q[5],q[6]);for(int j=0;j<7;j++)q[j]=0;}
-  net_step(N);for(int i=0;i<=c->nvol;i++)vol_step(&e->v[i],dt);if(shaft)air_finish(e);
+  for(int i=0;i<c->ntap;i++)tap_write(N,2*c->ngrp+c->tapPipe[i],e->tap[i],&e->v[1+c->nvol+i]);
+  net_step(N);for(int i=0;i<c->npipe;i++)if(c->pipe[i].wool>0)pipe_wool(N,2*c->ngrp+i);
+  for(int i=0;i<=c->nvol;i++)vol_step(&e->v[i],dt);if(shaft)air_finish(e);
   after_exhaust(e);heat_step(e);
   /* crank */
   double w=e->w,Vt=e->g.Vd*e->nc;

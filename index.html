@@ -52,7 +52,7 @@
       </div>
       <label class="target" for="target" hidden><span>Dyno speed <output id="targetOut">3000 rpm</output></span><input id="target" type="range" min="1000" max="8000" step="50" value="3000"></label>
       <div class="road" id="road" hidden>
-        <dl><div><dt>km/h</dt><dd id="carSpeed">0</dd></div><div><dt>Gear</dt><dd id="carGear">1</dd></div><div><dt>0 to 100</dt><dd id="carSprint">&ndash;</dd></div><div><dt>per 100 km</dt><dd id="carUse">&ndash;</dd></div></dl>
+        <dl><div><dt>km/h</dt><dd id="carSpeed">0</dd></div><div><dt>Gear</dt><dd id="carGear">1</dd></div><div><dt>0 to 100</dt><dd id="carSprint">&ndash;</dd></div><div><dt>l/100 km</dt><dd id="carUse">&ndash;</dd></div></dl>
         <div class="pedals"><button type="button" id="brake">Brake</button><button type="button" id="gearDown" aria-label="One gear down">Gear &minus;</button><button type="button" id="gearUp" aria-label="One gear up">Gear +</button></div>
         <label class="check"><input id="gearAuto" type="checkbox" checked> Changes gear by itself</label>
         <label class="throttle" for="slope"><span>Hill <output id="slopeOut">0%</output></span><input id="slope" type="range" min="-10" max="20" step="1" value="0"></label>
@@ -212,6 +212,7 @@
       <label for="turbo"><span>Turbo</span><input id="turbo" type="range" min="0" max="150" value="100"></label>
       <label for="listener"><span>Listen from</span><select id="listener"><option value="behind">Behind the car</option><option value="side">Beside the car</option><option value="front">In front of the car</option><option value="bay">Over the open engine bay</option><option value="roadside">At the roadside, the car drives past</option><option value="cabin">Driver's seat</option></select></label>
       <label for="surroundings"><span>Surroundings</span><select id="surroundings"><option value="open">Open field</option><option value="street" selected>Street</option><option value="garage">Garage</option></select></label>
+      <label for="flap" id="flapBox" hidden><span>Exhaust valve</span><select id="flap"><option value="0">Works by itself</option><option value="1">Always open</option><option value="2">Always shut</option></select></label>
       <p class="note" id="listenerNote" role="status" hidden>The car stands 25 m to your left. Choose On the road above and drive off, and it passes you again and again.</p>
       <label for="quality"><span>Detail</span><select id="quality"><option value="0">Normal, 48 kHz</option><option value="1">High, 96 kHz (fast computer)</option><option value="-1">Light, for slow devices</option></select></label>
       <label class="check"><input id="small" type="checkbox"> I use phone or laptop speakers</label>

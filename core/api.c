@@ -18,7 +18,7 @@ enum{SN_RPM,SN_CYCRPM,SN_TORQUE,SN_POWER,SN_IMEP,SN_PMEP,SN_FMEP,SN_BMEP,SN_VE,S
   SN_ANGLE,SN_STATE,SN_LOAD,SN_CA50,SN_BOOST,SN_TIME,SN_CUT,
   SN_DEG,SN_HEAT,SN_SPARK,SN_BURN,SN_CAM,SN_PLATE,
   SN_TARGET,SN_GATE,SN_SHAFT,SN_SHAFT2,SN_CEFF,SN_CFLOW,SN_PRATIO,SN_RELIEF,SN_DRIVE,SN_BYPASS,SN_ON2,
-  SN_KNOCK,SN_NKNOCK,SN_KRET,SN_KSEV,SN_COOL,SN_OIL,SN_METAL,SN_COLD,SN_TRIM,SN_CLOSED,SN_AFTER,SN_UNBURNT,SN_FLAME,SN_FLAME2,SN_MISS,SN_STUNT,SN_SPEED,SN_GEAR,SN_CLUTCH,SN_TRAVEL,SN_PULL,SN_RUN,SN_T100,SN_CYLP,SN_COUNT=SN_CYLP+MAXCYL};
+  SN_KNOCK,SN_NKNOCK,SN_KRET,SN_KSEV,SN_COOL,SN_OIL,SN_METAL,SN_COLD,SN_TRIM,SN_CLOSED,SN_AFTER,SN_UNBURNT,SN_FLAME,SN_FLAME2,SN_MISS,SN_STUNT,SN_SPEED,SN_GEAR,SN_CLUTCH,SN_TRAVEL,SN_PULL,SN_RUN,SN_T100,SN_FLAP,SN_CYLP,SN_COUNT=SN_CYLP+MAXCYL};
 static double snap[SN_COUNT];
 /* The last full cycle by crank angle, for slow motion and graphs. The current instant would not match a slowed-down crank (spec 8.2). */
 #define TAB_DEG   720          /* rows for the cylinders, 1 degree each */
@@ -91,14 +91,14 @@ void EXPORT(set_speed)(double rpm){E.w=rpm*PI/30;}
 /* id: 0 ignition, 1 starter, 2 mode, 3 variation, 4 pedal, 5 target rpm, 6 managed, 7 relief valve type, 8 fixed boost, 9 light rotors,
  * 10 knock (0 none, 1 without protection, 2 with knock control), 11 limiter, 12 pops 0..2, 13 anti-lag, 14 extra ignition advance deg, 15 launch rpm, 16 warm-up speed,
  * 17 temperature of the whole engine K, 18 to 21 fuel: octane, J/kg, air to fuel ratio, evaporation heat J/kg, 22 exhaust metal K, 23 pilot injection,
- * 24 gear, 25 shifts by itself, 26 brake 0..1, 27 slope */
+ * 24 gear, 25 shifts by itself, 26 brake 0..1, 27 slope, 28 exhaust valve: 0 by itself 1 open 2 shut */
 void EXPORT(control)(int id,double x){switch(id){
   case 0:E.k.ignition=x!=0;break;case 1:if(x!=0)E.u.autoStart=1;else E.u.autoStart=0;break;
   case 2:if(E.k.mode!=(int)x){E.dynoI=0;if((int)x==MODE_CAR)car_init(&E.car,&C);}E.k.mode=(int)x;break;case 3:E.k.variation=x!=0;break;case 4:E.k.pedal=x;break;case 5:E.k.target=x;break;case 6:E.k.managed=x!=0;break;case 7:E.c.relief=C.relief=(int)x;break;case 8:E.k.fixedBoost=x!=0;break;case 9:E.k.quick=x!=0;break;
   case 10:E.k.knock=(int)x;break;case 11:E.k.limiter=(int)x;break;case 12:E.k.pops=(int)x;break;case 13:E.k.antilag=x!=0;break;case 14:E.k.advance=x*C.turn;break;case 15:E.k.launch=x;break;case 16:E.k.warmRate=x;break;
   case 17:heat_set(&E,x,x>340?dmax(E.h.Tm,T_START):x);heat_walls(&E);break;case 18:E.c.octane=C.octane=x;engine_fuel(&E);break;case 19:E.c.LHV=C.LHV=x;break;
   case 20:{double l=C.AFR/C.AFRstoich;E.c.AFRstoich=C.AFRstoich=x;E.c.AFR=C.AFR=l*x;}break;case 21:E.c.latent=C.latent=x;break;case 22:heat_set(&E,E.h.Tc,x);heat_walls(&E);break;case 23:E.k.noPilot=x==0;break;
-  case 24:E.k.gear=(int)x;break;case 25:E.k.autoShift=x!=0;if(x==0)E.k.gear=E.car.want;break;case 26:E.k.brake=x;break;case 27:E.k.slope=x;break;}}
+  case 24:E.k.gear=(int)x;break;case 25:E.k.autoShift=x!=0;if(x==0)E.k.gear=E.car.want;break;case 26:E.k.brake=x;break;case 27:E.k.slope=x;break;case 28:E.k.flap=(int)x;break;}}
 void EXPORT(tune)(int i,double v){sound_tune(i,v);}
 double EXPORT(tuned)(int i){return sound_tuned(i);}
 void EXPORT(set_fade)(double to,int now){fadeTo=to;if(now)fade=to;}
@@ -131,11 +131,11 @@ void EXPORT(render)(int n){
     snap[SN_KNOCK]=s->knock;snap[SN_NKNOCK]=(double)E.tot.nknock;snap[SN_KRET]=r/C.turn;snap[SN_KSEV]=E.sev;snap[SN_COOL]=h->Tc;snap[SN_OIL]=h->To;snap[SN_METAL]=h->Tm;snap[SN_COLD]=h->cold;
     snap[SN_TRIM]=E.u.trim;snap[SN_CLOSED]=E.u.closed;snap[SN_AFTER]=h->power;snap[SN_MISS]=(double)E.tot.nmiss;snap[SN_STUNT]=E.u.alag?2:E.u.late?1:0;
     static double ft[2],fx[2],fl[2],un,m0,f0;double k=1-dmin(1,n/(0.05*outFs));for(int o=0;o<2;o++){double T=0,X=0;
-      for(int i=0;i<C.npipe;i++)if(C.pipe[i].to==END_OUTLET&&C.pipe[i].toIx==o){double w[4];int j=end_cell(&E.N.p[2*C.ngrp+i],1);pipe_prim(&E.N,j,w);T=w[2]/w[0]/RG;X=E.N.X[j]/w[0]*C.AFRstoich;}
+      for(int i=C.npipe-1;i>=0;i--)if(C.pipe[i].to==END_OUTLET&&C.pipe[i].toIx==o){double w[4];int j=end_cell(&E.N.p[2*C.ngrp+i],1);pipe_prim(&E.N,j,w);T=w[2]/w[0]/RG;X=E.N.X[j]/w[0]*C.AFRstoich;}
       ft[o]=T>ft[o]?T:T+(ft[o]-T)*k;fx[o]=dmax(X,fx[o]*k);fl[o]=clampd((ft[o]-FLAME_T)/100,0,1)*clampd(fx[o]/FLAME_X,0,1);}
     double dm=h->mOut-m0,df=E.tot.fuel-f0;m0=h->mOut;f0=E.tot.fuel;if(dm<0||df<0)dm=df=0;static double am,af;double q=dmin(1,n/(0.5*outFs));am+=q*(dm-am);af+=q*(df-af);un=af>1e-12?am/af:0;
     snap[SN_UNBURNT]=clampd(un,0,1);snap[SN_FLAME]=fl[0];snap[SN_FLAME2]=fl[1];}
-  {const Car*q=&E.car;const int on=E.k.mode==MODE_CAR;snap[SN_SPEED]=on?q->v:0;snap[SN_GEAR]=on?(q->phase==SHIFT_OPEN?q->want:q->gear):0;snap[SN_CLUTCH]=on?q->grip:0;snap[SN_TRAVEL]=on?q->dist:0;snap[SN_PULL]=on?q->acc:0;snap[SN_RUN]=on?q->tRun:0;snap[SN_T100]=on?q->t100:0;}
+  {const Car*q=&E.car;const int on=E.k.mode==MODE_CAR;snap[SN_SPEED]=on?q->v:0;snap[SN_GEAR]=on?(q->phase==SHIFT_OPEN?q->want:q->gear):0;snap[SN_CLUTCH]=on?q->grip:0;snap[SN_TRAVEL]=on?q->dist:0;snap[SN_PULL]=on?q->acc:0;snap[SN_RUN]=on?q->tRun:0;snap[SN_T100]=on?q->t100:0;snap[SN_FLAP]=E.flap;}
   for(int i=0;i<MAXCYL;i++)snap[SN_CYLP+i]=i<E.nc?E.cy[i].p:0;}
 
 /* freestanding build: the compiler may still ask for these */

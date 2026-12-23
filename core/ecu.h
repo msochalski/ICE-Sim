@@ -6,7 +6,7 @@ enum{MODE_FREE=0,MODE_DYNO=1,MODE_FIXED=2,MODE_CAR=3};
 enum{LIM_PRESET=0,LIM_FUEL=1,LIM_SPARK=2,LIM_SOFT=3};
 enum{KNOCK_OFF=0,KNOCK_FREE=1,KNOCK_GUARD=2};                  /* no knock at all like the reference engine; knock without protection; with knock control */
 typedef struct{int ignition,starter,mode,variation,managed,fixedBoost,quick;double pedal,target;
-  int gear,autoShift,hold;double brake,slope;                   /* in the car: gear asked for (0 neutral), 1 = shifts by itself, hold = stands with the brake on (set by the car), brake 0..1, slope as rise over run */
+  int gear,autoShift,hold;double brake,slope;int flap;                   /* in the car: gear asked for (0 neutral), 1 = shifts by itself, hold = stands with the brake on (set by the car), brake 0..1, slope as rise over run; flap = exhaust valve: 0 by itself, 1 open, 2 shut */
   int knock,limiter,pops,antilag,noPilot;double advance,launch,warmRate;   /* advance = extra ignition advance deg; launch = rpm to hold at full pedal, 0 = off; warmRate = coolant and oil change this many times faster, 0 = all temperatures stand still, for measurements */
 }Controls;
 /* managed = 0 gives the bare reference engine: fixed mixture and timing, no idle control, no limiter.
