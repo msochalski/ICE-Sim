@@ -16,7 +16,7 @@ npm install
 npm run dev
 ```
 
-Open the address it prints and press **Start engine**. Keyboard: E starts and stops, Space is full throttle, up and down arrows move the pedal.
+Open the address it prints and press **Start engine**. Keyboard: E starts and stops, Space is full throttle, up and down arrows move the pedal. On the road, left and right arrows change gear and B brakes.
 
 If you host the built app elsewhere, send these two headers. Without them it still runs, with 60 ms of sound kept ready instead of 40.
 
@@ -46,6 +46,7 @@ After a change in `core/`, rebuild the core with `npm run wasm`. This needs clan
 | `npm run test:core` | Physics against theory and the reference, mass balance, idle, stop | 1 to 8 |
 | `npm run test:sound` | Engine orders, aliasing, limiter, clicks, turbo sounds, knock, moving parts, published torque and power of every engine | 11, 12, 13, 16, 17, 18 |
 | the same, files `builder*` and `export` | Built engines: every layout and kind of charging, 20 random engines, files, the search for torque and power, WAV files | |
+| the same, files `car*`, `driveby`, `parts` | The car: 0 to 100 km/h of 22 cars, gear changes, hills. Pitch and level of a car driving past. The extra parts of the exhaust | |
 | the same, files `light`, `pace`, `effort`, `lighten`, `device` | Light detail stays the same engine, the picture finds its quality, the load forecast, the simplified 3D parts, the device test | |
 | `npm run build && TABLE=1 node tools/browser-check.ts` | The page in Chromium, picture against sound, and the table of spec 11.1 measured through the page | 6, 19 |
 | `npm run build && node tools/browser-check.ts 600` | Ten minutes in Chromium without sound gaps. Needs Playwright | 14 |
@@ -56,7 +57,7 @@ Write an engine to a sound file:
 node tools/render.ts v8_cross_ls3 v8.wav behind street
 ```
 
-Places to listen from: behind, front, side, bay, cabin. Surroundings: open, street, garage.
+Places to listen from: behind, front, side, bay, cabin, roadside. For the last one use the run `past`, in which the car drives past. Surroundings: open, street, garage.
 
 ## Tune the sound
 
@@ -89,6 +90,29 @@ Your engines are kept in the browser. **Save as a file** writes one as JSON, **O
 ```bash
 node tools/render.ts my-engine.json sound.wav behind street pull
 ```
+
+## On the road
+
+**On the road** puts the engine into the car it belongs to (`core/vehicle.c`, sizes in `presets/cars.ts`). The engine then has to move the mass of the car against air, tyres and hills.
+
+- **Clutch and drive shafts** are a spring with a damper that can carry only so much torque. That gives the slip when moving off, the jolt after a gear change and the wind-up of the shafts.
+- **Gears** change by themselves or by hand. A manual box needs about 0.15 s, an automatic hands over without a gap. When it changes down, the engine control gives gas to match the speed. A gear that would turn the engine too fast is refused until the car is slow enough.
+- **Traction** is limited by a grip figure per car, and a simple traction control takes back the throttle before the tyres spin.
+
+For 22 cars there is a published time from 0 to 100 km/h. The model is within 16% of all of them and within 13% of most. The gear ratios of the BMW 330i, the Honda S2000 and the Corvette were looked up, the other car figures are typical values from general knowledge and marked so in the file.
+
+**At the roadside, the car drives past** is a listening place 5 m beside the road. Every sound source of the car has its own distance, so the sound arrives later the further away it is. The change in pitch follows from that by itself, there is no pitch effect. A second path over the road surface arrives a little later and makes the tone colour change while the car passes.
+
+## Parts of the exhaust
+
+In the builder, tab Exhaust, there are four extra parts for every engine with mufflers. The engines in the list are built without them.
+
+- **Side resonator**: a closed can on a short neck. The gas in the neck swings on the gas in the can, and at one note the two swallow the sound. Set to the main note of a four-cylinder engine at 3000 rpm, it takes about 7 dB off that note.
+- **Closed side pipe**: its echo cancels a note whose wave is four times as long as the pipe. In the same test it takes 15 dB off.
+- **Damping wool** takes high notes out and leaves low ones.
+- **Exhaust valve**: opens a way around the last muffler above a set speed or at more than 70% throttle. Next to the volume you can hold it open or shut. On a V8 at 6500 rpm it makes 11 dB of difference.
+
+The first two only work where the note has much pressure in the pipe, so their place matters as much as their size.
 
 ## Phones and slow computers
 
@@ -148,7 +172,16 @@ The table in section 6 of the specification has the odd cylinders of the GM-type
 
 ## Status
 
-All 12 milestones are built.
+All 12 milestones are built, and also three parts of the specification that belong to no milestone: the car (4.6), the exhaust parts (7.5) and the car driving past (7.6).
+
+The specification also describes engines and parts that are **not built**:
+
+- Ignition without a spark in petrol engines (HCCI, SPCCI), hydrogen and methanol as fuel.
+- Opposed pistons, free pistons, a true Atkinson linkage and variable compression.
+- Cylinder deactivation, and valves whose lift replaces the throttle (Valvetronic).
+- Twin-scroll and electric turbos, and two turbos one after the other. Two turbos side by side and a turbo together with a supercharger are there.
+- Some cylinder layouts: inline-8, V4, V16, VR5, VR6, W engines, flat-2, flat-12 and radial engines.
+- Hybrid drive. The Prius engine runs alone, with gears it does not have in the real car.
 
 Known limits:
 
@@ -160,11 +193,13 @@ Known limits:
 - The cooling by evaporating fuel counts for knock, but not for the amount of air drawn in. E85 therefore gains less power than in a real engine.
 - Knock does no damage, and it does not heat the piston. A real engine would not survive minutes of what the page allows.
 - The base ignition map, the mixture and the launch and anti-lag settings are typical values. Makers do not publish theirs.
-- Variable valve timing has two positions, one for idle and one for the rest. Valvetronic and twin-scroll turbines are not modelled.
+- Variable valve timing has two positions, one for idle and one for the rest. The real B48 has Valvetronic and a twin-scroll turbine. Here it has a throttle and a plain turbine.
 - No real phone or laptop was available during development. Measured were computing times, a phone layout in Chromium and a processor slowed down 2.5 times. **Does it run well here?** on the page gives the figures of your own device. The ten minute test has passed without a gap on a shared cloud machine, with the V8 and without the 3D picture, because that machine has no graphics chip.
 - Light detail damps sharp waves more. Averaged over three speeds the engines are up to 3 dB quieter than at normal detail, at single speeds up to 5 dB, and high detail is louder than normal by about the same. Torque at full load stays within 3%. The two-stroke is the exception: its torque drops off about 500 rpm earlier at the top.
 - The two-stroke needs three times finer time steps than the other engines, so its single cylinder takes about as much computing as a V8. Its torque still changes by about 3% with steps half as long, more than the 2% the specification allows, so its test has a limit of 4%. Three of its fitted values sit at the edge of what is believable: how well the ports keep fresh and burned gas apart, a narrow exhaust port, and low friction. Between the two published points the curve was fitted to typical values, not to a measurement.
 - The two-stroke's exhaust valve switches at a fixed speed, and its gearbox and balance shaft are left out.
 - The oil burned by the rotary and the two-stroke is not counted. The blue smoke of the two-stroke is only drawn.
 - Residual gas at idle is high on the V8 (55 to 69 %). The reference kernel behaves the same way, so it was left alone.
+- The car has no steering, no weight shift and no tyre noise. Full throttle through all gears is believable, fuel use at a steady speed has not been checked against published figures.
+- Damping wool takes 8 dB off the notes between 2 and 4 kHz at normal detail, but 5 dB at light and 20 dB at high detail. The coarser the pipe cells, the more high notes are already lost without wool.
 - All sound constants at the top of `core/sound.c` are starting points. They still need tuning by ear.

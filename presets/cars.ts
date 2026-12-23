@@ -1,9 +1,9 @@
-// The car around each engine, spec 4.6. [S] = from the maker's data sheet, the rest [K]: typical published values from general knowledge, not looked up.
+// The car around each engine, spec 4.6. [S] = looked up, from the maker unless another place is named, the rest [K]: typical published values from general knowledge, not looked up.
 // mass with driver (75 kg), CdA = drag coefficient times frontal area, radius = rolling radius under load. to100 = published time from 0 to 100 km/h, only for the tests.
 import type { Vehicle } from "./schema.ts";
 type Row = [name: string, mass: number, cdA: number, radius: number, final: number, gears: number[], grip: number, to100: number, more?: Partial<Vehicle>];
 const car = ([name, mass, dragArea, wheelRadius, final, gears, grip, , more]: Row): Vehicle => ({ name, mass, dragArea, wheelRadius, final, gears, grip, rolling: 0.012, efficiency: 0.92, shiftTime: 0.15, ...more });
-const ZF: number[] = [5.25, 3.36, 2.172, 1.72, 1.316, 1, 0.822, 0.64]; // [S] BMW press kit T0285581EN
+const ZF: number[] = [5.25, 3.36, 2.172, 1.72, 1.316, 1, 0.822, 0.64]; // [S] BMW press kit T0285581EN, final drive of the 330i from cars-data.com and auto-data.net
 /** grip in g: about 0.45 with driven front wheels, 0.65 to 0.75 rear, 0.95 all four, 0.9 for a motorcycle before its front wheel lifts */
 export const ROWS: Record<string, Row> = {
   i4_f20c: ["Honda S2000", 1325, 0.62, 0.306, 4.756 /* 1.160 x 4.1 */, [3.133, 2.045, 1.481, 1.161, 0.971, 0.811] /* [S] Honda, 2002 */, 0.65, 6.2],
@@ -17,7 +17,7 @@ export const ROWS: Record<string, Row> = {
   i6_turbo_2jz: ["Toyota Supra Turbo", 1645, 0.64, 0.308, 3.266, [3.827, 2.36, 1.685, 1.312, 1, 0.793], 0.7, 5.1],
   i6_d13k: ["Volvo FH with a loaded trailer, 40 tonnes", 40000, 5.5, 0.492, 2.64, [14.94, 11.73, 9.04, 7.09, 5.54, 4.35, 3.44, 2.7, 2.08, 1.63, 1.27, 1], 0.3, 0, { shiftTime: 0.3, rolling: 0.006 }],
   v6_vq35: ["Nissan 350Z", 1540, 0.62, 0.329, 3.538, [3.794, 2.324, 1.624, 1.271, 1, 0.794], 0.65, 5.9],
-  v8_cross_ls3: ["Chevrolet Corvette C6", 1535, 0.58, 0.331, 3.42, [2.97, 2.07, 1.43, 1, 0.84, 0.56] /* [S] 2008 data sheet, Z51 */, 0.75, 4.3],
+  v8_cross_ls3: ["Chevrolet Corvette C6", 1535, 0.58, 0.331, 3.42, [2.97, 2.07, 1.43, 1, 0.84, 0.56] /* [S] Z51, corvsport.com, an enthusiast site */, 0.75, 4.3],
   v8_flat_voodoo: ["Ford Mustang Shelby GT350", 1780, 0.82, 0.335, 3.73, [3.25, 2.23, 1.61, 1.24, 1, 0.63], 0.75, 4.5],
   v10_s85: ["BMW M5 E60", 1830, 0.7, 0.331, 3.62, [3.99, 2.65, 1.81, 1.39, 1.16, 1, 0.83], 0.7, 4.7, { shiftTime: 0.08 }],
   v10_lfa: ["Lexus LFA", 1555, 0.65, 0.335, 3.42, [3.23, 2.19, 1.61, 1.23, 0.97, 0.8], 0.8, 3.7, { shiftTime: 0.15 }],

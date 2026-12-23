@@ -75,6 +75,7 @@ static void cylinder(Engine*e,int i,double dth,double dt,double*T1o,double*T2o){
   const int rot=c->kind==KIND_ROTARY;double Ai,Ae;
   if(rot){Ai=port_area(c,th,rpm,0,&Li);Ae=port_area(c,th,rpm,1,&Le);Li*=cam->Li;Le*=cam->Le;}   /* lift only stands for "how far open" here */
   else{Ai=valve_area(c->ni,c->Di,Li);Ae=valve_area(c->ne,c->De,Le);}
+  Ai=dmin(Ai,in->Ae[1]);Ae=dmin(Ae,ex->Ae[0]);                  /* a pipe narrower than the open valve lets through no more than its own section */
   double fi=Li>0?flow(Ai,p01,T01,y->p,y->T,1.37):0;            /* + into the cylinder */
   double fe=Le>0?flow(Ae,y->p,y->T,p2,T2,1.32):0;              /* + out of the cylinder */
   double fl=c->leak>0?flow(c->leak,y->p,y->T,PATM,CRANKCASE_T,1.35):0;           /* ring gaps, + out */

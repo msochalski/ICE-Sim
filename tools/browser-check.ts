@@ -21,7 +21,7 @@ const read = () => page.evaluate(() => { const s = (globalThis as any).sim; s.up
 const log = async (what: string) => { const r = await read(); console.log(what.padEnd(26), `${r.state.padEnd(13)} ${r.rpm.toFixed(0).padStart(5)} rpm ${r.torque.toFixed(0).padStart(5)} Nm  core ${(r.load * 100).toFixed(0)}%  gaps ${r.underruns}  buffer ${(r.buffer * 1000).toFixed(0)} ms  loud ${r.loudness.toFixed(3)} Pa  limiter ${r.limiter.toFixed(2)}  ${r.mode}`); return r; };
 // remember when each gap in the sound happened, and how long the page itself was stuck around that time
 await page.evaluate(() => { const s = (globalThis as any).sim, g: string[] = (globalThis as any).gapLog = []; let u = 0, last = performance.now();
-  setInterval(() => { const n = performance.now(), x = s.health.underruns; if (x > u) g.push(`${x - u} at ${(n / 1000).toFixed(1)} s (page stuck ${(n - last).toFixed(0)} ms, ${s.get("rpm").toFixed(0)} rpm)`); u = x; last = n; }, 20); });
+  setInterval(() => { const n = performance.now(), x = s.health.underruns; if (x > u) g.push(`${x - u} at ${(n / 1000).toFixed(1)} s (page stuck ${(n - last).toFixed(0)} ms, ${s.get("rpm").toFixed(0)} rpm, clock ${new Date().toISOString().slice(11, 23)})`); u = x; last = n; }, 20); });
 await page.click("#start"); await page.waitForTimeout(3500); const idle = await log("idle");
 // spec test 19: crank angle on screen against the angle of the sound that is being played, at 600 rpm
 const sync = await page.evaluate(async () => {
