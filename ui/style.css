@@ -29,6 +29,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--accent);cur
 .drive input{accent-color:#fff}
 .check,.modes label{display:flex;gap:10px;align-items:center;min-height:32px;cursor:pointer}.check input,.modes input{width:20px;height:20px;flex:none;margin:0}
 .modes{display:flex;flex-wrap:wrap;gap:4px 22px}.hint{font-size:14px;opacity:.88}
+.road{display:grid;gap:12px}.road[hidden]{display:none}.road dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}.road dl div{display:flex;flex-direction:column-reverse}.road dt{font-size:14px;color:inherit;opacity:.9}.road dd{margin:0;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.pedals{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:10px}#brake,#quickBrake{touch-action:none}#brake.on,#quickBrake.on{background:#fff;color:#8e170f}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}.drive :focus-visible,.top :focus-visible{outline-color:#fff}
 .readouts{background:var(--panel)}
 #stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 48px;padding-block:28px 24px}.group h3{margin:0 0 6px;font-size:16px;font-weight:700}
@@ -85,6 +86,6 @@ progress{accent-color:var(--accent);width:min(320px,100%);height:12px;align-self
 /* not fully opaque: otherwise Chromium leaves out the covered part of the engine picture at the wrong end, which shows as a black strip */
 .quick{display:none}
 @media(max-width:1000px),(pointer:coarse){.quick:not([hidden]){display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:14px;position:fixed;inset:auto 0 0;z-index:9;opacity:.99;background:var(--field);color:var(--onfield);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}main{padding-bottom:76px}}
-.quick p{min-width:78px;font-size:14px;line-height:1.1;text-align:right}.quick b{display:block;font-size:22px;font-variant-numeric:tabular-nums}#quickKey{min-width:72px;background:#fff;color:#8e170f;border-color:#fff}
+.quick:has(#quickBrake:not([hidden])){grid-template-columns:auto auto auto minmax(0,1fr);gap:10px}#quickBrake{min-width:72px;min-height:56px}.quick p{min-width:78px;font-size:14px;line-height:1.1;text-align:right}.quick b{display:block;font-size:22px;font-variant-numeric:tabular-nums}#quickKey{min-width:72px;background:#fff;color:#8e170f;border-color:#fff}
 #quickGas{position:relative;overflow:hidden;min-height:56px}#quickGas i{position:absolute;inset:0;background:#fff;opacity:.35;transform-origin:0 0;transform:scaleX(var(--open,0))}#quickGas span{position:relative}
 .device{background:var(--panel);padding-block:32px}.device #deviceNote{color:var(--ink);font-weight:600}#deviceOut{display:grid;gap:10px;justify-items:start}#deviceOut[hidden]{display:none}#deviceText{width:100%;font:14px/1.5 ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}

@@ -1,9 +1,8 @@
 // Runs on the page: starts the audio output and the physics thread and connects them.
 import { SNAP, SNAP_SIZE, STATE, type CtrlKey, type CycleTable, type Settings, type SnapKey, CTRL } from "./core.ts";
-import { H, RING, SNAP_EXTRA, makeShared, openShared, type Shared, type SharedBuffers } from "../audio/ring.ts";
+import { H, RING, RLAY, SNAP_EXTRA, makeShared, openShared, type Shared, type SharedBuffers } from "../audio/ring.ts";
 import { Player } from "../audio/player.ts";
 import { ringWrite } from "../audio/ring.ts";
-import { NLAY } from "./core.ts";
 import { DEFAULT_MIX, type MixSettings } from "../audio/mixer.ts";
 import { EngineClock } from "../render/clock.ts";
 import type { Tuning } from "../audio/tuning.ts";
@@ -47,8 +46,8 @@ export class SimClient {
   }
   /** Fallback for pages where AudioWorklet is blocked. */
   private pageAudio(ctx: AudioContext, port: MessagePort) {
-    this.health.mode = "messages (page audio)"; const p = this.player = new Player(ctx.sampleRate), data = new Float32Array(RING * NLAY); let w = 0, r = 0, ticks = 0;
-    port.onmessage = q => { const x = q.data as Float32Array, n = x.length / NLAY; ringWrite(data, w, Array.from({ length: NLAY }, (_, l) => x.subarray(l * n, (l + 1) * n)), n); w += n; }; port.postMessage(0);
+    this.health.mode = "messages (page audio)"; const p = this.player = new Player(ctx.sampleRate), data = new Float32Array(RING * RLAY); let w = 0, r = 0, ticks = 0;
+    port.onmessage = q => { const x = q.data as Float32Array, n = x.length / RLAY; ringWrite(data, w, Array.from({ length: RLAY }, (_, l) => x.subarray(l * n, (l + 1) * n)), n); w += n; }; port.postMessage(0);
     const sp = ctx.createScriptProcessor(1024, 0, 2); sp.connect(this.analyser!);
     sp.onaudioprocess = e => { r += p.play(data, r, w - r, e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1)); port.postMessage(r); if (this.taping) this.onSound(e.outputBuffer.getChannelData(0).slice(), e.outputBuffer.getChannelData(1).slice());
       this.health.underruns = p.underruns; this.health.loudness = p.mixer.loudness; if (++ticks % 8 === 0) { this.health.limiter = p.mixer.reduction; p.mixer.reduction = 1; this.worker!.postMessage({ type: "under", count: p.underruns }); } };

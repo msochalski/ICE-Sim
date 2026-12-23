@@ -11,7 +11,7 @@
 
 void engine_init(Engine*e,const Cfg*cfg,double fs,double dx){
   __builtin_memset(e,0,sizeof*e);e->c=*cfg;const Cfg*c=&e->c;
-  e->fs=fs;e->dt=1/fs;e->each=fs<36000?2:4;e->nc=c->ncyl;e->rng.s=1;e->k.managed=1;ecu_init(&e->u,c);
+  e->fs=fs;e->dt=1/fs;e->each=fs<36000?2:4;e->nc=c->ncyl;e->rng.s=1;e->k.managed=1;ecu_init(&e->u,c);car_init(&e->car,c);
   if(c->kind==KIND_ROTARY)geo_rotary(&e->g,c->ecc,c->rotR,c->rotW,c->CR);else geo_init(&e->g,c->B,c->S,c->rod,c->CR,c->pinOff);e->B02=3.26*m_pow(c->B,-0.2);
   net_init(&e->N,e->dt);
   /* pipes 2i and 2i+1 are the intake runner and header of cylinder or rotor i, the others follow */
@@ -112,7 +112,7 @@ static void cylinder(Engine*e,int i,double dth,double dt,double*T1o,double*T2o){
 
 void engine_step(Engine*e){
   const Cfg*c=&e->c;PipeNet*N=&e->N;const double dt=e->dt;Totals*t=&e->tot;
-  e->u.cold=e->h.cold;e->u.Tm=e->h.Tm;e->u.boost=e->a.pf;ecu_step(&e->u,c,&e->k,e->w,dt);e->sev*=1-dt*4;
+  e->u.cold=e->h.cold;e->u.Tm=e->h.Tm;e->u.boost=e->a.pf;{const double foot=e->k.pedal;if(e->k.mode==MODE_CAR)e->k.pedal=e->car.gas;ecu_step(&e->u,c,&e->k,e->w,dt);e->k.pedal=foot;}e->sev*=1-dt*4;
   if(e->k.mode==MODE_FIXED)e->w=e->k.target*PI/30;
   const double dth=e->dth=e->w*dt/DEG*c->turn;
   /* air supply */
@@ -151,7 +151,7 @@ void engine_step(Engine*e){
   if(e->k.starter&&w<wfree){e->Tstart=c->stT*(1-dmax(w,0)/wfree);e->Je+=STARTER_J*c->stT;}   /* one-way clutch: only pushes */
   /* the dyno takes hold once the engine runs and lets go when it is switched off */
   if(e->k.mode==MODE_DYNO&&(!e->k.managed||(e->k.ignition&&!e->u.autoStart&&w>0))){double er=w-e->k.target*PI/30;e->dynoI+=c->J*DYNO_BW*DYNO_BW*er*dt;e->Tload=2*c->J*DYNO_BW*er+e->dynoI;}
-  else{e->Tload=0;e->dynoI=0;}
+  else{e->dynoI=0;e->Tload=e->k.mode==MODE_CAR?car_step(&e->car,c,&e->k,&e->u,w,c->J,dt):0;}
   if(e->k.mode!=MODE_FIXED)e->w=crank_step(w,e->Tgas+e->Tstart-e->Tload-e->a.Tq,Tf,e->Je,dt);
   t->Wfric+=Tf*m_abs(w)*dt;t->Wsc+=e->a.Tq*w*dt;t->t+=dt;t->deg+=m_abs(dth);e->steps++;
   double th=e->th+dth;if(th>=720){th-=720;engine_stats(e,&e->last,t,&e->s);e->last=*t;}

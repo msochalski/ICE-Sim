@@ -47,6 +47,12 @@ export interface TwoStroke {
 /** Common rail diesel. */
 export interface DieselInjection { duration: number /* s for the full load quantity */; pilot: number /* kg per injection */; pilotLead: number /* s before the main injection */; start: number /* main injection, deg after TDC, negative before it */; advancePerKrpm: number /* deg earlier per 1000 rpm */; mixing: number /* s, how fast fuel and air mix */ }
 
+/** What the engine has to move, spec 4.6. */
+export interface Vehicle {
+  name: string; mass: number /* kg, with driver */; dragArea: number /* m2, drag coefficient times frontal area */; rolling: number /* rolling resistance coefficient */; wheelRadius: number /* m */;
+  efficiency: number /* share of the torque that reaches the wheels */; grip: number /* g, highest acceleration the driven tyres allow */; final: number /* ratio behind the gearbox */; gears: number[] /* 1 to 12 */; shiftTime: number /* s without drive while the lever moves, 0 for an automatic or a double clutch */;
+}
+
 export interface EnginePreset {
   id: string; name: string; description?: string;
   kind: "piston4" | "piston2" | "wankel" | "opposed";
@@ -72,6 +78,7 @@ export interface EnginePreset {
   frictionScale: number; wallTemp: number; ringLeakArea: number;
   starter: { stallTorque: number /* Nm at the crank */; freeRpm: number; ringGearTeeth: number };
   timingChainTeeth: number;
+  vehicle?: Vehicle /* a middle-sized car if missing */;
   reference: { torque: [number, number][]; power: [number, number][]; source: string };
 }
 
@@ -122,6 +129,7 @@ export function validatePreset(p: EnginePreset): { errors: string[]; warnings: s
     else { pos(q.turbineRadius ?? 0, "turbine radius"); if (!p.exhaust.some(e => e.type === "turbine" && e.stage === q.id)) errors.push(`turbo "${q.id}" has no turbine`); } }
   for (const e of p.exhaust) if (e.type === "turbine" && st.some(q => q.type === "turbo")) { if (!st.some(q => q.id === e.stage)) errors.push(`${e.id} drives no turbo`); pos(e.area ?? 0, "turbine area"); }
   if (st.length && !ind.throttle) errors.push("the place of the throttle is missing");
+  const car = p.vehicle; if (car) { pos(car.mass, "mass of the car"); pos(car.wheelRadius, "wheel radius"); pos(car.final, "final drive"); pos(car.grip, "grip"); if (car.gears.length < 1 || car.gears.length > 12 || car.gears.some((q, i) => !(q > 0) || (i > 0 && q >= car.gears[i - 1]))) errors.push("the car needs 1 to 12 gears, each longer than the one before"); }
   const sp = 2 * g.stroke * p.limits.redline / 60;
   if (sp > 27 && !p.rotary) warnings.push(`mean piston speed at the redline is ${sp.toFixed(1)} m/s, above the usual 27 m/s limit`);
   return { errors: [...new Set(errors)], warnings };

@@ -59,7 +59,7 @@ static int t7(const char*id,double rpm,double fs,double dx){load_cfg(id,&C);doub
   double lim=C.kind==KIND_TWO?.04:.02;   /* a tuned pipe turns small timing errors of a wave into torque */
   return check(fabs(a/b-1)<lim,"7  %-15s %4.0f rpm: %.1f Nm at %g kHz / %g mm, %.1f Nm at half the step, change %.2f%% (limit %.0f%%)",id,rpm,a,fs/1000,dx*1000,b,100*(a/b-1),100*lim);}
 
-static void start(const char*id,double fs){load_cfg(id,&C);engine_init(&E,&C,fs,.05);E.k=(Controls){.ignition=1,.managed=1,.variation=1};E.u.autoStart=1;}
+static void start(const char*id,double fs){load_cfg(id,&C);engine_init(&E,&C,fs,.05);E.k=(Controls){.ignition=1,.managed=1,.variation=1,.knock=KNOCK_GUARD,.warmRate=1};heat_set(&E,T_WARM,480);heat_walls(&E);E.u.autoStart=1;}   /* like the page: a warm engine whose exhaust has cooled for a few minutes */
 static int t8(const char*id){double fs=48000;start(id,fs);double tfire=0,lo=1e9,hi=0,sum=0,peak=0;int n=0,stall=0;
   for(long s=0;s<fs*65;s++){engine_step(&E);double t=s/fs;if(!tfire&&E.u.rpmSlow>C.idle*.75)tfire=t;peak=fmax(peak,engine_rpm(&E));
     if(t>5&&s%480==0){double r=E.s.rpm;lo=fmin(lo,r);hi=fmax(hi,r);sum+=r;n++;if(E.w<=0)stall=1;}}

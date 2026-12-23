@@ -31,7 +31,9 @@ int cfg_parse(Cfg*c,const double*x,int n){
   for(int i=0;i<c->nport;i++){PortCfg*p=&c->port[i];p->exhaust=NI;p->open=NX;p->close=NX;p->area=NX;p->ramp=NX;p->onRpm=NX;}
   c->exOpen=NX;c->exOpenLow=NX;c->exWidth=NX;c->trOpen=NX;c->trWidth=NX;c->caseCR=NX;c->reedArea=NX;c->reedHz=NX;c->reedDp=NX;c->scav=NX;
   c->nsec=NI;if(c->nsec>MAXSEC)return 16;for(int i=0;i<c->nsec;i++){c->secL[i]=NX;c->secD0[i]=NX;c->secD1[i]=NX;}c->headerCell=NX;
-  c->injTime=NX;c->pilot=NX;c->pilotLead=NX;c->soi=NX;c->soiRpm=NX;c->mixTime=NX;c->endCorr=NX;
+  c->injTime=NX;c->pilot=NX;c->pilotLead=NX;c->soi=NX;c->soiRpm=NX;c->mixTime=NX;
+  c->mass=NX;c->CdA=NX;c->crr=NX;c->wheelR=NX;c->driveEff=NX;c->grip=NX;c->final=NX;c->shift=NX;c->ngear=NI;if(c->ngear<1||c->ngear>MAXGEAR)return 18;for(int i=0;i<c->ngear;i++)c->gear[i]=NX;
+  c->endCorr=NX;
   if(NX!=CFG_MAGIC)return 8;                                   /* writer and reader disagree about the order */
   if(bad||x!=e)return bad?9:10;
   const int rot=c->kind==KIND_ROTARY;c->ngrp=rot?c->ncyl/3:c->ncyl;if(rot&&c->ncyl%3)return 17;for(int i=0;i<c->ncyl;i++)c->grp[i]=rot?i/3:i;

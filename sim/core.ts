@@ -13,7 +13,9 @@ export const SNAP = ["rpm", "cycleRpm", "torque", "power", "imep", "pmep", "fmep
   "boostTarget", "gate", "shaft", "shaft2", "compEff", "compFlow", "compPr", "relief", "drive", "bypass", "on2",
   // knock integral (1 = knock), knocks since the start, timing taken back in degrees, strength of the last one 0..1; temperatures in K; 0 warm..1 cold; mixture correction, lambda control on; heat burning in the exhaust in W,
   // share of the fuel that leaves unburned, flames at the tailpipes 0..1, cycles that did not fire, 1 = pops 2 = anti-lag
-  "knockIndex", "knocks", "knockRetard", "knockForce", "coolant", "oil", "metal", "cold", "trim", "lambdaControl", "afterburn", "unburned", "flame", "flame2", "misfires", "stunt", "cylP0"] as const;
+  "knockIndex", "knocks", "knockRetard", "knockForce", "coolant", "oil", "metal", "cold", "trim", "lambdaControl", "afterburn", "unburned", "flame", "flame2", "misfires", "stunt",
+  // the car: m/s, gear (0 = neutral), clutch 0 open..1 closed, m since it moved off, m/s2, s since then, s to 100 km/h (0 = not reached)
+  "speed", "gear", "clutch", "travel", "pull", "runTime", "to100", "cylP0"] as const;
 export type SnapKey = typeof SNAP[number];
 export const SNAP_SIZE = SNAP.length - 1 + 16;
 /** Layout of the cycle table in core/api.c. Cylinder rows are 1 degree apart, pipe rows 8 degrees. */
@@ -21,7 +23,7 @@ export const TAB = { fields: 6, p: 0, T: 1, burn: 2, burned: 3, flowIn: 4, flowE
 /** cyl[(deg * nc + cylinder) * TAB.fields + field], pipe[row * cells + cell], vol[row * nv + volume] with volume 0 = plenum. Row = global crank angle. */
 export interface CycleTable { nc: number; cells: number; nv: number; cyl: Float32Array; pipe: Float32Array; vol: Float32Array; start: number[]; count: number[]; /** two-stroke: rows of the crankcase, with p, T, reed opening as burn, exhaust valve as burned, flow through the reed as flowIn */ under?: Float32Array }
 export const CTRL = { ignition: 0, starter: 1, mode: 2, variation: 3, pedal: 4, target: 5, managed: 6, relief: 7, fixedBoost: 8, quick: 9,
-  knock: 10, limiter: 11, pops: 12, antilag: 13, advance: 14, launch: 15, warmRate: 16, temperature: 17, octane: 18, lhv: 19, stoich: 20, latent: 21, metal: 22, pilot: 23 } as const;
+  knock: 10, limiter: 11, pops: 12, antilag: 13, advance: 14, launch: 15, warmRate: 16, temperature: 17, octane: 18, lhv: 19, stoich: 20, latent: 21, metal: 22, pilot: 23, gear: 24, autoShift: 25, brake: 26, slope: 27 } as const;
 export type CtrlKey = keyof typeof CTRL;
 export type Settings = Partial<Record<CtrlKey, number>>;
 export const STATE = ["Off", "Running down", "Cranking", "Running", "Stalled"];
@@ -35,15 +37,16 @@ type Exports = {
   set_fade(to: number, now: number): void; get_fade(): number; render(n: number): void;
 };
 const BENCH_METAL = 850; // K, exhaust of an engine at full load for a while, T_METAL in core/heat.h
+const SPEED = SNAP.indexOf("speed");
 export class Core {
   /** One view per sound layer, valid for the first n samples after render(n). Pascal at 1 m. */
-  readonly layers: Float32Array[]; readonly snapshot: Float64Array;
+  readonly layers: Float32Array[]; /** the layers and the speed of the car, for the mixer */ readonly out: Float32Array[]; private v = 0; readonly snapshot: Float64Array;
   private x: Exports; private cylinders = 0; private groups = 0; private two = false; private volumes = 0; private pipes: number[] = [];
   /** pipe cells of the loaded engine */ get cells() { return this.x.cells(); }
   private constructor(x: Exports) {
     this.x = x; const b = x.memory.buffer, p = x.layers(), st = x.layer_stride();
     if (x.layer_count() !== NLAY || st !== MAX_BLOCK || x.snapshot_size() !== SNAP_SIZE) throw new Error("core.wasm does not match sim/core.ts, rebuild it");
-    this.layers = Array.from({ length: NLAY }, (_, i) => new Float32Array(b, p + 4 * st * i, st));
+    this.layers = Array.from({ length: NLAY }, (_, i) => new Float32Array(b, p + 4 * st * i, st)); this.out = [...this.layers, new Float32Array(MAX_BLOCK)];
     this.snapshot = new Float64Array(b, x.snapshot(), SNAP_SIZE);
   }
   static async create(wasm: BufferSource): Promise<Core> {
@@ -82,6 +85,6 @@ export class Core {
   }
   fadeTo(v: 0 | 1, now = false) { this.x.set_fade(v, +now); }
   get fade() { return this.x.get_fade(); }
-  render(n: number) { this.x.render(n); }
+  render(n: number) { this.x.render(n); const v = this.snapshot[SPEED], s = this.out[NLAY], d = (v - this.v) / n; for (let i = 0; i < n; i++) s[i] = this.v + d * (i + 1); this.v = v; }
   get(k: SnapKey) { return this.snapshot[SNAP.indexOf(k)]; }
 }

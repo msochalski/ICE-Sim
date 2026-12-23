@@ -8,6 +8,7 @@
 #include "turbo.h"
 #include "heat.h"
 #include "combustion.h"
+#include "vehicle.h"
 typedef struct{
   double m,E,Y,T,V,p,th,dV;                                    /* mass, energy, burned mass, temperature, volume, pressure, local angle 0..720 (0 = firing TDC) */
   double mf,air,xb,th0,dur,afr;                                /* this cycle's fuel, trapped air, burned fraction, burn start and length */
@@ -32,7 +33,7 @@ typedef struct{
   double th,dth,w,Je,Tgas,Tload,Tstart,dynoI,B02;              /* crank angle deg, step deg, speed rad/s */
   Air a;double boost,psrc;                                     /* boost = gauge pressure in front of the throttle, or in the plenum behind a supercharger [bar] */
   double mdotIn,mdotOut[MAXOUT],jet[MAXOUT],velOut[MAXOUT];    /* throttle and outlet mass flow kg/s, outlet momentum flow N, outlet gas speed m/s */
-  Heat h;double fmep,skip,knScale,sev;Rng rng;Totals tot,last;   /* skip = memory of the soft limiter, sev = strength of the latest knock 0..1, fades */
+  Car car;Heat h;double fmep,skip,knScale,sev;Rng rng;Totals tot,last;   /* skip = memory of the soft limiter, sev = strength of the latest knock 0..1, fades */
   Stats s;long steps;int each;                                 /* steps between two looks at the knock integral and the wall heat, about 0.08 ms. A power of two */
   int noHeat,noValves,noBurn;                                  /* test switches */
 }Engine;

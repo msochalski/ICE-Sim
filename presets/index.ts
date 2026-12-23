@@ -25,7 +25,8 @@ import twin from "./i4_tsi_twin.json" with { type: "json" };
 import d13k from "./i6_d13k.json" with { type: "json" };
 import renesis from "./r2_renesis.json" with { type: "json" };
 import rotax from "./t1_rotax_max.json" with { type: "json" };
-const list = (...p: unknown[]) => p as EnginePreset[];
+import { CARS } from "./cars.ts";
+const list = (...p: unknown[]) => (p as EnginePreset[]).map(q => ({ ...q, vehicle: CARS[q.id] }));
 /** Groups for the engine menu. The first engine of the first group is shown at the start. */
 export const GROUPS: { name: string; presets: EnginePreset[] }[] = [
   { name: "Inline", presets: list(f20c, b48a, b48b, b48c, prius, diesel, eco, tfsi, jz, d13k) },

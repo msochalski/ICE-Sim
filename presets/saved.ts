@@ -35,6 +35,7 @@ const PRESET = O({
   fuel: O({ type: S(20), lhv: N(1e7, 6e7), stoichAFR: N(5, 20), lambdaFull: N(0.6, 3), injection: E("port", "direct"), "octane?": N(60, 120), "latent?": N(1e5, 2e6) }),
   combustion: O({ "ca50?": N(-10, 60), "startOfCombustion?": N(-40, 40), burnBase: N(10, 150), burnPerKrpm: N(-5, 20), variation: N(0, 3), "holdOut?": N(0.2, 60), "later?": A(T(rpm, N(0, 30)), 0, 8) }),
   limits: O({ idle: N(300, 5000), redline: rpm, limiterRpm: rpm, limiter: E("fuel", "spark") }), inertia: N(5e-4, 50), reciprocatingMass: N(0, 20), frictionScale: N(0.2, 3), wallTemp: N(300, 700), ringLeakArea: N(0, 1e-5), starter: O({ stallTorque: N(1, 10000), freeRpm: N(50, 2000), ringGearTeeth: N(20, 400) }), timingChainTeeth: N(0, 200),
+  "vehicle?": O({ name: S(60), mass: N(50, 80000), dragArea: N(0.05, 15), rolling: N(0.001, 0.1), wheelRadius: N(0.08, 1), efficiency: N(0.5, 1), grip: N(0.1, 3), final: N(0.5, 20), gears: A(N(0.2, 30), 1, 12), shiftTime: N(0, 2) }),
   reference: O({ torque: points, power: points, source: S(600) }) });
 export const pack = (preset: EnginePreset, base: string): OwnEngine => ({ format: FORMAT, version: FORMAT_VERSION, base, preset });
 /** Reads a saved engine from a parsed file. */

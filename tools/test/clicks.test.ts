@@ -1,11 +1,11 @@
 // Spec test 13: no clicks on start, stop, preset change, listener change, sound gap. A click is a sample step far above what the running engine makes itself.
 import test from "node:test"; import assert from "node:assert/strict";
-import { newCore, preset } from "../lib.ts"; import { Mixer, DEFAULT_MIX, type MixSettings } from "../../audio/mixer.ts"; import { Player } from "../../audio/player.ts"; import { RING, ringWrite } from "../../audio/ring.ts"; import { ALL_KNOBS, STEPS, factorOf } from "../../audio/tuning.ts"; import { NLAY, type Core } from "../../sim/core.ts";
+import { newCore, preset } from "../lib.ts"; import { Mixer, DEFAULT_MIX, type MixSettings } from "../../audio/mixer.ts"; import { Player } from "../../audio/player.ts"; import { RING, RLAY, ringWrite } from "../../audio/ring.ts"; import { ALL_KNOBS, STEPS, factorOf } from "../../audio/tuning.ts"; import { NLAY, type Core } from "../../sim/core.ts";
 const B = 128, FS = 48000;
 class Rig { // the same chain as the app: core, ring, player with mixer
-  c!: Core; player = new Player(FS); data = new Float32Array(RING * NLAY); w = 0; r = 0; out: number[] = []; pend: (() => void) | null = null; L = new Float32Array(B); R = new Float32Array(B);
-  static async make(id: string) { const r = new Rig(); r.c = await newCore(); r.c.load(preset(id), FS); r.c.fadeTo(1); for (; r.w < 1920; r.w += B) { r.c.render(B); ringWrite(r.data, r.w, r.c.layers, B); } return r; } // the reserve that the page keeps too
-  run(s: number, gap = false) { for (let i = 0; i < s * FS; i += B) { if (!gap) { this.c.render(B); ringWrite(this.data, this.w, this.c.layers, B); this.w += B; if (this.pend && this.c.fade === 0) { this.pend(); this.pend = null; } }
+  c!: Core; player = new Player(FS); data = new Float32Array(RING * RLAY); w = 0; r = 0; out: number[] = []; pend: (() => void) | null = null; L = new Float32Array(B); R = new Float32Array(B);
+  static async make(id: string) { const r = new Rig(); r.c = await newCore(); r.c.load(preset(id), FS); r.c.fadeTo(1); for (; r.w < 1920; r.w += B) { r.c.render(B); ringWrite(r.data, r.w, r.c.out, B); } return r; } // the reserve that the page keeps too
+  run(s: number, gap = false) { for (let i = 0; i < s * FS; i += B) { if (!gap) { this.c.render(B); ringWrite(this.data, this.w, this.c.out, B); this.w += B; if (this.pend && this.c.fade === 0) { this.pend(); this.pend = null; } }
     this.r += this.player.play(this.data, this.r, gap ? 0 : this.w - this.r, this.L, this.R); this.out.push(...this.L); } }
   swap(id: string) { this.pend = () => { this.c.control("ignition", 0); this.c.load(preset(id), FS); this.c.fadeTo(1); }; this.c.fadeTo(0); }
   start() { this.c.control("ignition", 1); this.c.control("starter", 1); }
@@ -33,6 +33,13 @@ for (const id of ["i4_f20c", "v8_cross_ls3", "v8_flat_voodoo", "i6_turbo_2jz", "
   for (const [name, pedal, hold] of [["press", 1, first], ["release", 0, 1.5], ["press", 0.5, 0.45], ["release", 0, 1]] as const) { const s = r.out.length / FS; r.c.control("pedal", pedal); r.run(hold);
     const got = high(r.out, s, s + 0.1), own = Math.max(high(r.out, s - 0.4, s), high(r.out, s + 0.15, s + 0.45)); text += `${name} ${got.toFixed(3)} (engine ${own.toFixed(3)}) `; if (got > Math.max(own * 1.5, 0.02)) bad += `${name}: ${got.toFixed(3)} against ${own.toFixed(3)}; `; }
   t.diagnostic(text); assert.equal(bad, "");
+});
+for (const id of ["i4_f20c", "i4_b48_30i", "v8_cross_ls3", "i4_diesel", "i4_ninja_h2", "r2_renesis"]) test(`${id}: gear changes on the road do not click`, async t => {
+  const r = await Rig.make(id); r.c.control("mode", 3); r.start(); r.run(3); r.c.control("pedal", 1); let g = 1, text = "", bad = ""; const at: [string, number][] = [["moving off", r.out.length / FS]];
+  const drive = (s: number) => { for (let k = 0; k < s * 100; k++) { r.run(0.01); const q = r.c.get("gear"); if (q !== g) { at.push([`${g} to ${q}`, r.out.length / FS]); g = q; } } };
+  drive(6.5); r.c.control("autoShift", 0); r.c.control("pedal", 0.3); drive(0.6); const down = Math.max(1, g - 1); r.c.control("gear", down); drive(1.5); r.c.control("pedal", 0); r.c.control("brake", 0.6); drive(1);
+  assert.ok(at.length >= 3, "changes gear at least twice"); for (const [n, s] of at) { const got = high(r.out, s - 0.02, s + 0.3), own = Math.max(high(r.out, s - 0.5, s - 0.02), high(r.out, s + 0.3, s + 0.8)); text += `${n} ${got.toFixed(3)} (engine ${own.toFixed(3)}) `; if (got > Math.max(own * 1.5, 0.03)) bad += `${n}: ${got.toFixed(3)} against ${own.toFixed(3)}; `; }
+  t.diagnostic(text); assert.equal(bad, ""); assert.ok(r.out.every(v => Number.isFinite(v) && Math.abs(v) <= 0.95));
 });
 test("every tuning slider at its limit stays stable, and back at 100% nothing has changed", async () => {
   const play = async (f: number) => { const r = await Rig.make("v8_cross_ls3"), k = ALL_KNOBS.filter(q => q.index >= 0); k.forEach(q => r.c.tune(q.index, r.c.tuned(q.index) * f)); r.mix({ bass: f }); r.start(); r.run(2.5); r.c.control("pedal", 1); r.run(1.5); return r.out; };

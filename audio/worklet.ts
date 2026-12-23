@@ -1,7 +1,6 @@
 // AudioWorklet: reads the ring, mixes, outputs. No physics and no allocation per block here.
 import { Player } from "./player.ts";
-import { NLAY } from "../sim/core.ts";
-import { H, RING, openShared, ringWrite, type Shared, type SharedBuffers } from "./ring.ts";
+import { H, RING, RLAY, openShared, ringWrite, type Shared, type SharedBuffers } from "./ring.ts";
 import type { MixSettings } from "./mixer.ts";
 declare const sampleRate: number;
 declare class AudioWorkletProcessor { readonly port: MessagePort }
@@ -20,8 +19,8 @@ class Out extends AudioWorkletProcessor {
       else if (m.type === "record") { if (!m.on) this.hand(); this.tape = m.on ? [new Float32Array(TAKE), new Float32Array(TAKE)] : null; this.taped = 0; }
       else if (m.type === "shared") this.sh = openShared(m.buffers);
       else {
-        this.link = m.port; this.data = new Float32Array(RING * NLAY);
-        this.link.onmessage = (q: MessageEvent<Float32Array>) => { const x = q.data, n = x.length / NLAY; ringWrite(this.data, this.write, Array.from({ length: NLAY }, (_, l) => x.subarray(l * n, (l + 1) * n)), n); this.write += n; };
+        this.link = m.port; this.data = new Float32Array(RING * RLAY);
+        this.link.onmessage = (q: MessageEvent<Float32Array>) => { const x = q.data, n = x.length / RLAY; ringWrite(this.data, this.write, Array.from({ length: RLAY }, (_, l) => x.subarray(l * n, (l + 1) * n)), n); this.write += n; };
         this.link.postMessage(0);
       }
     };

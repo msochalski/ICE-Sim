@@ -12,8 +12,9 @@
 #define MAXCH   2             /* volumes between the air filter and the plenum: charge pipes and intercooler */
 #define MAXSTAGE 3            /* compressors of any kind */
 #define CFG_MAGIC   1129466181.0
-#define CFG_VERSION 5.0
+#define CFG_VERSION 6.0
 #define MAXPORT 8            /* ports of a rotary engine */
+#define MAXGEAR 12
 #define MAXSEC  8             /* cones and tubes of one expansion chamber */
 
 typedef struct{double ivo,ivc,evo,evc,Li,Le;}CamCfg;           /* ivo BTDC, ivc ABDC, evo BBDC, evc ATDC, seat to seat [deg]; lifts [m] */
@@ -68,6 +69,8 @@ typedef struct{
   int nsec;double secL[MAXSEC],secD0[MAXSEC],secD1[MAXSEC],headerCell;    /* header made of cones [m], and its cell size relative to the engine's */
   /* diesel with injection model: time to inject the full load quantity s (0 = fixed burn curve), pilot quantity kg and lead s, start of the main injection deg after TDC, earlier by deg per 1000 rpm, mixing time s */
   double injTime,pilot,pilotLead,soi,soiRpm,mixTime;
+  /* the car: kg with driver, drag area m2, rolling resistance, wheel radius m, share of the torque that reaches the wheels, highest acceleration the tyres allow g, ratios from crank to wheel; time without drive while the gear changes s, 0 = none */
+  double mass,CdA,crr,wheelR,driveEff,grip,final,shift;int ngear;double gear[MAXGEAR];
   /* worked out from the above */
   int ngrp,grp[MAXCYL];                                        /* cylinders that share one intake runner and header: the three chambers of a rotor */
   double injRate;                                              /* kg/s through one injector */

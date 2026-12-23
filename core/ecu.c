@@ -11,6 +11,8 @@ const EcuCfg ECU={
   .ki=0.25,            /* 1/s  idle air, integral */
   .calm=80,            /* rpm/s  far from the idle speed the integral only learns while the speed is steady, not while the engine falls or flares */
   .dashpot=0.9,        /* -    extra idle air while the engine falls back to idle, so the plenum is not empty when it arrives */
+  .ahead=0.15,         /* s    looks this far ahead while the speed falls, because the plenum fills slowly */
+  .firstAir=0.35,.firstT=3,   /* -, s  more air after the start, and how fast that fades. Timing keeps the speed down meanwhile */
   .kspark=0.13,        /* deg/rpm    fast idle correction through timing */
   .dspark=0.018,       /* deg/(rpm/s) damping through timing */
   .retard=18,          /* deg  idle timing reserve, so timing can add torque as well as remove it */
@@ -69,12 +71,12 @@ void ecu_step(Ecu*u,const Cfg*c,Controls*k,double w,double dt){
   if(u->autoStart&&u->rpmFast>c->idle*0.62)u->autoStart=0;      /* the engine runs, release the starter */
   k->starter=u->autoStart;
   /* limiter and overrun cut */
-  const int turbo=c->nstage>0&&c->st[0].kind==ST_TURBO&&!k->fixedBoost,run=k->ignition&&u->synced,launch=k->launch>0&&x>0.5&&k->mode==MODE_FREE&&!c->diesel;
+  const int turbo=c->nstage>0&&c->st[0].kind==ST_TURBO&&!k->fixedBoost,run=k->ignition&&u->synced,launch=k->launch>0&&x>0.5&&(k->mode==MODE_FREE||(k->mode==MODE_CAR&&k->hold))&&!c->diesel;
   double lim=launch?dmin(c->limiter,k->launch):c->limiter;int kind=c->diesel?LIM_FUEL:launch?LIM_SPARK:k->limiter?k->limiter:c->spark?LIM_SPARK:LIM_FUEL;
   if(rpm>lim)u->cut=1;else if(rpm<lim-(launch?ECU.launchHyst:ECU.hyst))u->cut=0;
   u->share=kind==LIM_SOFT?clampd((u->rpmFast-lim+ECU.softBand)/ECU.softBand,0,1):0;if(kind==LIM_SOFT)u->cut=rpm>lim+30;
   double on=dmax(ECU.dfcoOn,idle+700),off=dmax(ECU.dfcoOff,idle+300);
-  if(x<0.01&&u->rpmSlow>on&&k->mode==MODE_FREE&&c->kind!=KIND_TWO)u->dfco=1;else if(x>=0.01||u->rpmSlow<off)u->dfco=0;
+  if(x<0.01&&u->rpmSlow>on&&(k->mode==MODE_FREE||k->mode==MODE_CAR)&&c->kind!=KIND_TWO)u->dfco=1;else if(x>=0.01||u->rpmSlow<off)u->dfco=0;
   /* off the throttle: pops for a moment after a pull, or anti-lag as long as the revs last */
   if(x>0.3)u->popT=ECU.popTime;else if(x<0.02)u->popT=dmax(0,u->popT-dt);
   u->alag=run&&k->antilag&&turbo&&x<0.25&&u->rpmSlow>ECU.alMin;
@@ -92,7 +94,8 @@ void ecu_step(Ecu*u,const Cfg*c,Controls*k,double w,double dt){
   }else{
     double Vt=c->Veq,ff=(c->kind==KIND_ROTARY?ECU.idleRotary:c->kind==KIND_TWO?ECU.idleTwo:1)*ECU.idleAir*Vt*c->idle/(c->Dthr*c->Dthr),rel=(idle-u->rpmSlow)/idle;
     if(idling&&(m_abs(rel)<0.25||m_abs(u->accel)<ECU.calm))u->idleI=clampd(u->idleI+ECU.ki*rel*dt,ECU.airMin,ECU.airMax);
-    double add=u->idleI*(1+(run?clampd(ECU.kp*rel,-0.4,0.8):0));
+    if(k->starter)u->first=1;else u->first-=u->first*dt/ECU.firstT;
+    double soon=rel-(rel<0.25?dmin(0,u->accel)*ECU.ahead/idle:0),add=u->idleI*(1+(run?clampd(ECU.kp*(soon>0?soon:rel),-0.4,0.8)+ECU.firstAir*u->first:0));
     if(rel<0)add+=ECU.dashpot*clampd(-rel-0.05,0,1);
     add*=1+ECU.coldAir*u->cold;if(k->starter)add=dmax(add,ECU.startAir*(1+0.4*u->cold));
     u->air+=dt/(dt+ECU.airT)*(add*ff-u->air);

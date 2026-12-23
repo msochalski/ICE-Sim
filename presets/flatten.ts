@@ -1,8 +1,8 @@
 // Turns a preset into the flat list of numbers that core/config.c reads. Keep the order identical in both files.
 import type { EnginePreset } from "./schema.ts";
-import { validatePreset } from "./schema.ts";
+import { validatePreset } from "./schema.ts"; import { plainCar } from "./cars.ts";
 
-const MAGIC = 1129466181, VERSION = 5;
+const MAGIC = 1129466181, VERSION = 6;
 const PORT_CELLS = 1; // cell size of exhaust pipes relative to the engine's
 
 export function flattenPreset(p: EnginePreset): Float64Array {
@@ -46,6 +46,7 @@ export function flattenPreset(p: EnginePreset): Float64Array {
   x.push(...(two ? [two.exhaust.opens, two.exhaust.opensLow ?? two.exhaust.opens, two.exhaust.width, two.transfer.opens, two.transfer.width, two.crankcaseCompression, two.reed.area, two.reed.frequency, two.reed.fullAt, two.scavenging] : [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]));
   x.push(two?.pipe.length ?? 0, ...(two?.pipe ?? []).flatMap(q => [q.length, q.from, q.to]), two ? 0.7 /* a tuned pipe needs finer cells. At 0.5 the hottest gas crosses more than one cell per step and the calculation fails */ : 1);
   const inj = p.diesel; x.push(...(inj ? [inj.duration, inj.pilot, inj.pilotLead, inj.start, inj.advancePerKrpm, inj.mixing] : [0, 0, 0, 0, 0, 0]));
+  const car = p.vehicle ?? plainCar(p.limits.redline); x.push(car.mass, car.dragArea, car.rolling, car.wheelRadius, car.efficiency, car.grip, car.final, car.shiftTime, car.gears.length, ...car.gears);
   x.push(0.6 /* open end correction in radii, spec 12 test 4 */, MAGIC);
   return Float64Array.from(x);
 }

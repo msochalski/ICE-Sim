@@ -2,8 +2,7 @@
 import { effort, Forecast } from "./effort.ts";
 import { Core, CTRL, SNAP_SIZE, type CtrlKey, type Settings } from "./core.ts";
 import { wasmBytes } from "./wasm.ts";
-import { NLAY } from "./core.ts";
-import { H, SNAP_EXTRA, openShared, ringWrite, type Shared, type SharedBuffers } from "../audio/ring.ts";
+import { H, RLAY, SNAP_EXTRA, openShared, ringWrite, type Shared, type SharedBuffers } from "../audio/ring.ts";
 import { ALL_KNOBS, type Tuning } from "../audio/tuning.ts";
 import type { EnginePreset } from "../presets/schema.ts";
 import { SoundLevel } from "./level.ts";
@@ -78,7 +77,7 @@ function loopShared() {
     else if (full && fill < target / 3) { const now = performance.now(); if (now - grownAt > 100) { grownAt = now; grow(); } } // running low: do not wait for a gap
     if (fill < target) {
       for (const k in CTRL) { const i = CTRL[k as CtrlKey]; if (k === "pedal" || k === "target") core.control(k, s.ctrl[i]); }
-      renderBlock(BLOCK); ringWrite(s.data, w, core.layers, BLOCK); Atomics.store(s.head, H.Write, (w + BLOCK) | 0);
+      renderBlock(BLOCK); ringWrite(s.data, w, core.out, BLOCK); Atomics.store(s.head, H.Write, (w + BLOCK) | 0);
       if (++snapAt % 4 === 0) { s.snap.set(core.snapshot); s.snap.set(extras((w + BLOCK - Atomics.load(s.head, H.Read)) | 0, w + BLOCK), SNAP_SIZE); }
     } else Atomics.wait(s.head, H.Read, r, 20);
     const now = performance.now(); account(now); showCycle(now);
@@ -90,7 +89,7 @@ const again = new MessageChannel(); again.port1.onmessage = loopShared;
 function pump() {
   if (paused || !port) return;
   while (produced - played < target) {
-    const N = 256, x = new Float32Array(N * NLAY); renderBlock(N); for (let l = 0; l < NLAY; l++) x.set(core.layers[l].subarray(0, N), l * N);
+    const N = 256, x = new Float32Array(N * RLAY); renderBlock(N); for (let l = 0; l < RLAY; l++) x.set(core.out[l].subarray(0, N), l * N);
     port.postMessage(x, [x.buffer]); produced += N;
   }
   const now = performance.now(); account(now); showCycle(now);

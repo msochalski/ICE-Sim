@@ -1,6 +1,6 @@
 // Every single size a user can set in the engine builder, in the units people use. A knob reads its value from the preset and writes it back, together with whatever has to follow.
 // Limits are wide but keep the calculation stable: tools/test/builder.test.ts runs engines at random corners of them.
-import type { EnginePreset, ExhaustNode, Stage } from "./schema.ts";
+import type { EnginePreset, ExhaustNode, Stage, Vehicle } from "./schema.ts"; import { plainCar } from "./cars.ts";
 import { validatePreset } from "./schema.ts";
 import { IDLE_CAM, idleCam } from "./build.ts"; import { rotaryStandIn } from "./special.ts"; import { headFor } from "./boost.ts";
 import { displacement, sweptVolume } from "./chambers.ts"; import { isBike, layoutId, starterFor, topBoost } from "./structure.ts";
@@ -19,11 +19,17 @@ const lift = (k: "intakeLift" | "exhaustLift") => ({ get: (p: EnginePreset) => p
 const size = (g: "intake" | "exhaust") => ({ get: (p: EnginePreset) => p.valves[g].diameter / mm, set: (p: EnginePreset, x: number) => { p.valves[g].diameter = r5(x * mm); } });
 const count = (g: "intake" | "exhaust") => ({ get: (p: EnginePreset) => p.valves[g].count, set: (p: EnginePreset, x: number) => { const v = p.valves[g]; v.diameter = r5(v.diameter * Math.sqrt(v.count / x)); v.count = x; } });
 const rot = (k: "eccentricity" | "radius" | "width") => ({ get: (p: EnginePreset) => p.rotary![k] / mm, set: (p: EnginePreset, x: number) => { p.rotary![k] = r5(x * mm); const q = rotaryStandIn(p.rotary!); p.geometry = { ...p.geometry, ...q, rod: r5(q.stroke * 2) }; } });
+/** Knobs of the car around the engine. */
+const inCar = (f: (c: Vehicle) => number, g: (c: Vehicle, x: number) => void) => ({ get: (p: EnginePreset) => f(p.vehicle ?? plainCar(p.limits.redline)), set: (p: EnginePreset, x: number) => { p.vehicle ??= plainCar(p.limits.redline); g(p.vehicle, x); } });
+/** The same spread of gears between another first and last one, or with another number of them. */
+const regear = (g: number[], first: number, last: number, n: number) => Array.from({ length: n }, (_, i) => { const at = i / (n - 1) * (g.length - 1), j = Math.min(g.length - 2, Math.floor(at)), y = Math.log(g[j]) + (at - j) * Math.log(g[j + 1] / g[j]), a = Math.log(g[0]), b = Math.log(g[g.length - 1]);
+  return i === 0 ? first : i === n - 1 ? last : +Math.exp(Math.log(first) + (y - a) / (b - a) * Math.log(last / first)).toPrecision(5); });
+const geared = (p: EnginePreset) => (p.vehicle ?? plainCar(p.limits.redline)).gears.length > 1;
 /** Moves the start or end of a group of ports together, so that their differences stay. */
 const ports = (side: "intake" | "exhaust", k: "opens" | "closes") => { const mine = (p: EnginePreset) => p.rotary!.ports.filter(q => q.side === side), get = (p: EnginePreset) => (side === "intake" && k === "opens" ? Math.min : Math.max)(...mine(p).map(q => q[k]));
   return { get, set: (p: EnginePreset, x: number) => { const d = x - get(p); for (const q of mine(p)) q[k] += d; const c = p.valves.profiles[0], i = mine(p).map(q => q[k]); if (side === "intake") { if (k === "opens") c.intakeOpenBTDC = -Math.min(...i); else c.intakeCloseABDC = Math.max(...i); } else if (k === "opens") c.exhaustOpenBBDC = Math.max(...i); else c.exhaustCloseATDC = -Math.min(...i); } }; };
-const G = { block: "Block", head: "Valves", cams: "Cam timing", intake: "Intake", boost: "Turbo and supercharger", exhaust: "Exhaust", limits: "Engine speed and weight", burn: "Fuel and ignition", rotor: "Rotors and ports", ports: "Ports and exhaust chamber" };
-export const KNOB_GROUPS = [G.block, G.rotor, G.ports, G.head, G.cams, G.intake, G.boost, G.exhaust, G.limits, G.burn];
+const G = { car: "Car", block: "Block", head: "Valves", cams: "Cam timing", intake: "Intake", boost: "Turbo and supercharger", exhaust: "Exhaust", limits: "Engine speed and weight", burn: "Fuel and ignition", rotor: "Rotors and ports", ports: "Ports and exhaust chamber" };
+export const KNOB_GROUPS = [G.block, G.rotor, G.ports, G.head, G.cams, G.intake, G.boost, G.exhaust, G.limits, G.burn, G.car];
 export const BUILD_KNOBS: Knob[] = [
   { id: "bore", group: G.block, label: "Bore", unit: "mm", hint: "Diameter of the cylinder. The valves grow with it.", min: 38, max: 150, step: 0.1, when: piston, get: p => p.geometry.bore / mm, set: (p, x) => { const k = x * mm / p.geometry.bore, was = sweptVolume(p), g = p.geometry; g.bore = r5(x * mm); if (g.boreSpacing) g.boreSpacing = r5(g.boreSpacing * k); for (const v of [p.valves.intake, p.valves.exhaust]) v.diameter = r5(v.diameter * k); if (p.twoStroke) { p.twoStroke.exhaust.width = r5(p.twoStroke.exhaust.width * k); p.twoStroke.transfer.width = r5(p.twoStroke.transfer.width * k); } grown(p, was); } },
   { id: "stroke", group: G.block, label: "Stroke", unit: "mm", hint: "How far the piston travels. The rod keeps its proportion.", min: 35, max: 170, step: 0.1, when: piston, get: p => p.geometry.stroke / mm, set: (p, x) => { const g = p.geometry, was = sweptVolume(p), k = x * mm / g.stroke; g.rod = r5(g.rod * k); g.stroke = r5(x * mm); grown(p, was); } },
@@ -85,6 +91,16 @@ export const BUILD_KNOBS: Knob[] = [
   { id: "limiterKind", group: G.limits, label: "The limiter cuts", min: 0, max: 1, step: 1, options: [[0, "Fuel"], [1, "Spark, with bangs"]], when: petrol, get: p => +(p.limits.limiter === "spark"), set: (p, x) => { p.limits.limiter = x ? "spark" : "fuel"; } },
   { id: "inertia", group: G.limits, label: "Flywheel and crank", unit: "kg m\u00b2", hint: "Their inertia. A light flywheel lets the engine rev up faster and idle less evenly.", min: 0.002, max: 6, step: 0.001, get: p => p.inertia, set: (p, x) => { p.inertia = x; } },
   { id: "friction", group: G.limits, label: "Friction", unit: "%", hint: "100% is an ordinary older engine, modern ones have about 80%.", min: 40, max: 160, step: 1, get: p => p.frictionScale * 100, set: (p, x) => { p.frictionScale = r5(x / 100); } },
+
+  { id: "carMass", group: G.car, label: "Mass with driver", unit: "kg", hint: "The car counts when you choose On the road.", min: 80, max: 60000, step: 5, ...inCar(c => c.mass, (c, x) => { c.mass = x; }) },
+  { id: "carDrag", group: G.car, label: "Air drag", unit: "m\u00b2", hint: "Drag coefficient times frontal area. About 0.55 for a sleek car, 0.9 for a tall one.", min: 0.1, max: 10, step: 0.01, ...inCar(c => c.dragArea, (c, x) => { c.dragArea = x; }) },
+  { id: "carGrip", group: G.car, label: "Grip", unit: "g", hint: "The highest acceleration the driven tyres allow. About 0.45 with front wheel drive, 0.7 rear, 0.95 all wheels.", min: 0.2, max: 1.6, step: 0.01, ...inCar(c => c.grip, (c, x) => { c.grip = x; }) },
+  { id: "carWheel", group: G.car, label: "Wheel radius", unit: "mm", hint: "From the axle to the road.", min: 100, max: 700, step: 1, ...inCar(c => c.wheelRadius / mm, (c, x) => { c.wheelRadius = r5(x * mm); }) },
+  { id: "carGears", group: G.car, label: "Number of gears", min: 2, max: 12, step: 1, when: geared, ...inCar(c => c.gears.length, (c, x) => { const g = c.gears; c.gears = x === g.length ? g : regear(g, g[0], g[g.length - 1], x); }) },
+  { id: "carFirst", group: G.car, label: "First gear", unit: ": 1", hint: "The gears between the first and the last move with them.", min: 1.6, max: 18, step: 0.01, when: geared, ...inCar(c => c.gears[0], (c, x) => { const g = c.gears; c.gears = x === g[0] ? g : regear(g, x, g[g.length - 1], g.length); }) },
+  { id: "carLast", group: G.car, label: "Last gear", unit: ": 1", min: 0.4, max: 1.5, step: 0.01, when: geared, ...inCar(c => c.gears[c.gears.length - 1], (c, x) => { const g = c.gears; c.gears = x === g[g.length - 1] ? g : regear(g, g[0], x, g.length); }) },
+  { id: "carFinal", group: G.car, label: "Final drive", unit: ": 1", hint: "Comes after the gearbox. Longer (a smaller number) means lower revs and less pull.", min: 1.5, max: 12, step: 0.01, ...inCar(c => c.final, (c, x) => { c.final = x; }) },
+  { id: "carShift", group: G.car, label: "Gear change takes", unit: "ms", hint: "Time without pull. 0 for an automatic or a double clutch.", min: 0, max: 800, step: 10, ...inCar(c => c.shiftTime * 1000, (c, x) => { c.shiftTime = x / 1000; }) },
 
   { id: "octane", group: G.burn, label: "Made for", min: 91, max: 102, step: 1, options: [[91, "91 octane"], [95, "95 octane"], [98, "98 octane"], [102, "102 octane"]], when: petrol, get: p => p.fuel.octane ?? 95, set: (p, x) => { p.fuel.octane = x; } },
   { id: "injection", group: G.burn, label: "Fuel is sprayed", hint: "Into the cylinder it cools the air there, so the engine knocks later.", min: 0, max: 1, step: 1, options: [[0, "Into the intake pipe"], [1, "Into the cylinder"]], when: p => four(p) && petrol(p), get: p => +(p.fuel.injection === "direct"), set: (p, x) => { p.fuel.injection = x ? "direct" : "port"; } },
